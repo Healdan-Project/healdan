@@ -10,6 +10,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -42,6 +43,8 @@ import com.logicaldoc.healdan.admin.settings.FirmSettings;
 import com.logicaldoc.healdan.admin.settings.FirmSettingsService;
 import com.logicaldoc.healdan.profile.ListWordsTestHooks;
 import com.logicaldoc.healdan.profile.ProfileSchema;
+import com.logicaldoc.healdan.profile.PropertyKind;
+import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule.Kind;
@@ -1061,6 +1064,142 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		assertEquals(0, extRows("ld_document_ext", CLASS, word));
 		assertEquals(0, extRows("ld_folder_ext", CLASS, word));
 		assertFalse(ProfileSchema.get().classOptions().contains(word));
+	}
+
+	// List columns by Class
+
+	private static final List<String> LAYOUT = List.of("title", "author", "size");
+
+	@Test
+	public void testARenameCarriesTheClassesColumns() throws Exception {
+		ClassColumns columns = ClassColumns.get();
+		columns.set("Letters", LAYOUT, admin);
+
+		options.renameClass("Letters", "Messages", admin);
+
+		assertEquals(Optional.of(LAYOUT), columns.of("Messages"));
+		assertEquals(Optional.empty(), columns.of("Letters"));
+	}
+
+	@Test
+	public void testACaseOnlyRenameCarriesTheColumns() throws Exception {
+		ClassColumns columns = ClassColumns.get();
+		columns.set("Letters", LAYOUT, admin);
+
+		options.renameClass("Letters", "LETTERS", admin);
+
+		assertEquals(Optional.of(LAYOUT), columns.of("LETTERS"));
+		assertEquals(Optional.empty(), columns.of("Letters"));
+	}
+
+	@Test
+	public void testARemovalRemovesTheClassesColumns() throws Exception {
+		options.addClass("Temp", admin);
+		ClassColumns columns = ClassColumns.get();
+		columns.set("Temp", LAYOUT, admin);
+
+		options.removeClass("Temp", admin);
+		options.addClass("Temp", admin);
+
+		assertEquals(Optional.empty(), columns.of("Temp"));
+	}
+
+	@Test
+	public void testARefusedRenameLeavesTheColumns() throws Exception {
+		ClassColumns columns = ClassColumns.get();
+		columns.set("Letters", LAYOUT, admin);
+
+		assertThrows(NameTaken.class, () -> options.renameClass("Letters", "pleadings", admin));
+
+		assertEquals(Optional.of(LAYOUT), columns.of("Letters"));
+	}
+
+	/** A row left under the new word, as by an earlier Class of that name that LogicalDOC removed, gives way */
+	@Test
+	public void testARenameOverALeftRowCarriesTheColumns() throws Exception {
+		ClassColumns columns = ClassColumns.get();
+		columns.set("Letters", LAYOUT, admin);
+		jdbc.update("insert into hd_class_columns (hd_docclass, hd_columns) values ('Messages', '[\"title\",\"to\"]')");
+
+		options.renameClass("Letters", "Messages", admin);
+
+		assertEquals(Optional.of(LAYOUT), columns.of("Messages"));
+		assertEquals(Optional.empty(), columns.of("Letters"));
+	}
+
+	/** The columns' rename is the Class's transaction's: one that fails at its end leaves both rows as they were */
+	@Test
+	public void testARenameThatFailsLeavesTheColumns() throws Exception {
+		ClassColumns columns = ClassColumns.get();
+		columns.set("Letters", LAYOUT, admin);
+		jdbc.update("insert into hd_class_columns (hd_docclass, hd_columns) values ('Messages', '[\"title\",\"to\"]')");
+		ClassOptions.beforeCommit = () -> {
+			throw new IllegalStateException("The commit fails");
+		};
+
+		try {
+			assertThrows(IllegalStateException.class, () -> options.renameClass("Letters", "Messages", admin));
+		} finally {
+			ClassOptions.beforeCommit = null;
+		}
+
+		assertEquals(List.of("Docs", "Letters", "Pleadings"), ProfileSchema.get().classOptions());
+		assertEquals(Optional.of(LAYOUT), columns.of("Letters"));
+		assertEquals(Optional.of(List.of("title", "to")), columns.of("Messages"));
+	}
+
+	// Properties by Class
+
+	@Test
+	public void testARenameCarriesThePropertiesClasses() throws Exception {
+		limited("Fee", "Letters", "Pleadings");
+
+		options.renameClass("Letters", "Messages", admin);
+
+		assertEquals(List.of("Messages", "Pleadings"), PropertyScope.get().classesOf("fee"));
+	}
+
+	@Test
+	public void testARemovalTakesTheClassOffEveryProperty() throws Exception {
+		options.addClass("Temp", admin);
+		limited("Fee", "Letters", "Temp");
+		limited("Memo", "Temp", "Pleadings");
+
+		options.removeClass("Temp", admin);
+
+		assertEquals(Map.of("fee", List.of("Letters"), "memo", List.of("Pleadings")), PropertyScope.get().all());
+	}
+
+	@Test
+	public void testARemovalCanLeaveAPropertyWithNoClass() throws Exception {
+		options.addClass("Temp", admin);
+		limited("Fee", "Temp");
+
+		options.removeClass("Temp", admin);
+		options.addClass("Temp", admin);
+
+		assertEquals(List.of(), PropertyScope.get().classesOf("fee"));
+	}
+
+	/** The properties' rename is the Class's transaction's too */
+	@Test
+	public void testARenameThatFailsLeavesThePropertiesClasses() throws Exception {
+		limited("Fee", "Letters");
+		ClassOptions.beforeCommit = () -> {
+			throw new IllegalStateException("The commit fails");
+		};
+
+		try {
+			assertThrows(IllegalStateException.class, () -> options.renameClass("Letters", "Messages", admin));
+		} finally {
+			ClassOptions.beforeCommit = null;
+		}
+
+		assertEquals(List.of("Letters"), PropertyScope.get().classesOf("fee"));
+	}
+
+	private void limited(String label, String... classes) throws Exception {
+		CustomProperties.get().add(label, PropertyKind.TEXT, null, List.of(classes), admin);
 	}
 
 	private static void await(CountDownLatch latch) {

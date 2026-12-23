@@ -145,6 +145,8 @@ Healdan's migrations and setup steps on it.
 - **Every answer is checked against `openapi.yaml`** (`Contract`), so a test fails when the server and the file
   disagree. Only a test-only route under `/api/v1/test/` can skip it, with `ApiCall.withoutContract()`, for an answer
   no client reads, such as one to a client that went away.
+- **`ListColumnContractTest`** holds the column ids of both API files equal to the server's: `BuiltInListColumn` to
+  `ClassColumns.IDS`, and `ListColumn` a built-in one or a property's `p.` id.
 - **`RouteCoverageTest`** fails when the file describes an operation the server doesn't have, or the server answers
   a `/v1` route the file leaves out. `OpenApiFileTest` checks that the file parses.
 - **The admin API has a file of its own,** `openapi-admin.yaml` (see the [API](../api/#the-admin-apps-routes)).
@@ -632,6 +634,19 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   in `healdan-api`, checks a preview's count as the started reindex's total, each kind, targets that aren't live, an
   empty set refused, the fields' `422`s and the body's `400`s, the refusals' order, the list, a reindex and its cancel,
   and administrators on the web session only.
+- **The property columns' tests.** In `healdan-core`, `PropertyScopeTest` checks which Classes a property applies to,
+  the columns a Class's properties make, and that the rule asked in SQL agrees with the one in Java. `ClassColumnsTest`
+  checks a Class's layout: a property's column taken, refused for another Class, dropped from a read once the property no
+  longer applies, back when it does, and gone after a save. `DocumentPropertyValuesTest` checks a page's values, each
+  kind, the hidden ones left out and the queries counted, and `FolderListingTest` the sort by each kind, both ways, empty
+  and hidden values last. `PropertyFilterTest` checks a filter by each kind, None, text with `%` and `_` in it, a value
+  read by its property's type, a hidden value never matching, and two properties limited to different Classes filtered
+  together, and `PropertyCountsTest` the options' counts: none and hidden values, a property's own filter left out, and
+  only documents the person can read. In `healdan-api`, `FolderPropertyFiltersTest` checks each form of the `p.`
+  parameters, each refusal and what it names, the ten at most, what is ignored, a search folder ignoring them all, and
+  `facets.properties`. `FolderResourceTest` checks `propertyColumns`, the rows' `properties` and the
+  sort, a stale one among them, `SearchResourceTest` that a search refuses one, and `AdminPropertiesResourceTest` the
+  Classes' `propertyColumns` and a layout that holds one.
 
 ### The Storage Tests
 
@@ -752,9 +767,8 @@ build out (see [Building from Source](../building-from-source/#commands)).
 |---|---|
 | `docker build --target tools .` | the init tool's unit tests, among them `DbInitPlanTest`, which reads the tables and columns of the WAR's own DbInit scripts, `ld_tenant`'s 14 quota thresholds among them, and `PluginInstallTest`, which installs LogicalDOC's plugins as the init tool does, checks that each one started, that none of the removed ones (LogicalDOC's webservice, WebDAV, CMIS, Android, iOS and Dropbox plugins, and the Classic Interface's `logicaldoc-gui`) is among them, and that the installs edited a copy of `web.xml`, which the image then ships, then starts them again as Tomcat does after it, which must find them all installed and ask for no restart. `WarGoneServicesTest` checks that copy puts `GoneServicesFilter` first; that the WAR has nothing of the removed services or of the Classic Interface (no class of the GUI, SmartGWT or GWT's servlet, none of their jars, none of its pages or folders, and nothing at the WAR's top but `WEB-INF`, `META-INF` and `error.jsp`, the test's short list of kept entries, each with its reason), naming the jar or file it finds; and that every address the WAR maps, each servlet mapping in that `web.xml` and each JSP it serves, is one the filter answers (its `GONE` and `MOVED` lists, read from the filter's class in the WAR) or on the test's short list of kept ones (`/download`, `/display`, each with `/*`, and `/error.jsp`), so an address an upstream sync adds fails the build, naming it, until it joins one list or the other. Then three checks on the WAR's own libraries, which Maven's tests can't do: a module's tests have every library's dependencies but only that module's libraries, and the WAR has only what the plugin zips ship, from every plugin. `WarParsersTest` parses a `.pptx`, an `.xlsx` in Excel's Accounting format and an `.xls` with the server's parsers. `WarStorageTest` sends one request to a closed loopback port with the S3 client, and puts 3 MiB through Tink's streaming AEAD. `WarHibernateTest` checks that the libraries hold one `hibernate.properties`, `healdan-core`'s, with `hibernate.type.preferred_boolean_jdbc_type=INTEGER`: Hibernate reads the first it finds, so a jar that brought its own would drop the setting |
 | `docker/tests/test-init.sh` | run by hand: the init tool against a throwaway PostgreSQL, started as `compose.yaml`'s `db` service is, its role script included. The checks of the server and the database, the role's 50-second `lock_timeout` set and read back on a new connection, LogicalDOC's plugins installed on the first run and not again, and a start refused while LogicalDOC's tables lack what the scripts create: `ld_tenant` without the 14 quota thresholds upstream sync #215 brought, then with them put back and the SQL of each change Upgrading's [Changes to LogicalDOC's Tables](../../install/upgrading/#changes-to-logicaldocs-tables) lists run as the page gives it (none yet, so it says it skipped that), and `ld_bookmark` renamed away. Section 7 refuses a database that isn't UTF-8 and a role that can't create tables, making nothing in either, and starts one that doesn't sort by code point, with a warning. Section 8 is the guard against starting an install empty: a conf volume that names MariaDB, with PostgreSQL not answering (it gives up after 15 seconds, whatever `DB_WAIT_SECONDS` says) or answering with no move; a move that didn't finish; a finished one, where the start goes on and puts the conf volume's database settings right; and an empty database beside a repository that holds an install's files. Each refusal leaves the conf file as it was, byte for byte, and the database's tables and the role's settings too. `TEST_INIT_TOOLS` names the tools image it builds, and `TEST_INIT_PREFIX` its network, container and volumes, so two runs can share a machine |
-| `docker/tests/test-image.sh` | run by hand: the image. `move-from-mariadb` runs before the entrypoint touches a volume, and leaves all three empty; then a prompt stop during init, file ownership, `/setup` and `/setup.jsp` answering `404`, settings that persist. `TEST_IMAGE` names the image it builds, and `TEST_IMAGE_PREFIX` its network, containers and volumes |
+| `docker/tests/test-image.sh` | run by hand: the image: a prompt stop during init, file ownership, `/setup` and `/setup.jsp` answering `404`, settings that persist. `TEST_IMAGE` names the image it builds, and `TEST_IMAGE_PREFIX` its network, containers and volumes |
 | `docker/tests/test-overlays.sh` | run by hand: the dev and proxy overlays, the dev overlay's PostgreSQL port answering as PostgreSQL does before any sign-in. `OVERLAYS_PROJECT`, `OVERLAYS_NETWORK`, `OVERLAYS_PORT` and `OVERLAYS_DB_PORT` name its project, the proxy's network and the two ports, and `LOGICALDOC_IMAGE` the image it builds |
-| `docker/tests/test-move.sh` | the move from MariaDB (see [The Move's Test](#the-moves-test)): the frozen fixture moved with `move-from-mariadb` in each way that matters, then the app started on the result. CI runs it on amd64 after the smoke test: `docker/tests/test-move.sh`, with `LOGICALDOC_IMAGE` naming a built image |
 | `docker/tests/test-fulltext.sh` | full-text search: a `.docx` and an `.eml` are filed in a matter, reindexed through the Admin API and found by their words |
 | `docker/tests/test-previews.sh` | Office and drawing previews, read through the API (`GET /api/v1/documents/{docNumber}/preview` and `/thumbnail`): converted ahead of time, text, markup and thumbnails, no fetching or macros while converting, a broken file failing cleanly, its preview answering `202` while its job waits for another try and `404 no-preview` once the worker has given up on it (the script gives up for it, as the worker would an hour later), leftover processes cleaned up |
 | `docker/tests/test-proxies.sh` | which forwarded addresses Tomcat believes with `LOGICALDOC_TRUSTED_PROXIES` unset: a header from the Docker host, but not a private address in the chain or a header sent from inside the app's container. It reads the sign-in throttle's per-address counters, so it needs a running stack: `BASE=http://127.0.0.1:8080 APP_CONTAINER=<id> DB_CONTAINER=<id> docker/tests/test-proxies.sh` |
@@ -779,8 +793,7 @@ session in a cookie jar and gives them `api_sign_in`, `api_get`, `api_post_json`
 `POST /api/v1/documents`, its doc # back), `api_search` and `api_sign_out`. The same jar opens the one LogicalDOC
 servlet the scripts still read: `/download`. What the API doesn't give, such as LogicalDOC's id of a document or a
 folder outside the Stores, or a history date's milliseconds, which the API's dates leave out, the scripts read from
-the database. Only `docker/tests/move-fixture/make.sh` calls REST, as it drives the last MariaDB release, which has it:
-Healdan's own image answers every address under `/services` `404`, which `test-api.sh` checks.
+the database. Healdan's image answers every address under `/services` `404`, which `test-api.sh` checks.
 
 ### Building Behind a Proxy That Re-Signs HTTPS
 
@@ -796,8 +809,8 @@ HEALDAN_BUILD_CA=/root/.ccr/ca-bundle.crt docker/smoke-test.sh
 
 - **The scripts that build** are `docker/smoke-test.sh`, `test-image.sh`, `test-init.sh` and `test-overlays.sh`, and
   `test-web.sh` gives the file to `npm ci` in the browsers' container, so the smoke test's step 9 gets its packages
-  too. Each refuses a path that isn't absolute, or a file it can't read, before it starts anything. `test-move.sh` and
-  the scripts that test a running stack build nothing, and need no file.
+  too. Each refuses a path that isn't absolute, or a file it can't read, before it starts anything. The
+  scripts that test a running stack build nothing, and need no file.
 - **The file is the build's secret `build_ca`.** `docker build` takes it as `--secret id=build_ca,src=<file>`, and
   Compose from the overlay `docker/tests/compose.build-ca.yaml`, which the scripts add to the command that builds.
   A stack of your own takes the overlay after its other files:
@@ -940,7 +953,7 @@ PostgreSQL's log, steps 1 to 7: 62 lines read, 0 ERROR lines, 0 expected and 0 u
   system is ready to accept connections`), and when the list can't be read, so a clean log is one it read.
 
 The start-up tool asks whether a table exists with `to_regclass`, never by reading it, so a start leaves no `ERROR`
-line, and `test-move.sh` checks the moves left none either.
+line.
 
 ### When a Smoke Check Fails
 
@@ -1055,51 +1068,6 @@ SMOKE_RESULTS=/tmp/smoke-results docker/smoke-test.sh
   [The Smoke Test's Results in the Image CI](../continuous-integration/#the-smoke-tests-results-in-the-image-ci)).
 - **Everything in it is the smoke stack's:** invented documents, and accounts whose passwords are in this
   repository. The access log has each request's query, which on this stack is test data too.
-
-### The Move's Test
-
-`docker/tests/test-move.sh` tests `move-from-mariadb`, the command in the image that carries an install's data from
-MariaDB to PostgreSQL, as the Install manual's [Moving from MariaDB to
-PostgreSQL](../../install/moving-from-mariadb/) gives it: `docker compose run` with `compose.move.yaml`'s MariaDB. It
-moves a frozen install, the fixture in `docker/tests/move-fixture/`.
-
-- **The fixture** is a MariaDB-era install: its database's dump (`mariadb.sql.gz`), its conf and repository volumes
-  (`volumes.tgz`) and what the test expects of them (`expected.env`), about 55 KB in all. `make.sh` made it from
-  `3390247e0`, `master`'s tip then, which runs on MariaDB at schema version 12, with that commit's own image, and
-  added rows that try the move: an avatar of 6,000 characters, dates at fractions of a second, an accented matter in
-  a Store on an encrypted local storage backend with a file on it, a sealed sign-in secret, a Trash item, an error in
-  the Admin app's tables beside the app's own rows there, and counters past their first values. Its `README.md` says
-  what's in it and when it's made again. It holds only invented data and the smoke
-  stack's published test passwords, and `make.sh` checks it names no address but loopback's and LogicalDOC's own
-  multicast default, `228.8.8.8`.
-- **The cases,** in the order a move would meet them: the app started on the fixture before any move, which the
-  start-up tool refuses, as its conf volume names MariaDB, changing neither the conf file nor the empty database; a
-  source at an older schema version, refused before anything is written; a zero date, which stops the move part-way,
-  and the app refusing to start on what it left; a NUL, which stops it unless `--replace-nul` is given; a value a
-  test-only trigger changes on the target, which only the move's own comparison sees, so it refuses and leaves the
-  target unfinished; and a run with `--replace-nul`, which starts over and finishes. Each run's output must hold the
-  command's own lines and nothing else, so a stack trace fails it.
-- **Then the result:** the report; every table's rows counted on both sides, by one query a side made from each
-  database's catalogue, and the two lists compared; the rows read back with `psql` (the avatar whole, the dates to the
-  millisecond, the NUL a space, the accented name, the Admin app's error with its counts for each hour, the documents'
-  sequence going on from MariaDB's and the Admin app's identity columns past the ids moved); MariaDB untouched
-  by every run, its sequences included; PostgreSQL's log with no `ERROR` line; and the app on the moved database,
-  where `apiuser` and `admin` sign in, a file reads back from Original's folder and one through the encrypted backend's
-  key and marker, the sign-in provider's sealed secret opens, a document's history dates keep their milliseconds, a new document takes the next doc # and ids after the fixture's,
-  and its delete makes a Trash item after the fixture's.
-- **Its settings:** `LOGICALDOC_IMAGE` names the image (`logicaldoc-community:local`, which `docker compose build`
-  tags), `MOVE_PROJECT` the Compose project (`healdan-move`) and `MOVE_PORT` the app's port on `127.0.0.1` (18090). It
-  claims its project as the smoke test does, refuses one that's in use, and removes everything it made. A run takes
-  about a minute. CI runs it on amd64 only, after the smoke test (see
-  [Continuous Integration](../continuous-integration/#the-moves-test-in-the-image-ci)).
-
-The command and its test are kept for a while after the switch to PostgreSQL, and then removed. While they're here,
-an upstream sync that adds, drops or renames a table or a column in LogicalDOC's scripts fails this test: the move
-makes LogicalDOC's tables with the new scripts and refuses a table or column that its MariaDB source lacks, and the
-report's last lines, which the test checks, list one only the source has. Hold such a sync, and ask the owner.
-Healdan's own migrations don't trip it: the move takes Healdan's tables to version 13, the one that goes with its
-source's 12, and no further, and the app's first start applies any later one to the moved rows, as on every upgrade,
-which this test's start of the app checks.
 
 ## The Web Apps' Tests
 
@@ -1349,7 +1317,7 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     as the next document number can't go down again. The run's person stays on the stack, as the Admin app deletes no
     account, one per browser per run.
   - `admin-properties.spec.ts` walks Stage 2's Properties (Admin app Stage 2 spec §6.1, §7.7). As `admin`, it finds
-    **Properties** under **Settings** after **Documents**, its three tabs (each in the address), the Default Class's
+    **Properties** under **Settings** after **Documents**, its four tabs (each in the address), the Default Class's
     note with its link to Firm and no **Remove**, and **Built In** with nothing to press or type in. With names of its
     own run, it adds a Class and three Subclasses, puts them in a new order with **Move Up** by keyboard (the focus kept
     on the button, then on **Move Down** once at the top) and with a drag of one row onto another, each move said in a
@@ -1370,6 +1338,29 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     through `GET /v1/admin/properties`, and every document in the run's folder, not just the one whose doc # the
     filing said, has its words taken off and is deleted and removed from the Trash before the Class is removed. It
     passes run after run on one stack, in either browser.
+  - `admin-property-classes.spec.ts` checks a custom property limited to a Class (properties by Class spec §5.4, §5.6,
+    §6, §7), with two Classes and a property of its own run. As `admin`, it adds a Text property on **Custom
+    Properties** with **Only These Classes** and the first Class ticked, **Add Property** staying greyed out until one
+    is. `webuser` files a document with the form **Upload** opens with Option, which has the property's field only once
+    that Class is chosen, and its details show the value. In **Edit Properties** the second Class takes the field off
+    the form and, once saved, the value out of the details and the API's answer; the first brings the field back empty
+    and, once saved, the kept value. The property is then a column (§5.5): the run's folder is given the first Class,
+    and a second document filed there with a value, both through the APIs; on **List Columns** the admin finds the
+    property under **Properties of** that Class, and not offered to the second, and ticks it; and `webuser` sees both
+    values in the folder, sorts by the heading both ways, and, with the first document given the second Class in **Edit
+    Properties**, finds its cell empty and last either way, then full again once the Class is changed back. That test
+    ends by clearing the layout, removing the second document and taking the folder's Class off. The next test is of the
+    filters (property filters spec §6): with a List property added for the first Class and four documents in the folder, one of
+    them given the second Class since, `webuser` opens **Filters**, reads the options' counts, the hidden value under
+    **None**, and ticks an option, which narrows the list, shows a chip and says "2 of 4 documents"; a reload keeps it, and
+    the row starts open; part of an invoice number typed in the Text row narrows the list further; with the List's chip
+    removed, the text alone still doesn't find the second Class's document, which holds the same number, hidden; and
+    **Clear All** brings all four back. It ends by removing the List property and the three documents. The admin then ticks
+    the second Class in place of the first: **Edit…** says how many values that hides, the details show the value no
+    more, **Edit…** offers no **Remove Property…**, and **Clear Hidden Values…** asks, removes the value and brings
+    **Remove Property…** back, which removes the property. Last, the document is deleted and the Classes removed.
+    `afterAll` does the same through the APIs, each step on its own whatever the run got to, the folder's Class first,
+    and deletes the run's folder. Both properties apply only to the run's Classes, so no other spec's form shows them.
   - `admin-about.spec.ts` walks Stage 2's Indexing, About and Detail Levels (Admin app Stage 2 spec §6.1, §7.8, §7.9,
     §7.13). As `admin`, it finds **Indexing** and **About** under **Settings** after **Properties**; About shows the
     version the Dashboard's Server tile ends with, its two cards, read-only, and its three tabs, each in the address,
@@ -1493,7 +1484,7 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     opened and cancelled, Passwords and Sessions with Re-check's problem said beside its field where the stack still
     stores 0,
     Email, Documents with a value it refuses said beside its field and the Leave question, cancelled, before
-    **Discard**, Properties on each of its three tabs, with **Add Class** opened and cancelled, Indexing with a value
+    **Discard**, Properties on each of its four tabs, with **Add Class** opened and cancelled, Indexing with a value
     it refuses said beside its field, then discarded, and About on each of its three tabs), and Checked Out, Signed In
     and Workspace Templates' **Deleted** tab, each with its question (**Release…**, **Sign Out**, **Restore**) opened
     and cancelled where the stack has a row to ask it on, each with a listener failing it on any request that writes,
@@ -1519,7 +1510,8 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     folder of its own inside `E2E`, and each test has a browser context of its own, so its layouts start from the
     defaults. Through the page it resizes **Recent Documents**' Matter by a drag of its heading's edge and by **Resize
     Column** and the arrows, and finds the widths kept after a reload; adds **Client** from the **Columns** panel, which
-    stays open with its focus when coming back to the window asks for the list again, moves it by a pointer's drag of
+    stays open with its focus when coming back to the window asks for the list again, clicks a shown column's name
+    there and finds it still shown (#434), moves **Client** with its row's **Move Up** and **Move Down**, moves it by a pointer's drag of
     its heading and by **Move Left**, and finds the order kept; hides **Doc #** beside the docked reading pane and finds
     the folder's own list unchanged; sorts **Recent Documents** by **Title** and back by **Last Used**, the rows drawn
     in the order the server's rules give the whole list the API returns; puts the defaults back with the panel's **Reset

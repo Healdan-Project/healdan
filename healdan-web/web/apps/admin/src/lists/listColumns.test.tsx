@@ -55,7 +55,7 @@ describe('choosing columns', () => {
     expect(within(panel).getByText('For Users')).toBeTruthy()
     await expectNoAxeViolations(panel)
     const more = within(panel).getByRole('group', { name: 'More Columns' })
-    expect(within(more).getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(['First Name', 'Last Name', 'Email'])
+    expect(within(more).getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))).toEqual(['First Name', 'Last Name', 'Email'])
     await userEvent.click(within(more).getByRole('checkbox', { name: /Email/ }))
     await waitFor(() => expect(headings(table)).toEqual([...before, 'Email']))
     expect(JSON.parse(kept('users')!).shown).toEqual(['name', 'username', 'groups', 'signsInWith', 'status', 'lastSignIn', 'devices', 'email'])

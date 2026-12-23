@@ -3,7 +3,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ApiError, type components } from '@healdan/api'
+import { ApiError, apiPath, type components } from '@healdan/api'
 import {
   createFolder,
   shellKeys,
@@ -41,8 +41,8 @@ const RECENT_HEADINGS = {
 const numberOf = (ref: string) => /^\d+/.exec(ref)?.[0] ?? ref
 
 /**
- * What the middle's heading says the place is: a folder's or matter's name, a Recent list's, Checked Out to Me, what
- * was searched, or the document a doc # names
+ * What the middle's heading says the place is: a folder's, matter's or client's name, a Recent list's, Checked Out to Me,
+ * what was searched, or the document a doc # names
  */
 function headingOf(shown: Shown, folder: S['FolderView'] | undefined): string {
   if (shown.kind === 'recent') return t(RECENT_HEADINGS[shown.of])
@@ -74,6 +74,26 @@ function RecentClientRows(list: ListProps) {
   const recent = useRecentClients()
   const rows: Row[] = (recent.data ?? []).map((client) => ({ key: `c${client.number}`, kind: 'client', client }))
   return <Rows {...list} rows={rows} answer={recent} empty={t('helper.contents.empty')} />
+}
+
+/** The most a request for matters asks for: the server's own limit */
+const MATTERS_PAGE = 200
+
+/** A client's own matters, every page of them, as a folder's list is read; the Clients search finds other clients' too */
+function ClientMatterRows({ number, ...list }: ListProps & { number: number }) {
+  const api = useApi()
+  const matters = useQuery({
+    queryKey: ['helper', 'client', number, 'matters'],
+    queryFn: async ({ signal }) => {
+      const all: S['MatterView'][] = []
+      for (;;) {
+        const page = await api.get<PageOf<S['MatterView']>>(apiPath`/v1/clients/${number}/matters`, { limit: MATTERS_PAGE, offset: all.length }, { signal })
+        all.push(...page.items)
+        if (page.items.length === 0 || all.length >= (page.total ?? 0)) return all
+      }
+    },
+  })
+  return <Rows {...list} rows={(matters.data ?? []).map(rowOf)} answer={matters} empty={t('helper.contents.empty')} />
 }
 
 /** Recent Documents, the Open page's (or Recent Emails, which neither page's pane offers) */
@@ -266,7 +286,8 @@ export function Contents({ browse, documents, onOpenDocument, columns, fitted, n
     if (shown.of === 'clients') rows = <RecentClientRows {...list} />
     else if (shown.of === 'folders') rows = <RecentFolderRows {...list} />
     else rows = <RecentDocumentRows {...list} of={shown.of} />
-  } else if (shown.kind === 'checkedOut') rows = <CheckedOutRows {...list} />
+  } else if (shown.kind === 'client') rows = <ClientMatterRows {...list} number={shown.number} />
+  else if (shown.kind === 'checkedOut') rows = <CheckedOutRows {...list} />
   else if (shown.kind === 'search') rows = <SearchRows {...list} search={shown} />
   else if (shown.kind === 'jump') rows = <JumpRows {...list} jump={shown.ref} />
   else rows = <FolderRows {...list} id={shown.id} />
@@ -290,6 +311,7 @@ export function Contents({ browse, documents, onOpenDocument, columns, fitted, n
           </span>
         )}
       </div>
+      {shown.kind === 'client' && <p className={styles.browseUnderHead}>{t('client.number', { n: shown.number })}</p>}
       {canMake && naming === folder.id && (
         <NewFolderBar
           parent={folder}

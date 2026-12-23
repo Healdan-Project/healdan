@@ -20,13 +20,14 @@ export const classes = [
   { value: 'Invoices', label: 'Invoices', class: null },
 ]
 /** The folder's form: Class has a default, so a drop files at once */
-export const filledForm = page([
+const fieldsPage = (items: S['ProfileField'][]) => ({ ...page(items), classWhenBlank: 'Letters' })
+export const filledForm = fieldsPage([
   field({ name: 'client', label: 'Client', value: '1001' }),
   field({ name: 'docclass', label: 'Class', required: true, editable: true, value: 'Letters', source: 'inherited', options: classes }),
   field({ name: 'author', label: 'Author', type: 'user', value: { id: 5, name: 'Priya Nair' }, source: 'default' }),
 ])
 /** The same with Class required and empty: the form has to come first */
-export const emptyForm = page(filledForm.items.map((one) => (one.name === 'docclass' ? { ...one, value: null, source: null } : one)))
+export const emptyForm = fieldsPage(filledForm.items.map((one) => (one.name === 'docclass' ? { ...one, value: null, source: null } : one)))
 
 export const file = (name: string) => new File(['content of ' + name], name)
 export const data = (files: File[], types: string[] = ['Files']) => ({ types, files })

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { createColumnLayouts } from '@healdan/shell'
+import { createColumnLayouts, STANDARD_FOLDER_COLUMNS } from '@healdan/shell'
 import { userPreferences } from '../preferences'
 
 // The User app's kinds of list and the columns each starts with (spec 4.8). Their layouts are kept in this browser as
@@ -15,13 +15,14 @@ export type ListKind =
   | 'clients'
   | 'recentFolders'
   | 'recentClients'
+  | 'clientMatters'
   | 'trashMine'
   | 'trashEveryone'
   | 'trashRemoved'
 
 /** The columns each kind of document list starts with. Mutable only so that a test can stand in for a later release. */
 export const DEFAULT_SHOWN: Record<DocumentListKind, string[]> = {
-  folder: ['title', 'docNumber', 'version', 'author', 'edited'],
+  folder: [...STANDARD_FOLDER_COLUMNS],
   documents: ['title', 'docNumber', 'version', 'matter', 'author', 'edited'],
   all: ['title', 'docNumber', 'version', 'matter', 'author', 'edited'],
   emails: ['title', 'docNumber', 'matter', 'from', 'sent'],

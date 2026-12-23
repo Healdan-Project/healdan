@@ -4,6 +4,7 @@
 import { Checkbox, CheckboxGroup, Label } from 'react-aria-components'
 import { Icon } from '../icons'
 import styles from './Choices.module.css'
+import hiddenStyles from './VisuallyHidden.module.css'
 
 export interface Choice {
   value: string
@@ -16,16 +17,18 @@ export interface Choice {
 
 export interface CheckGroupProps {
   label: string
+  /** The label names the group for a screen reader but isn't drawn, as in a row that shows the same name */
+  labelHidden?: boolean
   choices: Choice[]
   value: string[]
   onChange: (value: string[]) => void
 }
 
 /** A titled list of tick boxes, each with its count at the end. */
-export function CheckGroup({ label, choices, value, onChange }: CheckGroupProps) {
+export function CheckGroup({ label, labelHidden = false, choices, value, onChange }: CheckGroupProps) {
   return (
     <CheckboxGroup className={styles.group} value={value} onChange={onChange}>
-      <Label className={styles.legend}>{label}</Label>
+      <Label className={labelHidden ? hiddenStyles.hidden : styles.legend}>{label}</Label>
       {choices.map((choice) => (
         <Checkbox key={choice.value} className={styles.choice} value={choice.value} aria-label={choice.name}>
           <span className={styles.box} aria-hidden>

@@ -10,8 +10,10 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -33,6 +35,8 @@ import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.admin.properties.ClassOptions;
+import com.logicaldoc.healdan.admin.properties.CustomProperties;
 import com.logicaldoc.healdan.api.ApiCall;
 import com.logicaldoc.healdan.api.ApiProblem;
 import com.logicaldoc.healdan.api.ApiResponse;
@@ -41,6 +45,8 @@ import com.logicaldoc.healdan.api.Caller;
 import com.logicaldoc.healdan.api.FolderChanges;
 import com.logicaldoc.healdan.api.admin.AdminMattersResourceTest.Body;
 import com.logicaldoc.healdan.matter.Matter;
+import com.logicaldoc.healdan.profile.LocalValueDAO;
+import com.logicaldoc.healdan.profile.PropertyKind;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule.Kind;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRuleDAO;
@@ -470,6 +476,119 @@ public class AdminWorkspaceResourceTest extends ApiTestCase {
 	}
 
 	@Test
+	public void testAPropertyOfAnotherClassIsAnsweredEmpty() throws Exception {
+		options();
+		ClassOptions.get().addClass("Invoice", boss);
+		CustomProperties.get().add("Invoice No", PropertyKind.TEXT, null, List.of("Invoice"), boss);
+		String uri = FOLDERS + correspondence.getId() + "/properties";
+		assertEquals("[\"Invoice\"]", property(get(uri).webSession(web).send(), "invoiceno").path("classes").toString());
+		put(uri).webSession(web).json(new Body().with("values", Map.of(CLASS, "Invoice"))).send();
+		ApiResponse set = put(uri).webSession(web)
+				.json(new Body().with("values", Map.of(CLASS, "Invoice", "invoiceno", "INV-0042"))).send();
+		assertEquals("INV-0042", property(set, "invoiceno").path("value").textValue());
+		assertEquals("local", property(set, "invoiceno").path("source").textValue());
+		assertTrue(property(set, CLASS).has("classes") && property(set, CLASS).path("classes").isNull());
+
+		Folder below = fx.folder(FolderDAO.get().findById(correspondence.getId()), "Below");
+		String belowUri = FOLDERS + below.getId() + "/properties";
+		assertEquals("INV-0042", property(get(belowUri).webSession(web).send(), "invoiceno").path("value").textValue());
+		ApiResponse changed = put(belowUri).webSession(web).json(new Body().with("values", Map.of(CLASS, "Memos")))
+				.send();
+
+		for (ApiResponse answer : List.of(changed, get(belowUri).webSession(web).send())) {
+			JsonNode hidden = property(answer, "invoiceno");
+			assertFalse(answer.toString(), answer.text().contains("INV-0042"));
+			assertTrue(hidden.path("value").isNull());
+			assertTrue(hidden.path("source").isNull());
+			assertTrue(hidden.path("inheritedFrom").isNull());
+			assertEquals("[\"Invoice\"]", hidden.path("classes").toString());
+			assertFalse(hidden.has("hidden"));
+		}
+	}
+
+	/** The set sent leaves a property the folder's Class hasn't as the folder keeps it: its value and its mark */
+	@Test
+	public void testThePutLeavesAPropertyOfAnotherClassAsItIs() throws Exception {
+		options();
+		ClassOptions.get().addClass("Invoice", boss);
+		CustomProperties.get().add("Invoice No", PropertyKind.TEXT, null, List.of("Invoice"), boss);
+		String uri = FOLDERS + correspondence.getId() + "/properties";
+		Map<String, Object> invoice = Map.of(CLASS, "Invoice", "invoiceno", "INV-0042");
+		assertEquals(200, put(uri).webSession(web).json(new Body().with("values", invoice)).send().status());
+		assertKept();
+
+		// The Class changes away, with the property left out. The Class left out goes back to the Default Class
+		for (Map<String, Object> away : List.of(Map.<String, Object> of(CLASS, "Memos"), Map.<String, Object> of())) {
+			ApiResponse changed = put(uri).webSession(web).json(new Body().with("values", away)).send();
+			assertTrue(changed.toString(), property(changed, "invoiceno").path("value").isNull());
+			assertKept();
+			// Sent again, now that it's hidden, with the property empty as a form that sends every field does
+			Map<String, Object> empty = new LinkedHashMap<>(away);
+			empty.put("invoiceno", null);
+			assertEquals(200, put(uri).webSession(web).json(new Body().with("values", empty)).send().status());
+			assertKept();
+
+			// It's back with its Class, though the set leaves it out, as the form showed it empty
+			ApiResponse back = put(uri).webSession(web).json(new Body().with("values", Map.of(CLASS, "Invoice")))
+					.send();
+			assertEquals("INV-0042", property(back, "invoiceno").path("value").textValue());
+			assertEquals("local", property(back, "invoiceno").path("source").textValue());
+		}
+
+		// Where it applies, left out it stays: whoever sent the set may have read the folder before it applied
+		put(uri).webSession(web).json(new Body().with("values", Map.of(CLASS, "Memos"))).send();
+		CustomProperties.get().edit("invoiceno", "Invoice No", null, Optional.of(List.of("Invoice", "Memos")), boss);
+		ApiResponse stale = put(uri).webSession(web).json(new Body().with("values", Map.of(CLASS, "Memos"))).send();
+		assertEquals("INV-0042", property(stale, "invoiceno").path("value").textValue());
+		assertKept();
+
+		// Cleared as the Class goes to one that hasn't it, it's refused rather than kept without a word
+		Map<String, Object> clear = new LinkedHashMap<>();
+		clear.put("invoiceno", null);
+		assertFields(put(uri).webSession(web).json(new Body().with("values", clear)).send(),
+				"invoiceno:not-for-class");
+		assertKept();
+
+		// Only null, or empty text, takes it off where it applies
+		clear.put(CLASS, "Memos");
+		ApiResponse cleared = put(uri).webSession(web).json(new Body().with("values", clear)).send();
+		assertTrue(property(cleared, "invoiceno").path("value").isNull());
+		assertFalse(LocalValueDAO.get().locals(LocalValueDAO.FOLDER, correspondence.getId()).contains("invoiceno"));
+	}
+
+	private void assertKept() {
+		assertEquals("INV-0042", jdbc().queryForObject(
+				"select ld_stringvalue from ld_folder_ext where ld_folderid = ? and ld_name = 'invoiceno'",
+				String.class, correspondence.getId()));
+		assertTrue(LocalValueDAO.get().locals(LocalValueDAO.FOLDER, correspondence.getId()).contains("invoiceno"));
+	}
+
+	@Test
+	public void testThePutRefusesAValueForAnotherClass() throws Exception {
+		options();
+		ClassOptions.get().addClass("Invoice", boss);
+		CustomProperties.get().add("Invoice No", PropertyKind.TEXT, null, List.of("Invoice"), boss);
+		String uri = FOLDERS + correspondence.getId() + "/properties";
+
+		ApiResponse refused = put(uri).webSession(web)
+				.json(new Body().with("values", Map.of(CLASS, "Letters", "invoiceno", "INV-0042"))).send();
+		assertFields(refused, "invoiceno:not-for-class");
+		assertEquals("Invoice No isn't a property of Letters folders.",
+				refused.json().path("fields").get(0).path("detail").textValue());
+		// The Class left out goes back to inheriting, whatever the folder's own was
+		assertEquals(200, put(uri).webSession(web).json(new Body().with("values", Map.of(CLASS, "Invoice"))).send()
+				.status());
+		refused = put(uri).webSession(web).json(new Body().with("values", Map.of("invoiceno", "INV-0042"))).send();
+		assertFields(refused, "invoiceno:not-for-class");
+		assertEquals("Invoice No isn't a property of Docs folders.",
+				refused.json().path("fields").get(0).path("detail").textValue());
+
+		assertEquals(0, jdbc().queryForObject(
+				"select count(*) from ld_folder_ext where ld_name = 'invoiceno' and ld_stringvalue is not null",
+				Integer.class).intValue());
+	}
+
+	@Test
 	public void testTheValuesRefusals() throws Exception {
 		options();
 		String uri = FOLDERS + correspondence.getId() + "/properties";
@@ -620,6 +739,15 @@ public class AdminWorkspaceResourceTest extends ApiTestCase {
 		assertEquals(docClass, rule.path("docClass").textValue());
 		assertEquals(docSubclass, rule.path("docSubclass").textValue());
 		assertTrue(rule.has("docClass") && rule.has("docSubclass"));
+	}
+
+	/** The property of a folder's values so named */
+	private static JsonNode property(ApiResponse response, String name) {
+		assertEquals(response.toString(), 200, response.status());
+		for (JsonNode property : response.json().path("properties"))
+			if (name.equals(property.path("name").textValue()))
+				return property;
+		throw new AssertionError("No property " + name + " in " + response);
 	}
 
 	/** The Class and Subclass options the profile tests use */

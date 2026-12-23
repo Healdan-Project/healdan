@@ -5,8 +5,10 @@ import { createRootRoute, createRoute, createRouter, type RouterHistory } from '
 import { parseSearch, RouteError, stringifySearch } from '@healdan/shell'
 import { APP_BASE } from './addresses'
 import { Frame } from './frame/Frame'
-import { filterSearch, multiFilters, type Filters } from './filters/useFilters'
+import { propertySearch } from './filters/propertyFilters'
+import { filterSearch, multiFilters, type BuiltInFilters } from './filters/useFilters'
 import { idFrom } from './queries'
+import { ClientView } from './views/ClientView'
 import { DocResult } from './views/DocResult'
 import { FolderView } from './views/FolderView'
 import { NotFound } from './views/NotFound'
@@ -16,8 +18,9 @@ import { SearchView } from './views/SearchView'
 import { TrashView } from './views/TrashView'
 import { isTrashSort, isTrashView, type TrashSort, type TrashViewName } from './actions/trash'
 import { isScopeSort, scopeOf } from './search/scopes'
-import { isSortColumn, type ListingOrder, type SortColumn } from './views/useListing'
+import { isSortColumn, type FolderSort, type ListingOrder, type SortColumn } from './views/useListing'
 import { offeredFor } from './views/listColumns'
+import { isPropertySort } from './views/propertyColumns'
 import { sortSearch, type AddressSort } from './views/useListColumns'
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
@@ -64,14 +67,16 @@ const checkedOutRoute = createRoute({
   },
 })
 
-// A folder keeps its sort in the address, as Back and a pasted link should show it the same way.
+// A folder keeps its sort in the address, as Back and a pasted link should show it the same way. A property's is kept by its
+// form alone, as only the folder's answer says which it offers, and so are the filters by property.
 const foldersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'folders/$id',
-  validateSearch: (search: Record<string, unknown>): { sort?: SortColumn; order?: ListingOrder } & Partial<Filters> => ({
-    sort: isSortColumn(search.sort) ? search.sort : undefined,
+  validateSearch: (search: Record<string, unknown>): { sort?: FolderSort; order?: ListingOrder } & Partial<BuiltInFilters> & ReturnType<typeof propertySearch> => ({
+    sort: isSortColumn(search.sort) || isPropertySort(search.sort) ? search.sort : undefined,
     order: search.order === 'asc' || search.order === 'desc' ? search.order : undefined,
     ...filterSearch(search),
+    ...propertySearch(search),
   }),
   component: function FolderRoute() {
     const { id } = foldersRoute.useParams()
@@ -83,10 +88,21 @@ const foldersRoute = createRoute({
   },
 })
 
+// A client's own matters, by the client's number, which people know it by
+const clientRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'clients/$number',
+  component: function ClientRoute() {
+    const number = idFrom(clientRoute.useParams().number)
+    if (number === undefined) return <NotFound />
+    return <ClientView key={number} number={number} />
+  },
+})
+
 const searchRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'search',
-  validateSearch: (search: Record<string, unknown>): { scope?: string; q?: string; sort?: SortColumn; order?: ListingOrder } & Partial<Filters> => ({
+  validateSearch: (search: Record<string, unknown>): { scope?: string; q?: string; sort?: SortColumn; order?: ListingOrder } & Partial<BuiltInFilters> => ({
     scope: text(search.scope),
     q: text(search.q),
     // Only a sort the scope's search takes (list columns spec 5.2): a document's in the Matters scope is none, as an unknown one is
@@ -131,16 +147,20 @@ const trashRoute = createRoute({
   },
 })
 
-const routeTree = rootRoute.addChildren([indexRoute, recentRoute, checkedOutRoute, foldersRoute, searchRoute, docRoute, trashRoute])
+const routeTree = rootRoute.addChildren([indexRoute, recentRoute, checkedOutRoute, foldersRoute, clientRoute, searchRoute, docRoute, trashRoute])
+
+// A folder's filters by custom property, p.<internal name> and the like, any of which may repeat
+const propertyKey = /^p\.[a-z0-9]+$/
 
 // The app lives under /app (APP_BASE), served by AppServlet. Only the root context is supported in M6. Addresses carry
-// plain strings (@healdan/shell's parseSearch), and a filter can repeat (?type=pdf&type=word), so those come as lists.
+// plain strings (@healdan/shell's parseSearch), and a filter can repeat (?type=pdf&type=word), so those come as lists, as a property's
+// filter does.
 export function createAppRouter(history?: RouterHistory) {
   return createRouter({
     routeTree,
     basepath: APP_BASE,
     history,
-    parseSearch: (search) => parseSearch(search, multiFilters),
+    parseSearch: (search) => parseSearch(search, multiFilters, propertyKey),
     stringifySearch,
     defaultErrorComponent: RouteError,
   })

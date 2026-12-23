@@ -4,7 +4,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
-import { ErrorPanel, fieldErrors, useApi } from '@healdan/shell'
+import { appliesTo, ErrorPanel, fieldErrors, useApi } from '@healdan/shell'
 import { Button, DatePicker, formatDay, SelectField, TextField, toast } from '@healdan/ui'
 import { PersonPicker } from '../pickers/PersonPicker'
 import { t } from '../strings'
@@ -79,9 +79,10 @@ function numberOk(property: Property, draft: string): boolean {
 
 /**
  * The values a folder sets for what's filed below it (spec 8.4): each property that passes down from folders, such as
- * a Class, with where its value comes from when the folder sets none. A Subclass is offered only within its Class.
- * Save sends the whole set, as the route takes it: a property set here is the folder's own, one Not Set Here inherits,
- * and one left alone goes back as the server gave it.
+ * a Class, with where its value comes from when the folder sets none. A Subclass is offered only within its Class, and
+ * a property only where it applies to the folder's Class.
+ * Save sends every one of those: a property set here is the folder's own, one Not Set Here inherits, and one left alone
+ * goes back as the server gave it.
  */
 export function PropertiesPanel({ node, root, kind }: PropertiesPanelProps) {
   const headingId = useId()
@@ -111,20 +112,27 @@ function ValuesForm({ values, node, root, kind }: { values: A['FolderProperties'
   const refusalFor = useRefusalFor()
   const properties = values.properties
   const initial = Object.fromEntries(properties.map((property) => [property.name, draftOf(property)]))
-  const [draft, setDraft] = useState<Record<string, string> | null>(null)
+  // Only what the person changed: the rest follows the latest read, which can come while the form is open
+  const [draft, setDraft] = useState<Record<string, string>>({})
   // The people picked in this form, by id, as a user property's draft holds only the id
   const [people, setPeople] = useState<Record<string, A['PersonBrief']>>({})
   const [failure, setFailure] = useState<unknown>()
   const [busy, setBusy] = useState(false)
   const held = useRef<HTMLFieldSetElement>(null)
   const saveButton = useRef<HTMLButtonElement>(null)
-  const shown = draft ?? initial
-  const dirty = draft !== null && properties.some((property) => draft[property.name] !== initial[property.name])
-  useEditState('values', dirty, busy)
+  const shown: Record<string, string> = { ...initial, ...draft }
 
   // The Class a Subclass is offered within: the one set here, or else the one the folder inherits
   const classProperty = properties.find((property) => property.name === CLASS)
-  const chosenClass = shown[CLASS] !== '' ? shown[CLASS] : classProperty && classProperty.source !== 'local' && typeof classProperty.value === 'string' ? classProperty.value : undefined
+  const storedClass = typeof classProperty?.value === 'string' ? classProperty.value : undefined
+  const classOf = (classDraft: string | undefined) => (classDraft !== '' ? classDraft : classProperty?.source !== 'local' ? storedClass : undefined)
+  const chosenClass = classOf(shown[CLASS])
+  // Only the properties of that Class are drawn and sent; the others stay as they are. Where the folder stops setting a
+  // Class, what it will inherit isn't known yet, so the stored Class's stay: sent unchanged, each is left as it is.
+  const appliesWith = (classDraft: string | undefined) => (property: Property) => appliesTo(property, classOf(classDraft) ?? storedClass ?? '')
+  const applying = properties.filter(appliesWith(shown[CLASS]))
+  const dirty = applying.some((property) => shown[property.name] !== initial[property.name])
+  useEditState('values', dirty, busy)
 
   const fields = fieldErrors(failure)
   const errorOf = (property: Property): string | undefined => {
@@ -132,19 +140,22 @@ function ValuesForm({ values, node, root, kind }: { values: A['FolderProperties'
     if (isNumeric(property) && text.trim() !== '' && !numberOk(property, text)) return t('fields.type')
     return fields.get(property.name) ?? fields.get(`values.${property.name}`)
   }
-  const invalid = properties.some((property) => isNumeric(property) && (shown[property.name] ?? '').trim() !== '' && !numberOk(property, shown[property.name]!))
-  const refusal = failure !== undefined && !properties.some((property) => fields.has(property.name) || fields.has(`values.${property.name}`)) ? refusalFor(failure) : undefined
+  const invalid = applying.some((property) => isNumeric(property) && (shown[property.name] ?? '').trim() !== '' && !numberOk(property, shown[property.name]!))
+  const refusal = failure !== undefined && !applying.some((property) => fields.has(property.name) || fields.has(`values.${property.name}`)) ? refusalFor(failure) : undefined
 
   function set(name: string, value: string) {
-    const next = { ...shown, [name]: value }
-    // A Subclass of another Class goes with the Class it belonged to
+    const next = { ...draft, [name]: value }
+    // A Subclass of another Class goes with the Class it belonged to, and what was typed in a field with the field
     if (name === CLASS) {
+      const stays = appliesWith(value)
       for (const property of properties) {
-        const option = property.options?.find((one) => one.value === next[property.name])
+        if (!stays(property)) delete next[property.name]
+        const option = property.options?.find((one) => one.value === (next[property.name] ?? initial[property.name]))
         if (option?.class && value !== '' && option.class !== value) next[property.name] = ''
       }
     }
-    setDraft(next)
+    // One put back as it was is no change
+    setDraft(Object.fromEntries(Object.entries(next).filter(([one, text]) => text !== initial[one])))
     setFailure(undefined)
   }
 
@@ -155,13 +166,13 @@ function ValuesForm({ values, node, root, kind }: { values: A['FolderProperties'
     setFailure(undefined)
     try {
       const body: A['FolderPropertiesChange'] = {
-        values: Object.fromEntries(properties.map((property) => [property.name, valueOf(property, shown[property.name] ?? '', initial[property.name] ?? '')])),
+        values: Object.fromEntries(applying.map((property) => [property.name, valueOf(property, shown[property.name] ?? '', initial[property.name] ?? '')])),
       }
       const answer = await api.send<A['FolderProperties']>('PUT', apiPath`/v1/admin/folders/${node.id}/properties`, body)
       // A read still on its way began before the save, so it's called off rather than land after it
       await queryClient.cancelQueries({ queryKey: workspaceKeys.properties(node.id), exact: true })
       queryClient.setQueryData(workspaceKeys.properties(node.id), answer)
-      setDraft(null)
+      setDraft({})
       workspaceChanged(queryClient, root.id, kind, workspaceKeys.properties(node.id))
       toast(t('admin.properties.saved', { name: node.name }))
     } catch (error) {
@@ -226,7 +237,7 @@ function ValuesForm({ values, node, root, kind }: { values: A['FolderProperties'
     >
       {/* Held while the save is on its way, so nothing changed meanwhile is dropped under its Saved */}
       <fieldset ref={held} disabled={busy} className={styles.hold}>
-        {properties.map((property) => {
+        {applying.map((property) => {
           const source = sourceOf(property)
           return (
             <div key={property.name} className={styles.field}>

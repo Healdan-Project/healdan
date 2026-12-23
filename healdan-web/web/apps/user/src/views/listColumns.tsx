@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { components } from '@healdan/api'
+import { FOLDER_COLUMN_IDS } from '@healdan/shell'
 import { formatDate, formatDateTime, formatSize, formatVersion, Icon, itemIcon, t, VisuallyHidden, type TableColumn, type TableRow } from '@healdan/ui'
 import { computerLabel } from '../actions/checkout'
 import { HoldMarker } from '../actions/HoldMarker'
@@ -83,7 +84,7 @@ function LocationCell({ document }: { document: S['DocumentView'] }) {
  * A property's text, as stored, on one line: a value the column cuts short ends in an ellipsis, and its tooltip is the whole
  * of it, so a To of forty recipients can still be read by pointing at it. No value draws nothing.
  */
-function TextCell({ text }: { text: string | null | undefined }) {
+export function TextCell({ text }: { text: string | null | undefined }) {
   return text ? (
     <span className={styles.oneLine} title={text}>
       {text}
@@ -166,7 +167,7 @@ export const documentColumns: Record<string, TableColumn<ListRow>> = {
 }
 
 // Spec 4.7's table order: the columns every list offers, then Last Used (Recent) or Computer and Checked Out (Checked Out to Me)
-const OFFERED_ORDER = ['title', 'docNumber', 'version', 'author', 'edited', 'matter', 'client', 'location', 'filed', 'size', 'type', 'class', 'subclass', 'typist', 'from', 'to', 'sent', 'lastUsed', 'computer', 'checkedOut']
+const OFFERED_ORDER: readonly string[] = [...FOLDER_COLUMN_IDS, 'lastUsed', 'computer', 'checkedOut']
 /** The columns only some lists offer, and those lists; every other column of OFFERED_ORDER is every list's */
 const OFFERED_BY: Record<string, readonly DocumentListKind[]> = {
   lastUsed: ['recentDocuments', 'recentEmails'],
@@ -211,13 +212,14 @@ function widthsOf(kind: ListKind, id: string): Partial<TableColumn<ListRow>> {
 
 /**
  * The columns shown, in that order, with the list's own widths. A paged list (`serverSorted`) sorts only by what
- * `SERVER_SORTS` names. Where Client shows, Matter's cell leaves the client out for a screen reader.
+ * `SERVER_SORTS` names, and by `properties`, a folder's own (`propertyColumn`), which the server sorts too. Where Client
+ * shows, Matter's cell leaves the client out for a screen reader.
  */
-export function columnsFor(kind: ListKind, shown: string[], serverSorted: boolean): TableColumn<ListRow>[] {
+export function columnsFor(kind: ListKind, shown: string[], serverSorted: boolean, properties: readonly TableColumn<ListRow>[] = []): TableColumn<ListRow>[] {
   const withClient = !shown.includes('client')
   return shown.flatMap((id) => {
     const base = documentColumns[id]
-    if (!base) return []
+    if (!base) return properties.find((property) => property.id === id) ?? []
     const column: TableColumn<ListRow> = { ...base, ...widthsOf(kind, id) }
     if (serverSorted && !SERVER_SORTS.has(id)) column.allowsSorting = false
     if (id === 'matter' && !withClient) column.cell = ({ item }) => {

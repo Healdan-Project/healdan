@@ -316,9 +316,8 @@ public class MessageResource {
 			}
 
 			// What the email was filed with applies to the attachment too, and what the request sends wins
-			Map<String, JsonNode> properties = new LinkedHashMap<>(emailProperties(email, folder, user));
-			if (request != null && request.properties() != null)
-				properties.putAll(request.properties());
+			Map<String, JsonNode> properties = attachmentProperties(email, folder, user,
+					request != null && request.properties() != null ? request.properties() : Map.of());
 			Document filed = Filer.get().file(folder, EmailFiling.filingName(part), properties, upload, caller);
 			DocumentLink link;
 			try {
@@ -528,24 +527,31 @@ public class MessageResource {
 	/**
 	 * @param folder where the attachment is filed
 	 * @param user who files it
-	 * @return the properties the email was filed with, to apply to its attachments: its own values of the properties
-	 *         that can be changed, leaving out the email fields (which the attachment, not being an email, has none
-	 *         of, and which can't be sent), the legacy doc #, and any a new document there can't take now (an author
-	 *         whose account was deleted, say, or an option since taken off its list), which would otherwise refuse the
-	 *         filing for a field the person didn't send
+	 * @param sent the properties the request sends for the attachment
+	 * @return those, laid over the properties the email was filed with: its own values of the properties
+	 *         that can be changed, leaving out those that don't apply to the email's Class (which {@code ProfileView}
+	 *         answers empty, whatever the email keeps), the email fields (which the attachment, not being an email, has
+	 *         none of, and which can't be sent), the legacy doc #, and any a new document there can't take now with
+	 *         what's sent (an author whose account was deleted, say, an option since taken off its list, or a
+	 *         property that doesn't apply to the Class sent), which would otherwise refuse the filing for a field
+	 *         the person didn't send
 	 */
-	private static Map<String, JsonNode> emailProperties(Document email, Folder folder, User user)
-			throws PersistenceException {
-		Map<String, JsonNode> properties = new LinkedHashMap<>();
+	private static Map<String, JsonNode> attachmentProperties(Document email, Folder folder, User user,
+			Map<String, JsonNode> sent) throws PersistenceException {
+		Map<String, JsonNode> carried = new LinkedHashMap<>();
 		Document current = DocumentDAO.get().findById(email.getId(), true);
 		for (ProfileFieldView field : PropertyValues.views(ProfileView.get().forDocument(current)))
 			if (field.editable() && "local".equals(field.source()) && field.value() != null
-					&& !HealdanConstants.ATTR_LEGACYDOCNUM.equals(field.name()))
-				properties.put(field.name(), ApiJson.mapper().valueToTree(field.value()));
-		List<FieldError> refused = new ArrayList<>();
-		Filer.checkProperties(properties, folder, user, refused);
-		for (FieldError error : refused)
-			properties.remove(error.field());
-		return properties;
+					&& !HealdanConstants.ATTR_LEGACYDOCNUM.equals(field.name()) && !sent.containsKey(field.name()))
+				carried.put(field.name(), ApiJson.mapper().valueToTree(field.value()));
+		// Again after each it leaves out: without the email's Class, what applied to that alone goes too
+		while (true) {
+			Map<String, JsonNode> properties = new LinkedHashMap<>(carried);
+			properties.putAll(sent);
+			List<FieldError> refused = new ArrayList<>();
+			Filer.checkProperties(properties, folder, user, refused);
+			if (!carried.keySet().removeAll(refused.stream().map(FieldError::field).toList()))
+				return properties;
+		}
 	}
 }

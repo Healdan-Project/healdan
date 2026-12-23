@@ -63,13 +63,12 @@ public final class ConfigPlan {
 
     /**
      * A database server's host as a JDBC URL may hold it: a name or an IPv4 address, or an IPv6 address in brackets.
-     * Nothing that ends the host part (a slash, ?, #) or that the driver decodes (%), and no spaces. The app's DB_HOST
-     * and the move's MOVE_SOURCE_HOST take this rule alike.
+     * Nothing that ends the host part (a slash, ?, #) or that the driver decodes (%), and no spaces. DB_HOST's rule.
      */
-    static final Pattern HOST = Pattern.compile("[A-Za-z0-9._-]{1,253}|\\[[0-9A-Fa-f:.]{2,45}\\]");
+    private static final Pattern HOST = Pattern.compile("[A-Za-z0-9._-]{1,253}|\\[[0-9A-Fa-f:.]{2,45}\\]");
 
-    /** A database's name as a JDBC URL may hold it, by the same rule: the app's DB_NAME and MOVE_SOURCE_NAME */
-    static final Pattern DATABASE = Pattern.compile("[A-Za-z0-9_$-]{1,64}");
+    /** A database's name as a JDBC URL may hold it, by the same rule: DB_NAME's */
+    private static final Pattern DATABASE = Pattern.compile("[A-Za-z0-9_$-]{1,64}");
 
     private ConfigPlan() {
     }

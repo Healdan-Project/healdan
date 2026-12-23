@@ -8,7 +8,8 @@ import { useShownColumns, useTableChoice, useTableWidths, type TableChoice, type
 
 // A column layout for each kind of list, kept in this browser: the ids of the columns shown, in order, and the widths in
 // pixels of those resized. Both are kept as `columns.<kind>` under the app's own prefix, as JSON with a version. Each app
-// names its kinds of list and their default columns; the rules here are every app's.
+// names its kinds of list and their default columns; the rules here are every app's. A list can also have a layout of its
+// own within its kind, such as a folder's for its Class, kept as `columns.<kind>.<name>`, with defaults of its own.
 
 export interface ColumnLayout {
   /** The columns shown, in order; absent until the person has chosen columns, so the kind's defaults apply */
@@ -41,6 +42,17 @@ export interface ColumnLayoutOptions<Kind extends string, Choosable extends Kind
   migrate?: (kind: Kind, widths: Record<string, number>) => void
 }
 
+/**
+ * A layout of a list's own within its kind, such as a folder list's for the folder's Class: kept apart from the kind's, as
+ * `columns.<kind>.<name>`, and starting with its own defaults in place of the kind's
+ */
+export interface OwnLayout {
+  /** The name it's kept under, after the kind's: one for each own layout, such as a Class's URI-encoded word */
+  name: string
+  /** The columns it starts with: never empty, the first always shown and always first */
+  defaults: string[]
+}
+
 const VERSION = 1
 
 /** An app's column layouts: reading, keeping and forgetting one, and the hooks a list draws from */
@@ -50,12 +62,15 @@ export function createColumnLayouts<Kind extends string, Choosable extends Kind>
   /** The kind's default columns; undefined for a kind with none to choose */
   const defaultsOf = (kind: Kind): string[] | undefined => (Object.hasOwn(defaults, kind) ? (defaults as Record<string, string[]>)[kind] : undefined)
 
-  const name = (kind: Kind) => `columns.${kind}`
+  /** The defaults in use: the own layout's, or the kind's */
+  const defaultsFor = (kind: Kind, own?: OwnLayout): string[] | undefined => (own ? own.defaults : defaultsOf(kind))
 
-  /** The layout kept for the kind, or one with no columns chosen and no widths when nothing usable is kept */
-  function readLayout(kind: Kind): ColumnLayout {
+  const name = (kind: Kind, own?: OwnLayout) => (own ? `columns.${kind}.${own.name}` : `columns.${kind}`)
+
+  /** The layout kept for the kind, or its own layout, or one with no columns chosen and no widths when nothing usable is kept */
+  function readLayout(kind: Kind, own?: OwnLayout): ColumnLayout {
     const none: ColumnLayout = { widths: {} }
-    const value = readJson(name(kind))
+    const value = readJson(name(kind, own))
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return none
     const { v, shown, widths } = value as Record<string, unknown>
     if (v !== VERSION) return none
@@ -68,82 +83,94 @@ export function createColumnLayouts<Kind extends string, Choosable extends Kind>
     }
     const kept = { ...(sizes as Record<string, number>) }
     migrate?.(kind, kept)
-    return shown === undefined || defaultsOf(kind) === undefined ? { widths: kept } : { shown: [...(shown as string[])], widths: kept }
+    return shown === undefined || defaultsFor(kind, own) === undefined ? { widths: kept } : { shown: [...(shown as string[])], widths: kept }
   }
 
-  /** Keeps the layout for the kind, with `shown` only when it has one */
-  function keepLayout(kind: Kind, layout: ColumnLayout): void {
-    keepJson(name(kind), layout.shown === undefined ? { v: VERSION, widths: layout.widths } : { v: VERSION, shown: layout.shown, widths: layout.widths })
+  /** Keeps the layout for the kind, or as its own layout, with `shown` only when it has one */
+  function keepLayout(kind: Kind, layout: ColumnLayout, own?: OwnLayout): void {
+    keepJson(name(kind, own), layout.shown === undefined ? { v: VERSION, widths: layout.widths } : { v: VERSION, shown: layout.shown, widths: layout.widths })
   }
 
-  /** Forgets the layout kept for the kind, so its defaults come back */
-  function forgetLayout(kind: Kind): void {
-    forget(name(kind))
+  /** Forgets the layout kept for the kind, or its own layout alone, so its defaults come back */
+  function forgetLayout(kind: Kind, own?: OwnLayout): void {
+    forget(name(kind, own))
   }
 
-  /** The ids to show, in order: the kind's first column first; unknown or unoffered ids dropped; the kind's defaults when `shown` is absent */
-  function shownIds(kind: Kind, offered: string[], layout: ColumnLayout): string[] {
-    const own = defaultsOf(kind)
-    if (own === undefined) return offered
-    const first = own[0] as string
-    const ids = [first, ...(layout.shown ?? own).filter((id) => id !== first)]
+  /**
+   * The ids to show, in order: the defaults' first column first; unknown or unoffered ids dropped; the defaults (the own
+   * layout's, or the kind's) when `shown` is absent
+   */
+  function shownIds(kind: Kind, offered: string[], layout: ColumnLayout, own?: OwnLayout): string[] {
+    const defaults = defaultsFor(kind, own)
+    if (defaults === undefined) return offered
+    const first = defaults[0] as string
+    const ids = [first, ...(layout.shown ?? defaults).filter((id) => id !== first)]
     return ids.filter((id, at) => offered.includes(id) && ids.indexOf(id) === at)
   }
 
-  /** The layout for a kind of list and the changes the table's headings and the Columns panel make to it */
-  function useColumnLayout(
-    kind: Kind,
-    offered: string[],
-  ): ColumnLayoutState {
-    const [state, setState] = useState(() => ({ kind, layout: readLayout(kind) }))
+  /**
+   * The layout for a kind of list, or its own layout within the kind, and the changes the table's headings and the Columns
+   * panel make to it. An own layout is compared by its name and defaults, so one made again at each render changes nothing.
+   */
+  function useColumnLayout(kind: Kind, offered: string[], own?: OwnLayout): ColumnLayoutState {
+    const ownKey = own && `${own.name}\n${own.defaults.join('\n')}`
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- own is compared by its name and defaults, ownKey
+    const steady = useMemo(() => own, [ownKey])
+    // The name it's kept under: the kind's, or the own layout's within it
+    const storage = name(kind, steady)
+    const [state, setState] = useState(() => ({ storage, layout: readLayout(kind, steady) }))
     // Calls in one event see each other's changes, which the state alone wouldn't show them until the next render
     const latest = useRef(state)
     const offeredRef = useRef(offered)
-    // As each render commits, before any later event: a change made just after the kind changed starts from the new kind's
+    // As each render commits, before any later event: a change made just after the layout in use changed starts from the new one's
     useLayoutEffect(() => {
       latest.current = state
       offeredRef.current = offered
     })
     let current = state
-    if (state.kind !== kind) {
-      // The kind changed: read its layout now, rather than draw the last kind's
-      current = { kind, layout: readLayout(kind) }
+    if (state.storage !== storage) {
+      // The kind or the own layout changed: read the one now in use, rather than draw the last one
+      current = { storage, layout: readLayout(kind, steady) }
       setState(current)
     }
 
-    // Another tab changed the kind's layout: this one draws it too, so its next change starts from it and loses none of it.
-    // The browser tells every tab but the one that made the change.
+    // Another tab changed the layout in use: this one draws it too, so its next change starts from it and loses none of it.
+    // The browser tells every tab but the one that made the change. The kind's layout and an own one within it are apart:
+    // neither name ends with the other's. Another own name that ends as this one does (a Class's word can hold dots) only
+    // reads the layout in use again, which changes nothing.
     useEffect(() => {
       const onStorage = (event: StorageEvent) => {
-        if (event.key !== null && !event.key.endsWith(`.${name(kind)}`)) return
-        latest.current = { kind, layout: readLayout(kind) }
+        if (event.key !== null && !event.key.endsWith(`.${name(kind, steady)}`)) return
+        latest.current = { storage: name(kind, steady), layout: readLayout(kind, steady) }
         setState(latest.current)
       }
       window.addEventListener('storage', onStorage)
       return () => window.removeEventListener('storage', onStorage)
-    }, [kind])
+    }, [kind, steady])
 
     const change = useCallback(
       (make: (layout: ColumnLayout) => ColumnLayout | undefined) => {
         const layout = latest.current.layout
         const next = make(layout)
         if (next === undefined) return
-        keepLayout(kind, next)
-        latest.current = { kind, layout: next }
+        keepLayout(kind, next, steady)
+        latest.current = { storage: name(kind, steady), layout: next }
         setState(latest.current)
       },
-      [kind],
+      [kind, steady],
     )
-    /** The kept columns, or the kind's defaults when none were chosen; undefined for a kind with none to choose */
+    /** The kept columns, or the defaults when none were chosen; undefined for a kind with none to choose */
     const base = (layout: ColumnLayout) => {
-      const own = defaultsOf(kind)
-      return own && (layout.shown ?? own)
+      const defaults = defaultsFor(kind, steady)
+      return defaults && (layout.shown ?? defaults)
     }
     /** The column that's always shown, and always first */
-    const first = defaultsOf(kind)?.[0]
+    const first = defaultsFor(kind, steady)?.[0]
+    // The same array while nothing it's made from changes
+    const shown = useMemo(() => shownIds(kind, offered, current.layout, steady), [kind, offered, current.layout, steady])
 
     return {
-      shown: shownIds(kind, offered, current.layout),
+      shown,
       widths: current.layout.widths,
       resized: (widths) => change((layout) => ({ ...layout, widths: { ...layout.widths, ...widths } })),
       resetWidth: (id) =>
@@ -155,7 +182,7 @@ export function createColumnLayouts<Kind extends string, Choosable extends Kind>
       show: (id) =>
         change((layout) => {
           const kept = base(layout)
-          if (!kept || shownIds(kind, offeredRef.current, layout).includes(id) || kept.includes(id)) return undefined
+          if (!kept || shownIds(kind, offeredRef.current, layout, steady).includes(id) || kept.includes(id)) return undefined
           return { ...layout, shown: [...kept, id] }
         }),
       hide: (id) =>
@@ -168,7 +195,7 @@ export function createColumnLayouts<Kind extends string, Choosable extends Kind>
         change((layout) => {
           const kept = base(layout)
           if (!kept || id === first) return undefined
-          const list = shownIds(kind, offeredRef.current, layout)
+          const list = shownIds(kind, offeredRef.current, layout, steady)
           if (!list.includes(id)) return undefined
           const others = list.filter((one) => one !== id)
           const at = Math.min(Math.max(to, 1), others.length)
@@ -176,13 +203,13 @@ export function createColumnLayouts<Kind extends string, Choosable extends Kind>
           const rest = kept.filter((one) => one !== id)
           const place = rest.indexOf(before) + 1
           const moved = [...rest.slice(0, place), id, ...rest.slice(place)]
-          // A drag that ends where it began changes nothing, so the kind's defaults still apply
+          // A drag that ends where it began changes nothing, so the defaults still apply
           if (moved.every((one, at) => one === kept[at])) return undefined
           return { ...layout, shown: moved }
         }),
       reset: () => {
-        forgetLayout(kind)
-        latest.current = { kind, layout: { widths: {} } }
+        forgetLayout(kind, steady)
+        latest.current = { storage, layout: { widths: {} } }
         setState(latest.current)
       },
     }

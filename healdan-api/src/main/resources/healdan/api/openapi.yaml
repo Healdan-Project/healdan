@@ -865,7 +865,8 @@ paths:
           setting lists, in any case;
         - for `file`: `empty`;
         - for a property: those of `setProperties`, and `required` for every
-          required property that has no value once inheritance has run.
+          required property that applies to the document's Class and has no
+          value once inheritance has run.
           Text is cleaned of markup, as for `setProperties`.
           A value sent as the folder's form shows it
           (`GET /v1/folders/{folderId}/form`) is ignored, so a client can send
@@ -1213,6 +1214,50 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/RecentClient'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/clients/{number}:
+    get:
+      operationId: getClient
+      summary: A client
+      description: |
+        The client with that number. A client appears only through a matter the
+        caller can read, so one with none and one that doesn't exist are both
+        `404` with the same answer.
+      tags: [Matters]
+      parameters:
+        - $ref: '#/components/parameters/ClientNumber'
+      responses:
+        '200':
+          description: The client
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientRef'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/clients/{number}/matters:
+    get:
+      operationId: listClientMatters
+      summary: A client's matters
+      description: |
+        The client's matters that the caller can read, by matter number, with
+        the total. It lists no other client's, where the `clients` scope of
+        `/v1/search` also finds the clients whose names contain the number.
+        `lastChange` is null. A client with no matter the caller can read is
+        `404`, as one that doesn't exist is.
+      tags: [Matters]
+      parameters:
+        - $ref: '#/components/parameters/ClientNumber'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The matters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatterPage'
         default:
           $ref: '#/components/responses/Problem'
   /v1/search:
@@ -2614,6 +2659,13 @@ paths:
           the caller can't read it (the same answer).
         - `read-only`: the property can't be changed (Client, Matter, the
           email fields, read-only properties).
+        - `not-for-class`: the property doesn't apply (its `classes`) to the
+          Class the document will have after the request: the one sent,
+          wherever it is in `values`, else the document's; for one cleared,
+          `classWhenBlank`. An empty value sent for a property shown empty is
+          a value sent as it is, so it is ignored. `null` for a property that
+          has a value, sent with a Class it doesn't apply to, is refused too;
+          leave it out, and the value is kept.
         - `type`: the value has the wrong JSON type or format for the
           property's `type`.
         - `too-long`: text over 4000 characters once cleaned.
@@ -3010,6 +3062,33 @@ paths:
         option would leave, over the documents the caller can read: each
         facet applies every filter but its own.
 
+        **Filtering by a custom property.** A property the folder offers
+        (`propertyColumns` in `getFolder`'s answer) is filtered by query
+        parameters named by its column id, `p.<name>`, which this document
+        can't list one by one. What it takes follows its kind, `type` and
+        `list` there:
+
+        | Parameter | Kinds | Value |
+        |---|---|---|
+        | `p.<name>`, repeatable | a List (`list` is true), `user`, `boolean` | An option's word; a username; `yes` or `no`. Any of them passes |
+        | `p.<name>`, once | a Text (`string`, `list` is false) | The text to find, ignoring case; 200 characters at most |
+        | `p.<name>.none`, once | a List, `user`, `boolean` | `true`: a document with no value passes too, or alone passes without `p.<name>` |
+        | `p.<name>.min`, `p.<name>.max`, once each | `integer`, `decimal` | A decimal number, such as `1250.5`, with no exponent; 30 characters at most. Both ends are included |
+        | `p.<name>.from`, `p.<name>.to`, once each | `date` | A day in UTC, such as `2026-03-01`, of the years 0001 to 9999. Both ends are included |
+
+        So `p.supplier=Northgate%20Paper&p.amount.min=500`. A value that is no
+        option, or a username nobody has, matches nothing. A value hidden
+        from a document, as the property doesn't apply to its Class, counts
+        as none. `400 bad-request`, naming the parameter: a value of the
+        wrong form or a blank one, one given twice that is taken once, a
+        suffix the kind doesn't take, a range that ends before it starts,
+        and more than 10 properties at once.
+
+        A `p.` parameter of a property the folder doesn't offer is ignored,
+        whatever it holds, and doesn't count towards the 10, so a bookmark
+        made before the property went still answers. A search folder ignores
+        them all.
+
         A Store gives `409 not-browsable` and lists nothing: find a matter by
         search, My Matters or Recent Matters.
       tags: [Folders]
@@ -3028,7 +3107,7 @@ paths:
             items:
               type: string
               enum: [folder, word, excel, powerpoint, pdf, email, opendocument, picture, other]
-        - $ref: '#/components/parameters/ListSort'
+        - $ref: '#/components/parameters/FolderListSort'
         - $ref: '#/components/parameters/ListOrder'
         - $ref: '#/components/parameters/AuthorFilter'
         - $ref: '#/components/parameters/ClassFilter'
@@ -3038,7 +3117,7 @@ paths:
         - $ref: '#/components/parameters/EditedFrom'
         - $ref: '#/components/parameters/EditedTo'
         - $ref: '#/components/parameters/EditedZone'
-        - $ref: '#/components/parameters/FacetsWanted'
+        - $ref: '#/components/parameters/FolderFacetsWanted'
         - $ref: '#/components/parameters/Offset'
         - $ref: '#/components/parameters/Limit'
       responses:
@@ -3713,6 +3792,30 @@ components:
         type: string
         enum: [title, docNumber, version, author, edited, matter, client, location, filed, size, type, class,
           subclass, typist, from, to, sent]
+    FolderListSort:
+      name: sort
+      in: query
+      required: false
+      description: |
+        What to sort the documents by: a value of `ListSort`, which sorts as
+        it says there, or the id of one of the folder's `propertyColumns`,
+        such as `p.invoiceno`. A property sorts by its value: text and a
+        List's choice ignoring case, a number and a date as they are, a yes
+        or no with No first, and a person by name. A document with no value,
+        or whose value is hidden, comes last either way. The subfolders stay
+        first, by name, whatever the sort.
+
+        A `p.` id the folder doesn't offer, as from a bookmark made before
+        the property stopped applying to the folder's Class, sorts as if
+        neither `sort` nor `order` were given, and so does any in a search
+        folder. Anything else is `400`.
+      schema:
+        oneOf:
+          - type: string
+            enum: [title, docNumber, version, author, edited, matter, client, location, filed, size, type, class,
+              subclass, typist, from, to, sent]
+          - type: string
+            pattern: '^p\.[a-z0-9]+$'
     ListOrder:
       name: order
       in: query
@@ -3743,6 +3846,15 @@ components:
         type: array
         items:
           type: string
+    ClientNumber:
+      name: number
+      in: path
+      required: true
+      description: The client's number, such as `998`
+      schema:
+        type: integer
+        format: int64
+        minimum: 0
     ClientFilter:
       name: client
       in: query
@@ -3827,6 +3939,21 @@ components:
       schema:
         type: string
         examples: ['type,author,class']
+    FolderFacetsWanted:
+      name: facets
+      in: query
+      required: false
+      description: |
+        The counts to add to the answer, as a comma list of `type`, `author`,
+        `class`, `client` and `matter`, and of the ids of the folder's
+        `propertyColumns` that are a List, a `user` or a `boolean`, such as
+        `p.supplier`. A `p.` id the folder doesn't offer, or of another kind,
+        is ignored, and so is any in a search folder; anything else is `400`.
+        Without it, or with only ids that are ignored, the answer has no
+        `facets`.
+      schema:
+        type: string
+        examples: ['type,author,p.supplier']
   securitySchemes:
     bearerAuth:
       type: http
@@ -4790,10 +4917,6 @@ components:
             when it was filed or a new version was saved. A change to its
             properties, a rename or a move doesn't move it, and nor does the
             Indexer, though CE's own last-modified time moves with all of them.
-        lastUsed:
-          type: string
-          format: date-time
-          description: 'Only in Recent''s lists: when the caller last used it'
         hold:
           oneOf:
             - $ref: '#/components/schemas/HoldView'
@@ -4820,6 +4943,31 @@ components:
             open still has its properties and versions, and a client can say
             so before asking for the file rather than finding out from a
             `403`.
+        lastUsed:
+          type: string
+          format: date-time
+          description: 'Only in Recent''s lists: when the caller last used it'
+        properties:
+          type: object
+          description: |
+            Only on `listFolderChildren`'s documents, and not on a search
+            folder's: the values of the custom properties that apply to the
+            document's own Class, which may not be the folder's, by the
+            property's internal name (`PropertyColumn.id` without its `p.`).
+            One with no value isn't here, nor is one whose value is kept but
+            hidden, as the property doesn't apply. Text and a List's choice
+            are a string, a number a number, a yes or no a boolean, a date an
+            ISO 8601 timestamp and a person an `AuthorRef`
+          additionalProperties:
+            oneOf:
+              - type: string
+              - type: number
+              - type: boolean
+              - $ref: '#/components/schemas/AuthorRef'
+          examples:
+            - invoiceno: INV-0042
+              amount: 1250.5
+              paid: false
     VersionView:
       type: object
       description: |
@@ -4989,7 +5137,7 @@ components:
                     description: The matter as people read it, such as `998.1 - Healdan Demo`, with an en dash
     ClientRef:
       type: object
-      description: A client named in another object
+      description: A client, alone or named in another object
       additionalProperties: false
       required: [id, number, name]
       properties:
@@ -5063,6 +5211,81 @@ components:
           type: string
           format: date-time
           description: 'Only in Recent''s lists: when the caller last used it'
+        listColumns:
+          $ref: '#/components/schemas/ListColumns'
+          description: 'Only in `getFolder`''s answer: the columns its list starts with'
+        propertyColumns:
+          type: array
+          description: |
+            Only in `getFolder`'s answer, and always there: the custom
+            properties that apply to the folder's Class, in the profile's
+            order, which its list can show as columns and sort by, whether or
+            not the Class has a layout. Empty where there are none, and for a
+            Store and a search folder, which have no Class. A property whose
+            old-style name can't be a column id isn't among them
+          items:
+            $ref: '#/components/schemas/PropertyColumn'
+    BuiltInListColumn:
+      type: string
+      description: A column every folder's list can show, in the order the app offers them
+      enum: [title, docNumber, version, author, edited, matter, client, location, filed, size, type, class,
+        subclass, typist, from, to, sent]
+    ListColumn:
+      description: |
+        A column a folder's list can show: a built-in one, or a custom
+        property's, whose id is `p.` and the property's internal name, such as
+        `p.invoiceno` (`PropertyColumn.id`)
+      oneOf:
+        - $ref: '#/components/schemas/BuiltInListColumn'
+        - type: string
+          pattern: '^p\.[a-z0-9]+$'
+    PropertyColumn:
+      type: object
+      description: |
+        A custom property that applies to a Class, as a column a list of that
+        Class's folders can show
+      additionalProperties: false
+      required: [id, label, type, list]
+      properties:
+        id:
+          type: string
+          pattern: '^p\.[a-z0-9]+$'
+          description: The column's id, `p.` and the property's internal name
+          examples: [p.invoiceno]
+        label:
+          type: string
+          description: The name people see
+          examples: [Invoice No]
+        type:
+          type: string
+          enum: [string, integer, decimal, date, boolean, user]
+          description: 'The type of its values, as `ProfileField.type`: a List is `string`'
+        list:
+          type: boolean
+          description: Whether it is a List, whose value is one of its options, rather than a Text
+    ListColumns:
+      type: object
+      description: |
+        Only in `getFolder`'s answer: the folder's Class and that Class's list
+        columns. A folder inside a matter, and a matter's own folder, have the
+        Class they hold, the Default Class where it is blank; a Store and a
+        search folder have none.
+      additionalProperties: false
+      required: [docClass, columns]
+      properties:
+        docClass:
+          type: [string, 'null']
+          description: The folder's Class
+        columns:
+          description: |
+            The Class's columns, in order, with `title` first; null when the
+            Class has no layout of its own (or the folder has no Class), and the
+            app shows the firm's default
+          oneOf:
+            - type: array
+              items:
+                $ref: '#/components/schemas/ListColumn'
+            - type: 'null'
     MatterView:
       type: object
       additionalProperties: false
@@ -5591,6 +5814,13 @@ components:
           description: The matters, by client and matter number, such as `998.1`.
           items:
             $ref: '#/components/schemas/NamedFacetCount'
+        properties:
+          type: object
+          description: |
+            Only in `listFolderChildren`'s answer, when `facets` asked for
+            one: the custom properties, by column id, such as `p.supplier`.
+          additionalProperties:
+            $ref: '#/components/schemas/PropertyFacet'
         partial:
           type: boolean
           const: true
@@ -5600,6 +5830,42 @@ components:
             do, among the first 2,500 it read, when the engine has more than
             2,500. Left out when the counts cover every result, as a folder's
             always do.
+    PropertyFacet:
+      type: object
+      description: The counts of a custom property's options
+      additionalProperties: false
+      required: [options]
+      properties:
+        options:
+          type: array
+          description: Its values with documents, most first, then by value.
+          items:
+            $ref: '#/components/schemas/PropertyFacetOption'
+        none:
+          type: integer
+          minimum: 1
+          description: |
+            How many documents have no value, or one hidden from them, which
+            `p.<name>.none=true` finds. Left out when there are none.
+    PropertyFacetOption:
+      type: object
+      additionalProperties: false
+      required: [value, count]
+      properties:
+        value:
+          type: string
+          description: |
+            What `p.<name>` takes: a List's option, a username, or `yes` or
+            `no`.
+        displayName:
+          type: string
+          description: |
+            Only for a `user`: the person's name, to show; the username when
+            the person is no longer a user.
+        count:
+          type: integer
+          minimum: 1
+          description: How many documents it would leave.
     FacetCount:
       type: object
       additionalProperties: false
@@ -5653,7 +5919,7 @@ components:
         client renders any form from these, without knowing the properties
         in advance.
       additionalProperties: false
-      required: [name, label, type, required, editable, value, source, inheritedFrom, overrides, options]
+      required: [name, label, type, required, editable, value, source, inheritedFrom, overrides, options, classes]
       properties:
         name:
           type: string
@@ -5719,6 +5985,25 @@ components:
           description: The values to pick from, in order; null when the property isn't picked from a list
           items:
             $ref: '#/components/schemas/Option'
+        classes:
+          type: [array, 'null']
+          description: |
+            The Classes the property applies to; null for one that applies to
+            every Class, as every built-in property does, and empty for one
+            that applies to none.
+
+            A client shows the property only when this is null or holds the
+            form's Class: what its Class field has now, or the page's
+            `classWhenBlank` while that is blank. So a form follows the Class
+            as it's changed, without asking again. A property that isn't
+            shown isn't sent.
+
+            One that doesn't apply to the document's Class is answered as if
+            it were empty: `value`, `source`, `inheritedFrom` and `overrides`
+            are null, though the document may keep a value for it, which
+            shows again once the property applies.
+          items:
+            type: string
     Option:
       type: object
       description: One value of a property picked from a list
@@ -5737,11 +6022,18 @@ components:
     ProfileFieldPage:
       allOf:
         - $ref: '#/components/schemas/Page'
-        - properties:
+        - required: [classWhenBlank]
+          properties:
             items:
               type: array
               items:
                 $ref: '#/components/schemas/ProfileField'
+            classWhenBlank:
+              type: string
+              description: |
+                The Class the document has while its Class field is blank or
+                follows its folder: the folder's, or else the install's
+                default Class. `ProfileField.classes` says what it's for.
       unevaluatedProperties: false
     PropertyPatch:
       type: object
@@ -5984,7 +6276,8 @@ components:
           description: |
             Values for the properties, by name, as `NewDocument.properties`
             takes them. They are laid over the properties the email was filed
-            with, which the attachment takes unless one is sent.
+            with, which the attachment takes unless one is sent, but for
+            those it can't take, such as one that doesn't apply to its Class.
           additionalProperties:
             $ref: '#/components/schemas/PropertyValue'
     NewEmail:

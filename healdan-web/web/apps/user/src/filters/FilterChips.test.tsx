@@ -58,6 +58,29 @@ describe('FilterChips', () => {
     expect(screen.getByText('Edit Date: Until Nov 9, 2026')).toBeTruthy()
   })
 
+  it("has a chip for each property's filter, in the folder's order, after the built-in ones", async () => {
+    const onRemove = vi.fn()
+    render(
+      <FilterChips
+        filters={{ ...noFilters, type: ['pdf'], properties: { 'p.approver': { values: ['pnair'] }, 'p.supplier': { values: ['Northgate Paper'] } } }}
+        columns={[
+          { id: 'p.supplier', label: 'Supplier', type: 'string', list: true },
+          { id: 'p.amount', label: 'Amount', type: 'decimal', list: false },
+          { id: 'p.approver', label: 'Approver', type: 'user', list: false },
+        ]}
+        people={new Map([['pnair', 'Priya Nair']])}
+        onRemove={onRemove}
+        onClear={() => {}}
+        onEmpty={() => {}}
+      />,
+    )
+    expect(screen.getAllByRole('button', { name: /^Remove/ }).map((one) => one.getAttribute('aria-label'))).toEqual(['Remove File Type Filter', 'Remove Supplier Filter', 'Remove Approver Filter'])
+    expect(screen.getByText('Supplier: Northgate Paper')).toBeTruthy()
+    expect(screen.getByText('Approver: Priya Nair')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Supplier Filter' }))
+    expect(onRemove).toHaveBeenCalledWith('p.supplier')
+  })
+
   it('drops one filter with its ×, or all with Clear All', async () => {
     const onRemove = vi.fn()
     const onClear = vi.fn()

@@ -432,7 +432,8 @@ tags:
         the word they were filed under.
       - Each change is recorded in the Settings area: `class.added`,
         `class.renamed`, `class.removed` and `class.reordered`;
-        `subclass.added`, `subclass.renamed`, `subclass.removed` and
+        `class.columns-set` and `class.columns-cleared`, for a Class's list
+        columns; `subclass.added`, `subclass.renamed`, `subclass.removed` and
         `subclass.reordered`; `property.added`, `property.changed`,
         `property.removed` and `property.reordered`. A rename records how
         many documents, folders, search folders and items in the Trash
@@ -1659,10 +1660,17 @@ paths:
         Sets the folder's values, stored with LogicalDOC's folder change
         event, so Healdan's profile rules mark them and pass them down, and
         answers its values after (Admin app spec section 8.4). `values`
-        holds the whole set: a value that differs from what the folder would
-        inherit becomes the folder's own, and passes down to the folders and
-        documents below that don't set their own; one equal to it, `null`,
-        empty text, or a property left out goes back to inheriting. In a
+        holds the values to set: a value that differs from what the folder
+        would inherit becomes the folder's own, and passes down to the folders
+        and documents below that don't set their own; one equal to it, `null`
+        or empty text goes back to inheriting, and so does a Class or Subclass
+        left out. Any other property left out stays as the folder keeps it, so
+        a client that read the values before a property applied here doesn't
+        take a kept value off. A property that doesn't apply (its `classes`)
+        to the Class the folder will have, the one sent or else the one it
+        inherits, stays as the folder keeps it when it is left out, or sent
+        empty as it was answered; `null` for one that was answered with a
+        value is refused (`not-for-class`). In a
         matter the folders and documents below take the change at once; in
         a template, the matters made from it afterwards do.
 
@@ -1672,7 +1680,9 @@ paths:
           property's name, with the codes
           `setProperties` in `openapi.yaml` uses: `unknown` for a
           property the list doesn't have, or a user, folder or document that
-          doesn't exist; `read-only` for Client and Matter; `type` for a
+          doesn't exist; `read-only` for Client and Matter;
+          `not-for-class` for a value of a property that doesn't apply to
+          the Class the folder will have; `type` for a
           value of the wrong JSON type or format; `too-long` for text over
           4,000 characters once cleaned of markup; `not-an-option` for a
           value that isn't one of its `options`; and `class-mismatch` for a
@@ -1683,7 +1693,8 @@ paths:
         Recorded as `folder.properties-changed`, with each value the folder
         sets of its own that changed, by the property's name, before and
         after (null for one it inherits). A change that leaves the folder's
-        own values as they were isn't recorded.
+        own values as they were isn't recorded, nor is a value the folder
+        keeps that a change of its Class only hides or shows.
       tags: [Matters]
       parameters:
         - $ref: '#/components/parameters/FolderPath'
@@ -8063,6 +8074,81 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/admin/properties/classes/columns:
+    put:
+      operationId: adminSetClassColumns
+      summary: Give a Class its list columns
+      description: |
+        The columns the Class's folders show, in this order. `title` is
+        always shown and always first, so it's put first when the list
+        leaves it out.
+
+        - `400 bad-request` without `class`, or for a null column.
+        - `404 not-found` when no Class has the name.
+        - `422 validation` for `columns` missing or empty (`required`), or
+          an id that isn't a `BuiltInListColumn` or one of the Class's
+          `propertyColumns`, or is given twice (`invalid`).
+
+        Recorded as `class.columns-set`, with the columns before and after.
+      tags: [Properties]
+      parameters:
+        - $ref: '#/components/parameters/PropertiesClass'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PropertyColumns'
+      responses:
+        '200':
+          description: The page, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertiesPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: adminClearClassColumns
+      summary: Take a Class's list columns away
+      description: |
+        The Class's folders show the firm's default columns again. A Class
+        with no columns of its own is left as it is.
+
+        - `400 bad-request` without `class`.
+        - `404 not-found` when no Class has the name.
+
+        Recorded as `class.columns-cleared`, with the columns before.
+      tags: [Properties]
+      parameters:
+        - $ref: '#/components/parameters/PropertiesClass'
+      responses:
+        '200':
+          description: The page, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertiesPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/admin/properties/subclasses:
     post:
       operationId: adminAddSubclass
@@ -8247,18 +8333,20 @@ paths:
         digits, lower case, accents taken off, a number after it when
         another property has or had it). Its kind can't change afterwards.
 
-        - `400 bad-request` for a null choice.
+        - `400 bad-request` for a null choice or Class.
         - `422 validation`, every field at once: `label` missing, blank,
           too long, holding a character Healdan can't keep, or
           `name-taken` (another property's label, a built-in one's
           included, compared trimmed and without case); `kind` `required`
           or `invalid`; `choices` `required` for a List without one,
           `invalid` for another kind with any, and a choice blank, too long
-          or `name-taken` (two alike).
+          or `name-taken` (two alike); `classes` `required` for an empty
+          list, and `invalid` for a word the Class list doesn't have,
+          compared exactly, or one given twice.
         - `409 busy` while people file or the settings are being saved.
 
-        Recorded as `property.added`, with its internal name, label, kind
-        and a List's choices.
+        Recorded as `property.added`, with its internal name, label, kind,
+        a List's choices and the Classes it's limited to.
       tags: [Properties]
       requestBody:
         required: true
@@ -8296,22 +8384,27 @@ paths:
         removed. A renamed choice carries every document and folder that
         holds it, as a Class's rename does. Without `choices` the choices
         stay as they are. The kind and the internal name never change.
+        `classes` says where it applies: left out, unchanged; null, every
+        Class; else those. Values it no longer shows stay, hidden, until
+        they're cleared.
 
-        - `400 bad-request` without `name`, for a null choice, or for a
-          member the route doesn't take, such as `kind`.
+        - `400 bad-request` without `name`, for a null choice, for
+          `classes` that isn't null or a list of text, or for a member the
+          route doesn't take, such as `kind`.
         - `404 not-found` when no custom property has the internal name, or
           a `from` names no choice of it now.
         - `422 validation` for `label`, as Add Property refuses it, and for
           `choices`: `required` for none, `invalid` for a choice named
           twice as `from` or any for another kind, and `name-taken` for a
           new name another choice has now, compared trimmed and without
-          case, or two alike (rename one at a time to swap two).
+          case, or two alike (rename one at a time to swap two); and for
+          `classes`, as Add Property refuses them.
         - `409 built-in` for one of the profile's own; `409 in-use`, with
           its holders, for a choice removed that something holds;
           `409 busy` while people file or the settings are being saved.
 
-        Recorded as `property.changed`, with the label and the choices
-        before and after, and for a rename how many documents, folders and
+        Recorded as `property.changed`, with the label, the choices and the
+        Classes before and after, and for a rename how many documents, folders and
         items in the Trash followed it.
       tags: [Properties]
       parameters:
@@ -8361,6 +8454,60 @@ paths:
       tags: [Properties]
       parameters:
         - $ref: '#/components/parameters/PropertiesName'
+      responses:
+        '200':
+          description: The page, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertiesPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/PropertiesProblem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/properties/custom/hidden:
+    delete:
+      operationId: adminClearHiddenValues
+      summary: Clear Hidden Values
+      description: |
+        Takes the values of the custom property `name`, or with `choice`
+        only those that are that choice, off every document and folder
+        whose Class it doesn't apply to, the Trash's included. It can't be
+        undone. Only an object's own value is cleared, never a copy
+        inherited from a folder above, and a folder keeps its own while a
+        document or folder below it, in the Trash or not, still shows it.
+        What inherited a cleared value takes the next folder's above, or
+        none, at once. Shortcuts and earlier versions keep theirs. An
+        object with no Class of its own has the Default Class of the
+        moment. The documents are indexed again. With nothing to clear
+        (`hiddenClearable` is 0), nothing changes and nothing is recorded.
+
+        - `400 bad-request` without `name`.
+        - `404 not-found` when no custom property has the internal name, or
+          `choice` isn't one of its choices, compared exactly.
+        - `409 built-in` for one of the profile's own; `409 busy` while
+          people file or the settings are being saved.
+
+        Recorded as `property.hidden-cleared`, with how many own values
+        were cleared, and the choice.
+      tags: [Properties]
+      parameters:
+        - $ref: '#/components/parameters/PropertiesName'
+        - name: choice
+          in: query
+          required: false
+          description: One of a List's choices, percent-encoded; left out, every value
+          schema:
+            type: string
+            examples: [Litigation]
       responses:
         '200':
           description: The page, as it is now
@@ -9961,7 +10108,7 @@ components:
       type: object
       description: One value a folder sets, or inherits
       additionalProperties: false
-      required: [name, label, type, value, source, inheritedFrom, options]
+      required: [name, label, type, value, source, inheritedFrom, options, classes]
       properties:
         name:
           type: string
@@ -10005,6 +10152,18 @@ components:
           description: The values to pick from, in order; null when the property isn't picked from a list
           items:
             $ref: '#/components/schemas/PropertyOption'
+        classes:
+          type: [array, 'null']
+          description: |
+            The Classes the property applies to, as `openapi.yaml`'s
+            `ProfileField.classes` gives them: null for every Class, empty
+            for none, and a form shows the property by the same rule. One
+            that doesn't apply to the folder's Class is answered as if it
+            were empty: `value`, `source` and `inheritedFrom` are null,
+            though the folder may keep a value for it, which still passes
+            down to where the property applies.
+          items:
+            type: string
     PropertyUser:
       type: object
       description: A person a `user` property names
@@ -10031,7 +10190,7 @@ components:
           description: For a Subclass, the Class it belongs to, so the list can narrow to the chosen Class; null otherwise
     FolderPropertiesChange:
       type: object
-      description: A folder's values, the whole set
+      description: A folder's values to set
       additionalProperties: false
       required: [values]
       properties:
@@ -10040,8 +10199,9 @@ components:
           description: |
             Each value the folder sets, by the property's name, as
             `FolderProperty.value` gives it (a `user` by its id, or the
-            `{id, name}` given). A property that's null, empty text or left
-            out inherits.
+            `{id, name}` given). A property that's null or empty text
+            inherits, and so does a Class or Subclass left out; any other
+            left out stays as it is.
           additionalProperties:
             $ref: '#/components/schemas/FolderPropertyValue'
           examples:
@@ -14355,7 +14515,7 @@ components:
       unevaluatedProperties: false
     PropertiesPage:
       type: object
-      description: The Properties settings page, its three tabs
+      description: The Properties settings page, its four tabs
       additionalProperties: false
       required: [classes, custom, builtIn]
       properties:
@@ -14378,7 +14538,7 @@ components:
       type: object
       description: A Class, with its Subclasses
       additionalProperties: false
-      required: [name, documents, isDefault, held, subclasses]
+      required: [name, documents, isDefault, held, subclasses, columns, propertyColumns]
       properties:
         name:
           type: string
@@ -14401,9 +14561,26 @@ components:
           description: Its Subclasses, in their order
           items:
             $ref: '#/components/schemas/PropertyWord'
+        columns:
+          type: [array, 'null']
+          description: |
+            The list columns its folders show, in order, `title` first; null
+            when the Class has none of its own and its folders show the
+            firm's default
+          items:
+            $ref: '#/components/schemas/ListColumn'
+        propertyColumns:
+          type: array
+          description: |
+            The custom properties that apply to it, in the profile's order,
+            which its list columns can hold too; empty where there are none.
+            A property whose old-style name can't be a column id isn't among
+            them
+          items:
+            $ref: '#/components/schemas/PropertyColumn'
     PropertyWord:
       type: object
-      description: A Subclass, or a List's choice
+      description: A Subclass
       additionalProperties: false
       required: [name, documents, held]
       properties:
@@ -14414,13 +14591,47 @@ components:
           type: integer
           format: int64
           minimum: 0
-          description: How many documents not in the Trash hold it (a Subclass with its Class)
+          description: How many documents not in the Trash hold it with its Class
         held:
           type: boolean
           description: |
             Whether anything holds it: a document or folder, in the Trash or
-            not, or for a Subclass a search folder's rule. A word held can't
-            be removed
+            not, or a search folder's rule. A word held can't be removed
+    PropertyChoice:
+      type: object
+      description: A List's choice
+      additionalProperties: false
+      required: [name, documents, held, hidden, hiddenClearable]
+      properties:
+        name:
+          type: string
+          description: The choice, as documents hold it
+        documents:
+          type: integer
+          format: int64
+          minimum: 0
+          description: How many documents not in the Trash hold it
+        held:
+          type: boolean
+          description: |
+            Whether a document or folder holds it, in the Trash or not. A
+            choice held can't be removed
+        hidden:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            How many documents and folders, in the Trash or not, hold it
+            where the property doesn't apply to their Class, so nobody sees
+            it
+        hiddenClearable:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            How many of the hidden ones Clear Hidden Values would clear now
+            for this choice: the rest are inherited, or still show below
+            their folder
     CustomPropertyKind:
       type: string
       description: |
@@ -14432,7 +14643,7 @@ components:
       type: object
       description: A property the firm added
       additionalProperties: false
-      required: [name, label, kind, documents, held, choices]
+      required: [name, label, kind, documents, held, choices, classes, heldByClass, hiddenClearable]
       properties:
         name:
           type: string
@@ -14458,7 +14669,35 @@ components:
           type: array
           description: A List's choices, in their order; empty for another kind
           items:
-            $ref: '#/components/schemas/PropertyWord'
+            $ref: '#/components/schemas/PropertyChoice'
+        classes:
+          type: [array, 'null']
+          description: |
+            The Classes it applies to, in the order the Class list had when
+            they were set, which it may not have now; empty when the last of
+            them was removed (No Class); null for every Class
+          items:
+            type: string
+        heldByClass:
+          type: object
+          description: |
+            How many documents and folders hold a value of it, in the Trash
+            or not, by their Class, the Default Class for one with none of
+            its own; a Class none of which does isn't here. The values of
+            the Classes it doesn't apply to are hidden
+          additionalProperties:
+            type: integer
+            format: int64
+            minimum: 1
+          examples:
+            - Correspondence: 12
+        hiddenClearable:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            How many hidden values Clear Hidden Values would clear now: the
+            rest are inherited, or still show below their folder
     BuiltInProperty:
       type: object
       description: One of the profile's own properties
@@ -14487,6 +14726,54 @@ components:
         name:
           type: string
           description: Trimmed; at most 235 characters
+    BuiltInListColumn:
+      type: string
+      description: A column every folder's list can show, in the order the app offers them
+      enum: [title, docNumber, version, author, edited, matter, client, location, filed, size, type, class,
+        subclass, typist, from, to, sent]
+    ListColumn:
+      description: |
+        A column a folder's list can show: a built-in one, or a custom
+        property's, whose id is `p.` and the property's internal name, such as
+        `p.invoiceno` (`PropertyColumn.id`)
+      oneOf:
+        - $ref: '#/components/schemas/BuiltInListColumn'
+        - type: string
+          pattern: '^p\.[a-z0-9]+$'
+    PropertyColumn:
+      type: object
+      description: |
+        A custom property that applies to a Class, as a column a list of that
+        Class's folders can show
+      additionalProperties: false
+      required: [id, label, type, list]
+      properties:
+        id:
+          type: string
+          pattern: '^p\.[a-z0-9]+$'
+          description: The column's id, `p.` and the property's internal name
+          examples: [p.invoiceno]
+        label:
+          type: string
+          description: The name people see
+          examples: [Invoice No]
+        type:
+          type: string
+          enum: [string, integer, decimal, date, boolean, user]
+          description: 'The type of its values, as `ProfileField.type` in `openapi.yaml`: a List is `string`'
+        list:
+          type: boolean
+          description: Whether it is a List, whose value is one of its options, rather than a Text
+    PropertyColumns:
+      type: object
+      description: A Class's list columns
+      additionalProperties: false
+      properties:
+        columns:
+          type: array
+          description: The columns, in order, each once; `title` is put first
+          items:
+            $ref: '#/components/schemas/ListColumn'
     PropertyOrder:
       type: object
       description: A list in a new order
@@ -14515,6 +14802,13 @@ components:
           description: A List's choices, in their order, each trimmed
           items:
             type: string
+        classes:
+          type: [array, 'null']
+          description: |
+            The Classes it applies to, at least one; null or left out for
+            every Class
+          items:
+            type: string
     CustomPropertyChange:
       type: object
       description: A custom property's Edit
@@ -14530,6 +14824,13 @@ components:
             out, they stay as they are
           items:
             $ref: '#/components/schemas/ChoiceChange'
+        classes:
+          type: [array, 'null']
+          description: |
+            The Classes it applies to, at least one. Left out: unchanged;
+            null: every Class
+          items:
+            type: string
     ChoiceChange:
       type: object
       description: One choice of a List as an edit leaves it

@@ -31,7 +31,7 @@ import com.logicaldoc.healdan.TestDatabase;
 import com.logicaldoc.healdan.db.HealdanMigrator.Status;
 
 /**
- * Healdan's tables on PostgreSQL: the {@code postgresql/} scripts, V1 to V17 (spec
+ * Healdan's tables on PostgreSQL: the {@code postgresql/} scripts, V1 to V19 (spec
  * section 6.5), apply on a database with CE's schema.
  */
 public class PostgresMigrationsTest {
@@ -50,10 +50,10 @@ public class PostgresMigrationsTest {
 	/**
 	 * hd_schema_history once every script has applied: Flyway's baseline at
 	 * version 0, which it writes as CE's tables were there first, then a
-	 * successful row for each of the sixteen scripts
+	 * successful row for each of the nineteen scripts
 	 */
 	private static final List<String> HISTORY = Stream
-			.concat(Stream.of("0 BASELINE true"), IntStream.rangeClosed(1, 17).mapToObj(v -> v + " SQL true"))
+			.concat(Stream.of("0 BASELINE true"), IntStream.rangeClosed(1, 19).mapToObj(v -> v + " SQL true"))
 			.toList();
 
 	/** The eight columns V13 widens */
@@ -98,7 +98,7 @@ public class PostgresMigrationsTest {
 
 		assertEquals(Status.MIGRATED, migrator.migrate());
 
-		assertEquals(MigrationVersion.fromVersion("17"), migrator.currentVersion());
+		assertEquals(MigrationVersion.fromVersion("19"), migrator.currentVersion());
 		assertEquals(HISTORY, history());
 	}
 
@@ -156,6 +156,8 @@ public class PostgresMigrationsTest {
 		assertEquals("hd_password_reset (hd_hash)", indexes.get("ak_hd_password_reset_hash"));
 		assertEquals("hd_password_reset (hd_userid, hd_created)", indexes.get("hd_password_reset_user"));
 		assertEquals("hd_link_removal (hd_historyid)", indexes.get("hd_link_removal_pkey"));
+		assertEquals("hd_class_columns (hd_docclass)", indexes.get("hd_class_columns_pkey"));
+		assertEquals("hd_property_classes (hd_property)", indexes.get("hd_property_classes_pkey"));
 
 		// V12's inline unique index, made unique after its table
 		String definition = "select indexdef from pg_indexes where schemaname = current_schema() and indexname = ?";

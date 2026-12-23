@@ -224,6 +224,241 @@ public class FormModelTests
         Assert.Null(form.Field("docsubclass")!.Problem);
     }
 
+    private static bool Shows(FormModel form) => form.Shown.Any(f => f.Name == "invoiceno");
+
+    [Fact]
+    public void APropertyShowsOnlyForItsClass()
+    {
+        Assert.True(Shows(new FormModel(ByClass("Invoice"))));
+        Assert.False(Shows(new FormModel(ByClass("Letters"))));
+        // A blank Class field: the object has the page's classWhenBlank.
+        Assert.True(Shows(new FormModel(ByClass(null, classWhenBlank: "Invoice"))));
+        Assert.False(Shows(new FormModel(ByClass(null, classWhenBlank: "Letters"))));
+        // No Class: it applies to none.
+        Assert.False(Shows(new FormModel(ByClass("Invoice", classes: []))));
+        Assert.Contains("comments", new FormModel(ByClass("Letters")).Shown.Select(f => f.Name));
+    }
+
+    [Fact]
+    public void ShownFollowsTheClassAsItIsChanged()
+    {
+        var form = new FormModel(ByClass("Letters", classWhenBlank: "Invoice"));
+
+        form.SetText("docclass", "Invoice");
+        Assert.True(Shows(form));
+        form.SetText("docclass", "Letters");
+        Assert.False(Shows(form));
+        form.SetText("docclass", null);
+        Assert.True(Shows(form));
+    }
+
+    [Fact]
+    public void AFieldNotShownIsNotSent()
+    {
+        var form = new FormModel(ByClass("Invoice", required: true));
+        Assert.False(form.CanSave(true)); // required, while it applies
+        form.SetText("invoiceno", "INV-1");
+        Assert.True(form.CanSave(true));
+        Assert.True(form.CanPatch());
+
+        form.SetText("docclass", "Letters");
+
+        Assert.Equal("""{"docclass":"Letters"}""", form.Values().ToJsonString());
+        form.SetText("docclass", "Invoice");
+        Assert.False(form.Field("invoiceno")!.HasValue); // a field that enters the form is empty
+        Assert.Equal("{}", form.Values().ToJsonString());
+
+        // Neither a required field left empty nor a problem blocks saving once the field has left the form.
+        form.SetText("invoiceno", new string('a', FormModel.MaxText + 1));
+        Assert.False(form.CanSave(true));
+        form.SetText("docclass", "Letters");
+        Assert.True(form.CanSave(true));
+        Assert.True(form.CanPatch());
+        Assert.Null(form.Field("invoiceno")!.Problem); // its problem left with it
+        Assert.True(new FormModel(ByClass("Letters", required: true)).CanSave(true));
+        var hidden = new FormModel(ByClass("Letters"));
+        hidden.SetText("invoiceno", "INV-1");
+        Assert.False(hidden.CanPatch()); // nothing that would be sent changed
+    }
+
+    [Fact]
+    public void AFieldThatLeavesGoesBackToWhatTheServerSent()
+    {
+        var form = new FormModel(ByClass("Invoice", invoiceNo: "INV-0"));
+        form.SetText("invoiceno", "INV-1");
+
+        form.SetText("docclass", "Letters");
+        form.SetText("docclass", "Invoice");
+
+        Assert.Equal("INV-0", form.Field("invoiceno")!.Text);
+        Assert.Equal("{}", form.Values().ToJsonString());
+    }
+
+    [Fact]
+    public void APropertySetBeforeItsClassIsKept()
+    {
+        var form = new FormModel(ByClass("Letters"));
+
+        form.SetText("invoiceno", "INV-1"); // not in the form yet, so it hasn't left it
+        form.SetText("docclass", "Docs");
+        form.SetText("docclass", "Invoice");
+
+        Assert.Equal("""{"invoiceno":"INV-1","docclass":"Invoice"}""", form.Values().ToJsonString());
+    }
+
+    [Fact]
+    public void PrefillSkipsWhatTheNewFormLacks()
+    {
+        // The original has no Class of its own and was an Invoice by its folder; the new folder's are Letters.
+        var original = new FormModel(ByClass(null, classWhenBlank: "Invoice", invoiceNo: "INV-1"));
+        var form = new FormModel(ByClass("Letters", classWhenBlank: "Letters"));
+
+        form.Prefill(original);
+        form.SetText("docclass", "Invoice");
+
+        Assert.False(form.Field("invoiceno")!.HasValue); // a field that enters the form is empty
+        Assert.False(form.Values().ContainsKey("invoiceno"));
+
+        // The original's Class comes first, whatever the profile's order: its Invoice No is copied with it.
+        var invoice = new FormModel(ByClass("Letters"));
+        invoice.Prefill(new FormModel(ByClass("Invoice", invoiceNo: "INV-2")));
+        Assert.Equal("""{"invoiceno":"INV-2","docclass":"Invoice"}""", invoice.Values().ToJsonString());
+    }
+
+    [Fact]
+    public void CarriesOnlyWhatBothFormsShow()
+    {
+        var first = new FormModel(ByClass("Invoice"));
+        first.SetText("invoiceno", "INV-1");
+
+        var letters = new FormModel(ByClass("Letters"));
+        letters.Carry(first);
+        letters.SetText("docclass", "Invoice");
+        Assert.False(letters.Field("invoiceno")!.HasValue);
+
+        var next = new FormModel(ByClass("Invoice"));
+        next.Carry(first);
+        Assert.Equal("""{"invoiceno":"INV-1"}""", next.Values().ToJsonString());
+
+        // Typed, then the Class changed away: the field isn't carried, even to an Invoice's folder.
+        first.SetText("docclass", "Letters");
+        first.SetText("docclass", null);
+        var invoices = new FormModel(ByClass("Invoice"));
+        invoices.Carry(first);
+        Assert.False(invoices.Field("invoiceno")!.HasValue);
+    }
+
+    [Fact]
+    public void WhatAFoldersClassHidesWaitsForTheNextFolder()
+    {
+        var original = new FormModel(ByClass("Invoice", invoiceNo: "INV-0042"));
+        var invoices = new FormModel(ByClass("Invoice"));
+        invoices.Prefill(original);
+        var letters = new FormModel(ByClass("Letters"));
+        letters.Carry(invoices);
+        Assert.Equal("{}", letters.Values().ToJsonString()); // neither shown nor sent
+        var more = new FormModel(ByClass("Letters"));
+        more.Carry(letters);
+
+        var next = new FormModel(ByClass("Invoice"));
+        next.Carry(more);
+        Assert.Equal("""{"invoiceno":"INV-0042"}""", next.Values().ToJsonString());
+
+        // What is put in the field meanwhile takes its place, though it's cleared again.
+        more.SetText("docclass", "Invoice");
+        more.SetText("invoiceno", "INV-7");
+        more.SetText("invoiceno", null);
+        var last = new FormModel(ByClass("Invoice"));
+        last.Carry(more);
+        Assert.False(last.Field("invoiceno")!.HasValue);
+    }
+
+    [Fact]
+    public void ARequiredFieldTheClassBringsInIsntWaitedFor()
+    {
+        var form = new FormModel(ByClass("Letters", required: true));
+
+        form.SetText("docclass", "Invoice");
+
+        Assert.True(Shows(form));
+        Assert.True(form.CanSave(true)); // the folder may pass down a value the form isn't told of
+    }
+
+    [Fact]
+    public void AnOlderServersPageShowsEveryField()
+    {
+        var form = new FormModel(Form(f => f["docclass"]["value"] = null));
+        Assert.Contains("comments", form.Shown.Select(f => f.Name));
+        form.SetText("comments", "Kept");
+        Assert.Equal("""{"comments":"Kept"}""", form.Values().ToJsonString());
+
+        // The items alone carry no classWhenBlank, so no field is left out.
+        Assert.True(Shows(new FormModel(ByClass("Letters").GetProperty("items"))));
+    }
+
+    /// <summary>A form with a yes-or-no, limited to <paramref name="classes"/> (JSON) or, without them, as an older server sends it.</summary>
+    private static FormModel YesNo(string value = "null", string? classes = """["Invoice"]""", bool required = false)
+    {
+        var limit = classes is null ? "" : $"\"classes\":{classes},";
+        return new FormModel(Json($$"""
+            {"items":[{"name":"paid","label":"Paid","type":"boolean",{{limit}}"required":{{(required ? "true" : "false")}},"editable":true,
+              "value":{{value}},"source":null,"inheritedFrom":null,"options":null}],"classWhenBlank":"Invoice"}
+            """));
+    }
+
+    [Fact]
+    public void AYesOrNoForSomeClassesIsAList()
+    {
+        var form = YesNo();
+        Assert.True(form.Field("paid")!.IsYesNoList);
+        Assert.Equal([("true", "Yes"), ("false", "No")], form.OptionsFor("paid").Select(o => (o.Value, o.Label)));
+        // For every Class, or from a server that names none: a tick box.
+        Assert.False(YesNo(classes: "null").Field("paid")!.IsYesNoList);
+        Assert.False(YesNo(classes: null).Field("paid")!.IsYesNoList);
+        Assert.Empty(YesNo(classes: "null").OptionsFor("paid"));
+        Assert.False(new FormModel(ByClass("Invoice")).Field("invoiceno")!.IsYesNoList);
+    }
+
+    [Theory]
+    [InlineData("true", """{"paid":true}""")]
+    [InlineData("false", """{"paid":false}""")]
+    public void AYesOrNoListSendsWhatIsChosen(string chosen, string sent)
+    {
+        var form = YesNo();
+        Assert.False(form.Field("paid")!.HasValue); // None
+        Assert.Equal("{}", form.Values().ToJsonString());
+
+        form.SetText("paid", chosen);
+
+        Assert.Equal(sent, form.Values().ToJsonString());
+        Assert.True(form.CanPatch());
+    }
+
+    [Fact]
+    public void NoneClearsAYesOrNo()
+    {
+        var form = YesNo("false");
+        Assert.Equal("No", form.Field("paid")!.Text);
+
+        form.SetText("paid", null);
+
+        Assert.Equal("""{"paid":null}""", form.Values().ToJsonString());
+    }
+
+    [Fact]
+    public void ARequiredYesOrNoAtNoneIsMissing()
+    {
+        var form = YesNo(required: true);
+        Assert.False(form.CanSave(folderCanFile: true));
+        form.SetText("paid", "false");
+        Assert.True(form.CanSave(folderCanFile: true));
+
+        var kept = YesNo("true", required: true);
+        kept.SetText("paid", null);
+        Assert.False(kept.CanSave(folderCanFile: true));
+        Assert.False(kept.CanPatch());
+    }
+
     [Fact]
     public void ReadsThePageOrItsItems()
     {

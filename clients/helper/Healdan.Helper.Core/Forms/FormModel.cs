@@ -15,6 +15,11 @@ namespace Healdan.Helper.Core.Forms;
 /// <item>Client and Matter come from the matter, as do the other fields the server marks not editable: they're shown,
 /// never sent.</item>
 /// <item>A Subclass is picked from its Class's: choosing a Class narrows the list, and drops a Subclass of another.</item>
+/// <item>A property that applies to some Classes is in the form only while the form's Class is one of them: the Class
+/// field's value, or the page's <c>classWhenBlank</c> while that is blank. One left out isn't shown, required, sent,
+/// or prefilled; what was typed in it for another folder waits for a form that has it. One a Class change brings in may
+/// have a value the server keeps hidden, so it isn't required either. One that leaves as the Class changes goes back to what the server sent, its problem with it, so
+/// what was typed isn't there if it enters again. An older server names no Classes, so every field is in.</item>
 /// <item>A date is a calendar date (spec §9.10): it shows the UTC date of what the server holds, and a date set here is
 /// sent as midnight UTC, so it reads the same in any time zone.</item>
 /// <item>Text is at most <see cref="MaxText"/> characters, as the API takes it.</item>
@@ -34,15 +39,33 @@ public sealed class FormModel
 
     internal static readonly JsonElement Null = JsonDocument.Parse("null").RootElement.Clone();
 
+    /// <summary>A yes-or-no list's choices, with the values <see cref="SetText"/> reads.</summary>
+    private static readonly IReadOnlyList<Option> YesNo = [new("true", "Yes", null), new("false", "No", null)];
+
     private readonly List<FormField> _fields;
 
-    /// <param name="form">A <c>ProfileFieldPage</c> as the API answers it, or its <c>items</c>.</param>
+    /// <summary>The Class the object has while its Class field is blank; null when the form wasn't told, and no field is left out.</summary>
+    private readonly string? _classWhenBlank;
+
+    /// <summary>The fields in the form for the Class it opened with, whose values the server sent.</summary>
+    private readonly HashSet<FormField> _opened;
+
+    /// <summary>Values taken from another form that this one's Class leaves out, by name, for the next folder's form.</summary>
+    private readonly Dictionary<string, JsonElement> _aside = [];
+
+    /// <param name="form">
+    /// A <c>ProfileFieldPage</c> as the API answers it, or its <c>items</c>, which say nothing of the Class, so every
+    /// field is in the form.
+    /// </param>
     public FormModel(JsonElement form)
     {
         var items = form.ValueKind == JsonValueKind.Object && form.TryGetProperty("items", out var page) ? page : form;
         if (items.ValueKind != JsonValueKind.Array)
             throw new ArgumentException("The form has no fields.", nameof(form));
         _fields = [.. items.EnumerateArray().Select(item => new FormField(item.Deserialize<ProfileField>(HealdanApi.Json)!))];
+        if (form.ValueKind == JsonValueKind.Object && form.TryGetProperty("classWhenBlank", out var blank) && blank.ValueKind == JsonValueKind.String)
+            _classWhenBlank = blank.GetString();
+        _opened = [.. _fields.Where(Applies)];
     }
 
     /// <summary>Raised when a value or a problem changes, on the thread that changed it.</summary>
@@ -52,10 +75,18 @@ public sealed class FormModel
     public IReadOnlyList<FormField> Fields => _fields;
 
     /// <summary>
-    /// The fields a form shows: every one that can be changed or has a value. A new document's email fields come
-    /// from a message and can't be typed in, so they stay out of the way.
+    /// The fields a form shows: of those its Class has, every one that can be changed or has a value. A new document's
+    /// email fields come from a message and can't be typed in, so they stay out of the way. It follows the Class as
+    /// it's changed.
     /// </summary>
-    public IReadOnlyList<FormField> Shown => [.. _fields.Where(f => f.Editable || f.HasValue)];
+    public IReadOnlyList<FormField> Shown => [.. _fields.Where(f => (f.Editable || f.HasValue) && Applies(f))];
+
+    private bool Applies(FormField field) =>
+        _classWhenBlank is null || field.Classes is null || field.Classes.Contains(FormClass ?? _classWhenBlank);
+
+    /// <summary>What the Class field has now; null while it's blank.</summary>
+    private string? FormClass =>
+        Field(ClassField) is { HasValue: true } c && c.Value.ValueKind == JsonValueKind.String ? c.Value.GetString() : null;
 
     public FormField? Field(string name) => _fields.FirstOrDefault(f => f.Name == name);
 
@@ -139,37 +170,45 @@ public sealed class FormModel
         Put(field, id is { } n ? Json(new JsonObject { ["id"] = n, ["name"] = displayName }) : Null, null);
     }
 
-    /// <summary>The values to pick for the field: a Subclass's only its Class's, none until a Class is chosen.</summary>
+    /// <summary>
+    /// The values to pick for the field: a Subclass's only its Class's, none until a Class is chosen. A yes-or-no list's
+    /// (<see cref="FormField.IsYesNoList"/>) are Yes and No.
+    /// </summary>
     public IReadOnlyList<Option> OptionsFor(string name)
     {
+        if (Field(name) is { IsYesNoList: true })
+            return YesNo;
         var options = Field(name)?.Options;
         if (options is null)
             return [];
         if (options.All(o => o.Class is null))
             return options;
-        var chosen = Field(ClassField) is { HasValue: true } c && c.Value.ValueKind == JsonValueKind.String ? c.Value.GetString() : null;
+        var chosen = FormClass;
         return [.. options.Where(o => o.Class is not null && o.Class == chosen)];
     }
 
-    /// <summary>Save to Healdan: a folder that takes documents is chosen, every required field has a value, and nothing is wrong.</summary>
+    /// <summary>
+    /// Save to Healdan: a folder that takes documents is chosen, every required field has a value, and nothing is wrong. A
+    /// field a Class change brought in may have a value the server keeps hidden, so the server says if it's missing.
+    /// </summary>
     public bool CanSave(bool folderCanFile) =>
-        folderCanFile && _fields.All(f => (!f.Required || f.HasValue) && f.Problem is null);
+        folderCanFile && _fields.Where(Applies).All(f => (!f.Required || f.HasValue || !_opened.Contains(f)) && f.Problem is null);
 
     /// <summary>The Properties window's Save: something changed, nothing is wrong, and no required field changed to empty.</summary>
     public bool CanPatch()
     {
-        var changed = _fields.Where(IsChanged).ToList();
-        return changed.Count > 0 && _fields.All(f => f.Problem is null) && changed.All(f => !f.Required || f.HasValue);
+        var changed = Changes().ToList();
+        return changed.Count > 0 && _fields.Where(Applies).All(f => f.Problem is null) && changed.All(f => !f.Required || f.HasValue);
     }
 
     /// <summary>
     /// What the user changed, by name, as filing's <c>properties</c> and <c>PATCH</c>'s <c>values</c> take it: a user
-    /// by its id, a cleared field as null. Fields that can't be changed are never in it.
+    /// by its id, a cleared field as null. Fields that can't be changed are never in it, nor any the form's Class leaves out.
     /// </summary>
     public JsonObject Values()
     {
         var values = new JsonObject();
-        foreach (var field in _fields.Where(IsChanged))
+        foreach (var field in Changes())
         {
             values[field.Name] = field.Value.ValueKind == JsonValueKind.Null ? null
                 : field.Type == "user" && field.UserId is { } id ? new JsonObject { ["id"] = id }
@@ -178,24 +217,38 @@ public sealed class FormModel
         return values;
     }
 
-    /// <summary>The user moved to another folder: what they changed in <paramref name="previous"/> carries over to this form.</summary>
-    public void Carry(FormModel previous)
-    {
-        foreach (var field in previous._fields.Where(previous.IsChanged))
-            if (Field(field.Name) is { Editable: true } here)
-                Put(here, field.Value, null);
-    }
+    /// <summary>
+    /// The user moved to another folder: what they changed in <paramref name="previous"/> carries over to this form, with
+    /// what that one's Class left out of an earlier folder's.
+    /// </summary>
+    public void Carry(FormModel previous) =>
+        Take(previous._aside.Select(a => (a.Key, a.Value)).Concat(previous.Changes().Select(f => (f.Name, f.Value))));
 
     /// <summary>
     /// Save as New Document (spec §5.5): the new document starts with the original's values, from its
     /// <paramref name="properties"/>. Only those that differ from what this folder gives are sent. Not its legacy doc #.
     /// </summary>
-    public void Prefill(FormModel properties)
+    public void Prefill(FormModel properties) =>
+        Take(properties._fields.Where(f => f.Name != LegacyDocNumberField && properties.Applies(f)).Select(f => (f.Name, f.Value)));
+
+    /// <summary>
+    /// Another form's values, for the fields this one has. The Class goes first, as it says which those are: a field
+    /// the Class brings in later starts as the server sent it, and the value for it waits for the next folder's form.
+    /// </summary>
+    private void Take(IEnumerable<(string Name, JsonElement Value)> others)
     {
-        foreach (var field in properties._fields)
-            if (field.Name != LegacyDocNumberField && Field(field.Name) is { Editable: true } here)
-                Put(here, field.Value, null);
+        foreach (var (name, value) in others.OrderBy(o => o.Name != ClassField).ToList())
+            if (Field(name) is { Editable: true } here)
+            {
+                if (Applies(here))
+                    Put(here, value, null);
+                else
+                    _aside[name] = value;
+            }
     }
+
+    /// <summary>The fields to send: those the form's Class has that the user changed.</summary>
+    private IEnumerable<FormField> Changes() => _fields.Where(f => IsChanged(f) && Applies(f));
 
     /// <summary>The server refused the field's value (a <c>422</c>): its words stay on the field until it's changed.</summary>
     public void Refused(string name, string detail)
@@ -242,11 +295,24 @@ public sealed class FormModel
 
     private void Put(FormField field, JsonElement value, string? problem)
     {
+        var classChanges = field.Name == ClassField;
+        var had = classChanges ? _fields.Where(Applies).ToList() : [];
         field.Value = value;
         field.Problem = problem;
-        if (field.Name == ClassField)
+        _aside.Remove(field.Name); // what's put in it now takes the place of what waited
+        if (classChanges)
+        {
             NarrowSubclasses();
+            Drop(had.Where(f => !Applies(f)));
+        }
         Changed?.Invoke();
+    }
+
+    /// <summary>The fields that left the form as its Class changed: what the user had in them goes.</summary>
+    private static void Drop(IEnumerable<FormField> left)
+    {
+        foreach (var field in left)
+            (field.Value, field.Problem) = (field.Original, null);
     }
 
     private void Problem(FormField field, string problem)

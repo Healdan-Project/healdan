@@ -4,7 +4,9 @@
 import { useRef } from 'react'
 import { Button, formatDay, formatList, IconButton, t } from '@healdan/ui'
 import { typeLabel } from './FiltersPanel'
-import { activeCount, type FilterKind, type Filters } from './useFilters'
+import { summaryOf } from './PropertyFilterRows'
+import type { PropertyColumn } from './propertyFilters'
+import { activeCount, type Filters } from './useFilters'
 import styles from './filters.module.css'
 
 export interface FilterChipsProps {
@@ -15,7 +17,12 @@ export interface FilterChipsProps {
   clients?: ReadonlyMap<string, string>
   /** Matters' names by number, such as 1001.1, as far as known; a number shows as itself otherwise */
   matters?: ReadonlyMap<string, string>
-  onRemove: (kind: FilterKind) => void
+  /** The custom properties the folder offers; a search has none */
+  columns?: PropertyColumn[]
+  /** People's names by username, as far as known, for a property that holds a person */
+  people?: ReadonlyMap<string, string>
+  /** Drops a built-in filter by its kind, or a property's by its column id */
+  onRemove: (kind: string) => void
   onClear: () => void
   /** Where focus goes when no chip is left to take it: the funnel, which the chips are the filters of */
   onEmpty: () => void
@@ -30,16 +37,20 @@ function dateText(filters: Filters): string {
 }
 
 /** A chip for each filter in use, above the list, so a filter that hides documents is never out of sight. */
-export function FilterChips({ filters, authors, clients, matters, onRemove, onClear, onEmpty }: FilterChipsProps) {
-  const buttons = useRef(new Map<FilterKind, HTMLButtonElement>())
-  if (activeCount(filters) === 0) return null
-  const chips: { kind: FilterKind; name: string; text: string }[] = []
+export function FilterChips({ filters, authors, clients, matters, columns = [], people, onRemove, onClear, onEmpty }: FilterChipsProps) {
+  const buttons = useRef(new Map<string, HTMLButtonElement>())
+  if (activeCount(filters, columns) === 0) return null
+  const chips: { kind: string; name: string; text: string }[] = []
   if (filters.edited || filters.from || filters.to) chips.push({ kind: 'edited', name: t('filters.editDate'), text: dateText(filters) })
   if (filters.type.length) chips.push({ kind: 'type', name: t('filters.type'), text: formatList(filters.type.map(typeLabel)) })
   if (filters.author.length) chips.push({ kind: 'author', name: t('filters.author'), text: formatList(filters.author.map((u) => authors?.get(u) ?? u)) })
   if (filters.class.length) chips.push({ kind: 'class', name: t('filters.class'), text: formatList(filters.class) })
   if (filters.client.length) chips.push({ kind: 'client', name: t('filters.client'), text: formatList(filters.client.map((n) => clients?.get(n) ?? n)) })
   if (filters.matter.length) chips.push({ kind: 'matter', name: t('filters.matter'), text: formatList(filters.matter.map((n) => matters?.get(n) ?? n)) })
+  for (const column of columns) {
+    const text = summaryOf(column, filters.properties[column.id], people)
+    if (text !== undefined) chips.push({ kind: column.id, name: column.label, text })
+  }
 
   // The chip dropped is gone from the page, taking focus with it: it goes to the next chip's ×, else the previous
   // one's, else (with none left) to the funnel (spec section 5).

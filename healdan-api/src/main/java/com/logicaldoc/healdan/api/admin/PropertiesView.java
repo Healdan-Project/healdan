@@ -4,12 +4,17 @@
 package com.logicaldoc.healdan.api.admin;
 
 import java.util.List;
+import java.util.Map;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.logicaldoc.healdan.admin.properties.BuiltInProperty;
 import com.logicaldoc.healdan.admin.properties.ChoiceRow;
 import com.logicaldoc.healdan.admin.properties.ClassRow;
 import com.logicaldoc.healdan.admin.properties.CustomProperty;
 import com.logicaldoc.healdan.admin.properties.SubclassRow;
+import com.logicaldoc.healdan.api.ApiViews;
+import com.logicaldoc.healdan.api.model.PropertyColumnView;
+import com.logicaldoc.healdan.profile.PropertyColumn;
 
 /**
  * The Properties routes' bodies and answers, as {@code openapi-admin.yaml}'s Properties schemas give them. Every change
@@ -21,7 +26,7 @@ public final class PropertiesView {
 	}
 
 	/**
-	 * {@code PropertiesPage}: Settings &gt; Properties' three tabs. The lists are a firm's option lists, which people
+	 * {@code PropertiesPage}: Settings &gt; Properties' four tabs. The lists are a firm's option lists, which people
 	 * choose from as they file, so they're short (tens of words, a few hundred at most) and answered whole.
 	 *
 	 * @param classes the Class list in its order, each with its Subclasses
@@ -39,27 +44,43 @@ public final class PropertiesView {
 	 * @param isDefault whether it's the Default Class, which Settings &gt; Firm sets
 	 * @param held whether anything holds it, the Trash and search folders' rules included, so Remove isn't offered
 	 * @param subclasses its Subclasses, in their order
+	 * @param columns the list columns its folders show, in order, or null for none of its own
+	 * @param propertyColumns the custom properties that apply to it, which its columns may be too
 	 */
 	public record ClassView(String name, long documents, boolean isDefault, boolean held,
-			List<WordView> subclasses) {
+			List<WordView> subclasses, List<String> columns, List<PropertyColumnView> propertyColumns) {
 
-		static ClassView of(ClassRow row, List<SubclassRow> subclasses) {
+		static ClassView of(ClassRow row, List<SubclassRow> subclasses, List<String> columns,
+				List<PropertyColumn> propertyColumns) {
 			return new ClassView(row.name(), row.documents(), row.isDefault(), row.held(),
-					subclasses.stream().map(s -> new WordView(s.name(), s.documents(), s.held())).toList());
+					subclasses.stream().map(s -> new WordView(s.name(), s.documents(), s.held())).toList(), columns,
+					ApiViews.propertyColumns(propertyColumns));
 		}
 	}
 
 	/**
-	 * {@code PropertyWord}: a Subclass or a List's choice
+	 * {@code PropertyWord}: a Subclass
 	 *
 	 * @param name the word, as documents hold it
 	 * @param documents how many documents not in the Trash hold it
 	 * @param held whether anything holds it, the Trash included, so it can't be removed
 	 */
 	public record WordView(String name, long documents, boolean held) {
+	}
 
-		static WordView of(ChoiceRow row) {
-			return new WordView(row.name(), row.documents(), row.held());
+	/**
+	 * {@code PropertyChoice}: a List's choice
+	 *
+	 * @param name the choice, as documents hold it
+	 * @param documents how many documents not in the Trash hold it
+	 * @param held whether anything holds it, the Trash included, so it can't be removed
+	 * @param hidden how many documents and folders hold it where the property doesn't apply, the Trash included
+	 * @param hiddenClearable how many of those Clear Hidden Values would clear now for this choice
+	 */
+	public record ChoiceView(String name, long documents, boolean held, long hidden, long hiddenClearable) {
+
+		static ChoiceView of(ChoiceRow row) {
+			return new ChoiceView(row.name(), row.documents(), row.held(), row.hidden(), row.hiddenClearable());
 		}
 	}
 
@@ -72,13 +93,17 @@ public final class PropertiesView {
 	 * @param documents how many documents not in the Trash hold a value of it
 	 * @param held whether anything holds a value of it, the Trash included, so Remove isn't offered
 	 * @param choices a List's choices in their order; empty for another kind
+	 * @param classes the Classes it applies to, empty for No Class; null, which is answered, for every Class
+	 * @param heldByClass each Class and how many documents and folders of it hold a value, the Trash included
+	 * @param hiddenClearable how many values Clear Hidden Values would clear now
 	 */
 	public record CustomView(String name, String label, String kind, long documents, boolean held,
-			List<WordView> choices) {
+			List<ChoiceView> choices, List<String> classes, Map<String, Long> heldByClass, long hiddenClearable) {
 
 		static CustomView of(CustomProperty property, List<ChoiceRow> choices) {
 			return new CustomView(property.name(), property.label(), property.kind().name(),
-					property.documentsWithValue(), property.held(), choices.stream().map(WordView::of).toList());
+					property.documentsWithValue(), property.held(), choices.stream().map(ChoiceView::of).toList(),
+					property.classes(), property.heldByClass(), property.hiddenClearable());
 		}
 	}
 
@@ -106,6 +131,12 @@ public final class PropertiesView {
 	}
 
 	/**
+	 * {@code PropertyColumns}: a Class's list columns, in order
+	 */
+	public record ColumnsBody(List<String> columns) {
+	}
+
+	/**
 	 * {@code PropertyOrder}: a list's words, or custom properties' internal names, in a new order
 	 */
 	public record OrderBody(List<String> names) {
@@ -117,8 +148,9 @@ public final class PropertiesView {
 	 * @param label the name people see
 	 * @param kind {@code TEXT}, {@code NUMBER}, {@code DATE}, {@code YES_NO}, {@code LIST} or {@code PERSON}
 	 * @param choices a List's choices, in their order
+	 * @param classes the Classes it applies to; null or left out for every Class
 	 */
-	public record NewPropertyBody(String label, String kind, List<String> choices) {
+	public record NewPropertyBody(String label, String kind, List<String> choices, List<String> classes) {
 	}
 
 	/**
@@ -126,8 +158,10 @@ public final class PropertiesView {
 	 *
 	 * @param label the name people see
 	 * @param choices a List's choices as the edit leaves them, in their order; null to leave them as they are
+	 * @param classes the Classes it applies to, as sent, as a tree tells the two apart: null when left out, which
+	 *        leaves them as they are, and a JSON null for every Class
 	 */
-	public record PropertyChangeBody(String label, List<ChoiceChange> choices) {
+	public record PropertyChangeBody(String label, List<ChoiceChange> choices, JsonNode classes) {
 	}
 
 	/**

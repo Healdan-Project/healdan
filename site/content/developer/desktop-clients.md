@@ -405,6 +405,21 @@ program can claim a URL scheme, but not a port the helper is listening on, and P
 wire useless without the verifier. The code, the verifier and the state live in memory for that one call. Nothing
 logs them or the token: the log says which provider and how the sign-in ended, and no more.
 
+### The Helper's Own Forms
+
+The native Save and Properties windows, which Linux uses and macOS falls back to, draw a form from `FormModel`
+(`Healdan.Helper.Core/Forms/`), made from what `GET /v1/folders/{id}/form` or a document's properties answer. A property
+limited to some Classes is in the form only while its Class is one of them: `FormModel.Applies` holds the rule, over
+each field's `classes` and the answer's `classWhenBlank`, as [The API](../api/) gives it to every client. `Shown` lists
+the fields to draw, and only those are checked and sent. One that leaves as the Class changes goes back to what the
+server sent, and shows that if it comes back: nothing where the property didn't apply to the Class the form came with.
+An older server gives no `classWhenBlank`, and every field is then in the form. A helper from before this shows every
+property, and a value typed into one that doesn't apply is refused by the server. `FormModelTests` cover it.
+
+A yes-or-no for every Class is a tick box. One limited to some Classes (`FormField.IsYesNoList`) is a list of Yes and
+No, as options are: a tick box can neither show that there's no value nor set No over a hidden Yes. No value
+is the list's empty choice, which sends null; a required one has no empty choice, and nothing is chosen until Yes or No.
+
 ### The Helper's Pages
 
 Save to Healdan, Open from Healdan and Properties open the server's own pages, `/helper/save`, `/helper/open` and
@@ -1033,6 +1048,9 @@ Save page's items), against a test server with HTTPS that has the pages. The Sav
 - [ ] **The jump.** `#n` and Enter shows that document alone, selected; `#n v2` selects that version in Versions.
 - [ ] **Enter and double-click** on a document open it; on a folder, a matter or a client they go into it. Choosing
   Recent › Clients switches the search to Clients.
+- [ ] **A client's matters.** A client opened under Recent › Clients lists its own matters alone, by number, under a
+  heading with its name and "Client" with its number, even when its number is in another client's name. Back returns to
+  Recent Clients. The Save page does the same.
 - [ ] **Each read-only case.** An older version ("Older version: opens read-only"), a document you may not edit, a PDF
   with CoffeePDF's Healdan switch off (it opens read-only in the default app, with the note) and on (it edits), and a
   file for the default app ("Only office documents can be edited from here: this one opens read-only."). The box is

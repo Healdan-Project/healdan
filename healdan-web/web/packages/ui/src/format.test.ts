@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { describe, expect, it } from 'vitest'
-import { formatCount, formatDate, formatDateAndTime, formatDateTime, formatDay, formatSize, formatVersion, initials } from './format'
+import { formatCount, formatDate, formatDateAndTime, formatDateTime, formatDay, formatNumber, formatSize, formatVersion, initials } from './format'
 
 describe('formatDate', () => {
   it("shows today's time", () => {
@@ -72,6 +72,17 @@ describe('formatCount', () => {
     expect(formatCount(812)).toBe('812')
     expect(formatCount(3902)).toBe('3,902')
     expect(formatCount(1_234_567)).toBe('1,234,567')
+  })
+})
+
+describe('formatNumber', () => {
+  it('groups a decimal number written as text, with every digit it has', () => {
+    expect(formatNumber('500')).toBe('500')
+    expect(formatNumber('-2000')).toBe('-2,000')
+    expect(formatNumber('1250.12345')).toBe('1,250.12345')
+    expect(formatNumber('123456789012345678901234567890')).toBe('123,456,789,012,345,678,901,234,567,890')
+    expect(formatNumber('5.')).toBe('5')
+    expect(formatNumber('.5')).toBe('0.5')
   })
 })
 

@@ -13,11 +13,15 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ThreadPoolExecutor;
+
+import javax.sql.DataSource;
 
 import org.apache.commons.io.FileUtils;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentDAO;
@@ -43,11 +47,16 @@ import com.logicaldoc.core.store.Store;
 import com.logicaldoc.core.threading.ThreadPools;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.admin.properties.ClassOptions;
+import com.logicaldoc.healdan.admin.properties.CustomProperties;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.profile.ProfileView.Option;
 import com.logicaldoc.healdan.profile.ProfileView.ProfileField;
 import com.logicaldoc.healdan.profile.ProfileView.Source;
+import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.support.HealdanFixtures;
+import com.logicaldoc.healdan.util.CacheEvictor;
+import com.logicaldoc.util.spring.Context;
 
 /**
  * The properties form and a document's properties, with where each value
@@ -62,6 +71,9 @@ public class ProfileViewTest extends AbstractHealdanTestCase {
 	private static final List<String> EMAIL = List.of(HealdanConstants.ATTR_EMAILFROM, HealdanConstants.ATTR_EMAILTO,
 			HealdanConstants.ATTR_EMAILCC, HealdanConstants.ATTR_EMAILSUBJECT, HealdanConstants.ATTR_EMAILSENT,
 			HealdanConstants.ATTR_EMAILRECEIVED, HealdanConstants.ATTR_EMAILMESSAGEID);
+
+	/** The internal name of the property Invoice No */
+	private static final String INVOICE_NO = "invoiceno";
 
 	private final HealdanFixtures fx = new HealdanFixtures();
 
@@ -253,6 +265,207 @@ public class ProfileViewTest extends AbstractHealdanTestCase {
 		ProfileField onBefore = field(ProfileView.get().forDocument(reload(before)), "court");
 		assertNull(onBefore.value());
 		assertNull(onBefore.source());
+	}
+
+	// A property that applies to some Classes only (the properties-by-Class design, section 5.4)
+
+	@Test
+	public void testAPropertyOfAnotherClassIsAnsweredEmpty() throws Exception {
+		invoiceNumber();
+		Document invoice = create(documents, "invoice.txt", Map.of(CLASS, "Invoice", INVOICE_NO, "INV-0042"));
+		ProfileField shown = field(ProfileView.get().forDocument(reload(invoice)), INVOICE_NO);
+		assertEquals("INV-0042", shown.value());
+		assertEquals(Source.LOCAL, shown.source());
+		assertEquals(List.of("Invoice"), shown.classes());
+		assertFalse(shown.hidden());
+
+		update(invoice, CLASS, "Letters");
+
+		List<ProfileField> fields = ProfileView.get().forDocument(reload(invoice));
+		ProfileField hidden = field(fields, INVOICE_NO);
+		assertHidden(hidden);
+		assertEquals("Invoice No", hidden.label());
+		assertEquals(List.of("Invoice"), hidden.classes());
+		assertTrue(hidden.editable());
+		// It's kept
+		assertEquals("INV-0042", stored(invoice));
+		// A built-in property, and a custom one for every Class, say no Classes
+		assertNull(field(fields, CLASS).classes());
+		assertFalse(field(fields, CLASS).hidden());
+		CustomProperties.get().add("Court", PropertyKind.TEXT, null, null, fx.admin());
+		ProfileField court = field(ProfileView.get().forDocument(reload(invoice)), "court");
+		assertNull(court.classes());
+		assertFalse(court.hidden());
+	}
+
+	/** What a hidden value would take the place of isn't said either */
+	@Test
+	public void testAHiddenValueNamesNoFolderItOverrides() throws Exception {
+		invoiceNumber();
+		setFolderValue(documents, INVOICE_NO, "INV-0001");
+		Document invoice = create(documents, "invoice.txt", Map.of(CLASS, "Invoice", INVOICE_NO, "INV-0042"));
+		ProfileField shown = field(ProfileView.get().forDocument(reload(invoice)), INVOICE_NO);
+		assertEquals("INV-0042", shown.value());
+		assertEquals(Long.valueOf(documents.getId()), shown.overridesId());
+		assertEquals("Documents", shown.overridesName());
+
+		update(invoice, CLASS, "Letters");
+
+		assertHidden(field(ProfileView.get().forDocument(reload(invoice)), INVOICE_NO));
+		assertEquals("INV-0042", stored(invoice));
+	}
+
+	@Test
+	public void testItShowsAgainWhenTheClassReturns() throws Exception {
+		invoiceNumber();
+		Document invoice = create(documents, "invoice.txt", Map.of(CLASS, "Invoice", INVOICE_NO, "INV-0042"));
+		update(invoice, CLASS, "Letters");
+		assertHidden(field(ProfileView.get().forDocument(reload(invoice)), INVOICE_NO));
+
+		update(invoice, CLASS, "Invoice");
+
+		ProfileField shown = field(ProfileView.get().forDocument(reload(invoice)), INVOICE_NO);
+		assertEquals("INV-0042", shown.value());
+		assertEquals(Source.LOCAL, shown.source());
+	}
+
+	@Test
+	public void testAMoveUnderAnotherClassHidesTheInheritedValue() throws Exception {
+		invoiceNumber();
+		Folder invoices = fx.folder(documents, "Invoices");
+		Folder mail = fx.folder(documents, "Mail");
+		setFolderValue(invoices, CLASS, "Invoice");
+		setFolderValue(invoices, INVOICE_NO, "INV-0042");
+		setFolderValue(mail, CLASS, "Letters");
+		setFolderValue(mail, INVOICE_NO, "INV-0099");
+		Document moved = create(invoices, "moved.txt", Map.of());
+		ProfileField inherited = field(ProfileView.get().forDocument(reload(moved)), INVOICE_NO);
+		assertEquals("INV-0042", inherited.value());
+		assertEquals(Long.valueOf(invoices.getId()), inherited.inheritedFromId());
+
+		DocumentManager.get().moveToFolder(reload(moved), FolderDAO.get().findById(mail.getId()),
+				fx.documentHistory(clerk));
+
+		assertHidden(field(ProfileView.get().forDocument(reload(moved)), INVOICE_NO));
+		assertEquals("INV-0099", stored(moved));
+		// The form for a new document there, too
+		assertHidden(field(ProfileView.get().forNewDocument(mail.getId(), clerk), INVOICE_NO));
+	}
+
+	@Test
+	public void testAValuePassesThroughAFolderItDoesNotApplyTo() throws Exception {
+		invoiceNumber();
+		Folder middle = fx.folder(documents, "Middle");
+		Folder deep = fx.folder(middle, "Deep");
+		setFolderValue(documents, CLASS, "Invoice");
+		setFolderValue(documents, INVOICE_NO, "INV-0042");
+		setFolderValue(middle, CLASS, "Letters");
+
+		assertEquals("INV-0042", field(ofFolder(documents), INVOICE_NO).value());
+		assertHidden(field(ofFolder(middle), INVOICE_NO));
+		assertEquals(List.of("Invoice"), field(ofFolder(middle), INVOICE_NO).classes());
+		assertHidden(field(ofFolder(deep), INVOICE_NO));
+
+		ProfileField inherited = field(ProfileView.get()
+				.forDocument(reload(create(deep, "invoice.txt", Map.of(CLASS, "Invoice")))), INVOICE_NO);
+		assertEquals("INV-0042", inherited.value());
+		assertEquals(Source.INHERITED, inherited.source());
+		assertEquals(Long.valueOf(documents.getId()), inherited.inheritedFromId());
+		assertHidden(field(ProfileView.get().forDocument(reload(create(deep, "letter.txt", Map.of()))), INVOICE_NO));
+	}
+
+	@Test
+	public void testAnUntickHidesAndATickShows() throws Exception {
+		invoiceNumber();
+		Document invoice = create(documents, "invoice.txt", Map.of(CLASS, "Invoice", INVOICE_NO, "INV-0042"));
+
+		applyTo(List.of("Letters"));
+		assertHidden(field(ProfileView.get().forDocument(reload(invoice)), INVOICE_NO));
+
+		applyTo(List.of("Letters", "Invoice"));
+		assertEquals("INV-0042", field(ProfileView.get().forDocument(reload(invoice)), INVOICE_NO).value());
+
+		applyTo(null);
+		ProfileField everywhere = field(ProfileView.get().forDocument(reload(invoice)), INVOICE_NO);
+		assertEquals("INV-0042", everywhere.value());
+		assertNull(everywhere.classes());
+	}
+
+	@Test
+	public void testABlankClassFollowsTheDefaultClass() throws Exception {
+		invoiceNumber();
+		Document odd = create(documents, "odd.txt", Map.of(INVOICE_NO, "INV-0042"));
+		new JdbcTemplate(Context.get(DataSource.class)).update(
+				"update ld_document_ext set ld_stringvalue = null where ld_docid = ? and ld_name = ?", odd.getId(), CLASS);
+		Context.get(CacheEvictor.class).evictDocuments(List.of(odd.getId()));
+		assertNull(field(ProfileView.get().forDocument(reload(odd)), CLASS).value());
+		assertHidden(field(ProfileView.get().forDocument(reload(odd)), INVOICE_NO));
+
+		HealdanSettings.get().set(HealdanSettings.CLASS_DEFAULT, "Invoice");
+
+		assertEquals("INV-0042", field(ProfileView.get().forDocument(reload(odd)), INVOICE_NO).value());
+	}
+
+	@Test
+	public void testACopyKeepsAHiddenValue() throws Exception {
+		invoiceNumber();
+		Document invoice = create(documents, "invoice.txt", Map.of(CLASS, "Invoice", INVOICE_NO, "INV-0042"));
+		update(invoice, CLASS, "Letters");
+
+		Document copy = DocumentManager.get()
+				.copyToFolder(reload(invoice), fx.folder(documents, "Copies"), fx.documentHistory(clerk), false, false,
+						false)
+				.getDocument();
+		awaitAsyncWork();
+		assertHidden(field(ProfileView.get().forDocument(reload(copy)), INVOICE_NO));
+
+		applyTo(List.of("Invoice", "Letters"));
+		assertEquals("INV-0042", field(ProfileView.get().forDocument(reload(copy)), INVOICE_NO).value());
+	}
+
+	@Test
+	public void testTheClassWhenBlankIsTheFoldersThenTheDefault() throws Exception {
+		Folder sub = fx.folder(documents, "Sub");
+		Document memo = create(sub, "memo.txt", Map.of(CLASS, "Memos"));
+		assertEquals("Docs", ProfileView.get().classWhenBlank(sub.getId()));
+		assertEquals("Docs", ProfileView.get().classWhenBlank(reload(memo)));
+
+		setFolderValue(documents, CLASS, "Letters");
+
+		assertEquals("Letters", ProfileView.get().classWhenBlank(sub.getId()));
+		assertEquals("Letters", ProfileView.get().classWhenBlank(reload(memo)));
+	}
+
+	/** Adds the Class Invoice and the property Invoice No, for Invoice alone */
+	private void invoiceNumber() throws Exception {
+		ClassOptions.get().addClass("Invoice", fx.admin());
+		assertEquals(INVOICE_NO, CustomProperties.get()
+				.add("Invoice No", PropertyKind.TEXT, null, List.of("Invoice"), fx.admin()).name());
+	}
+
+	private void applyTo(List<String> classes) throws Exception {
+		CustomProperties.get().edit(INVOICE_NO, "Invoice No", null, Optional.ofNullable(classes), fx.admin());
+	}
+
+	private List<ProfileField> ofFolder(Folder folder) throws Exception {
+		return ProfileView.get().forFolder(FolderDAO.get().findById(folder.getId(), true), workspace.getId());
+	}
+
+	private static void assertHidden(ProfileField field) {
+		assertTrue(field.toString(), field.hidden());
+		assertNull(field.value());
+		assertNull(field.source());
+		assertNull(field.inheritedFromId());
+		assertNull(field.inheritedFromName());
+		assertNull(field.overridesId());
+		assertNull(field.overridesName());
+	}
+
+	/** @return the document's stored Invoice No, shown or not */
+	private static String stored(Document document) {
+		return new JdbcTemplate(Context.get(DataSource.class)).queryForObject(
+				"select ld_stringvalue from ld_document_ext where ld_docid = ? and ld_name = ?", String.class,
+				document.getId(), INVOICE_NO);
 	}
 
 	private static AttributeOption option(AttributeSet set, String attribute, String value, String label,

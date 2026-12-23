@@ -40,9 +40,12 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.store.FSStore;
 import com.logicaldoc.core.store.Store;
 import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.admin.properties.ClassOptions;
+import com.logicaldoc.healdan.admin.properties.CustomProperties;
 import com.logicaldoc.healdan.docnumber.DocNumberCounter;
 import com.logicaldoc.healdan.profile.LocalValueDAO;
 import com.logicaldoc.healdan.profile.ProfileSchema;
+import com.logicaldoc.healdan.profile.PropertyKind;
 import com.logicaldoc.healdan.support.DbSnapshot;
 import com.logicaldoc.healdan.support.LogCapture;
 import com.logicaldoc.util.config.ContextProperties;
@@ -583,6 +586,70 @@ public class FilingTest extends ApiTestCase {
 
 		assertEquals(response.toString(), 201, response.status());
 		assertEquals(name, response.json().path("name").textValue());
+	}
+
+	@Test
+	public void testAPropertyOfAnotherClass() throws Exception {
+		User admin = fx.admin();
+		ClassOptions.get().addClass("Invoice", admin);
+		CustomProperties.get().add("Invoice No", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		String token = signIn(clerk);
+		DbSnapshot before = fx.snapshot();
+
+		assertRefused(token, document(documents, null, values("invoiceno", "INV-0042"), null),
+				List.of("invoiceno not-for-class"));
+		assertRefused(token, document(documents, null, values("invoiceno", "INV-0042", CLASS, "Letters"), null),
+				List.of("invoiceno not-for-class"));
+		before.assertUnchanged();
+
+		ApiResponse filed = file(token,
+				document(documents, null, values("invoiceno", "INV-0042", CLASS, "Invoice"), null), "a.docx", CONTENT);
+		assertEquals(filed.toString(), 201, filed.status());
+		assertEquals("INV-0042", field(propertiesOf(filed, token), "invoiceno").path("value").textValue());
+
+		// The folder's Class, where none is sent
+		setFolderValue(documents, CLASS, "Invoice");
+		filed = file(token, document(documents, null, values("invoiceno", "INV-0043"), null), "b.docx", CONTENT);
+		assertEquals(filed.toString(), 201, filed.status());
+		assertEquals("INV-0043", field(propertiesOf(filed, token), "invoiceno").path("value").textValue());
+	}
+
+	/** A property could be made required in the Classic Interface: it's asked for only where it applies */
+	@Test
+	public void testARequiredPropertyIsAskedForOnlyInItsClass() throws Exception {
+		User admin = fx.admin();
+		ClassOptions.get().addClass("Invoice", admin);
+		CustomProperties.get().add("Invoice No", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		Template profile = TemplateDAO.get().findById(ProfileSchema.get().template().getId(), true);
+		profile.getTemplateAttributes().get("invoiceno").setMandatory(true);
+		TemplateDAO.get().store(profile);
+		String token = signIn(clerk);
+
+		for (Map<String, Object> other : List.of(values(), values(CLASS, "Letters"), values("invoiceno", null))) {
+			ApiResponse filed = file(token, document(documents, null, other, null), "a.docx", CONTENT);
+			assertEquals(filed.toString(), 201, filed.status());
+		}
+		assertRefused(token, document(documents, null, values(CLASS, "Invoice"), null), List.of("invoiceno required"));
+
+		// A folder that keeps a value its own Class hides passes it down, so an Invoice in it has one
+		setFolderValue(documents, "invoiceno", "INV-0042");
+		ApiResponse filed = file(token, document(documents, null, values(CLASS, "Invoice"), null), "b.docx", CONTENT);
+		assertEquals(filed.toString(), 201, filed.status());
+		JsonNode inherited = field(propertiesOf(filed, token), "invoiceno");
+		assertEquals("INV-0042", inherited.path("value").textValue());
+		assertEquals("inherited", inherited.path("source").textValue());
+
+		// In a folder of Invoices, a document of another Class isn't asked for it
+		setFolderValue(documents, "invoiceno", null);
+		setFolderValue(documents, CLASS, "Invoice");
+		assertRefused(token, document(documents, null, null, null), List.of("invoiceno required"));
+		filed = file(token, document(documents, null, values(CLASS, "Letters"), null), "c.docx", CONTENT);
+		assertEquals(filed.toString(), 201, filed.status());
+	}
+
+	private JsonNode propertiesOf(ApiResponse filed, String token) {
+		return get("/api/v1/documents/" + filed.json().path("docNumber").asLong() + "/properties").token(token).send()
+				.json().path("items");
 	}
 
 	private ApiResponse file(String token, String document, String fileName, byte[] content) {

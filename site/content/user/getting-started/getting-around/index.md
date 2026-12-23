@@ -95,7 +95,7 @@ count and **Filters**, the funnel.
 
 ## The List's Columns
 
-Every list has columns you can resize and, with two exceptions below, sort by. The lists of documents also let you
+Every list has columns you can resize and, with three exceptions below, sort by. The lists of documents also let you
 choose which columns show, and in what order.
 
 - **Resize a column** by dragging the right edge of its heading, and double-click the edge to put the column's width
@@ -104,8 +104,9 @@ choose which columns show, and in what order.
 - **Sort** by clicking a heading, or pressing Enter or Space on it, and again for the other way. A date column, such
   as **Edit Date** or **Sent**, sorts newest first at its first click. **Recent Documents**, **Recent Emails** and
   **Recent Folders** start sorted by **Last Used**, newest first, and **Checked Out to Me** by **Checked Out**.
-- **What sorts:** every column of every list, the Trash's included, but for two. A search's **Clients** scope sorts by
-  **Client** alone, not by **Matter**, and the page a doc # opens lists one document, so it has nothing to sort. The
+- **What sorts:** every column of every list, the Trash's included, but for three. A search's **Clients** scope sorts by
+  **Client** alone, not by **Matter**, a client's page lists its matters by number, and the page a doc # opens lists one
+  document, so it has nothing to sort. The
   **Folders** scope sorts by **Title** and **Matter**, and the **Matters** scope by **Matter** and **Client**.
   **Matter** sorts by number, so 998.9 comes before 998.10.
 - **The heading's menu** opens on a right-click, or on Shift-F10 or the menu key while a heading has the keyboard's
@@ -114,10 +115,30 @@ choose which columns show, and in what order.
   (such as **Hide Matter**), **Choose Columns…** and **Reset Columns**. **Title** can't move or hide.
 - **Choose the columns** with the **Columns** button at the end of the headings, or **Choose Columns…** in a heading's
   menu. The panel's **Shown** section lists the columns in their order, with **Title** marked **Always Shown**, and
-  **More Columns** lists the rest the list offers (see below). Tick a column to show it at the end, and untick one to
-  hide it. **Move Up** and **Move Down** move the column with the focus, or drag it. **Reset to Default** puts the
-  list's usual columns back. Changes apply at once, and Esc closes the panel.
-- **Move a column** by dragging its heading along the headings, or with **Move Left** and **Move Right**. Nothing goes
+  **More Columns** lists the rest the list offers (see below). Click a column under **More Columns** to show it at the
+  end, and untick a shown column's box to hide it. To change the order, click a shown column's name: its row is marked
+  and gets **Move Up** and **Move Down** arrows at its end. You can also drag a shown column by its row, or press Alt
+  (Option on a Mac) with the Up or Down key while the focus is on the column. **Reset to Default** puts the list's usual
+  columns back. Changes apply at once, and Esc closes the panel.
+- **Your firm's own properties can be columns** in a folder's list, such as an Invoice No in a folder of invoices. The
+  panel lists them under **Properties**, at the end of **More Columns**: those your firm added that apply to the folder's
+  Class (see [Properties for Some Classes](../../working-with-matters/properties/#properties-for-some-classes)). They show,
+  move, resize and sort as the other columns do, and a date sorts newest first at its first click. The cell is blank for a
+  folder, for a document with no value, and for a document of a Class that doesn't have the property; sorted by the
+  column, those documents come last either way. Only folders offer them: search results, a search folder and the
+  other lists don't.
+- **They can filter the folder's list too.** Open **Filters**, the funnel, and under **Properties** each has a row that
+  opens to its control, whether or not it's a column in the list. So a folder of invoices can show one supplier's, or
+  those of 500 or more: see
+  [Filtering by Your Firm's Properties](../../finding-documents/searching/#filtering-by-your-firms-properties).
+- **A folder can start with columns for its Class.** Your administrator can give a Class its own columns, such as
+  **From**, **To** and **Sent** for a folder of emails, and every folder of that Class then starts with them. A change
+  you make applies to every folder of that Class, and stays in this browser. For a folder with such columns, the panel
+  says "For Folders of Class" and the Class, and **Reset to Default** returns to your firm's columns for that Class
+  rather than the usual ones. Search results, **Recent Documents** and the lists beside the reading pane keep their
+  own columns.
+- **Move a column** by dragging its heading along the headings, or with **Move Left** and **Move Right**. A heading
+  that drags shows a grip of six dots beside its name while you point at it. Nothing goes
   before **Title**.
 - **Reset Columns** in a heading's menu puts back the list's default columns, order and widths.
 

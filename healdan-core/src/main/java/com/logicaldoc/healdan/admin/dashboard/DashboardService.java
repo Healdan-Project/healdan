@@ -633,36 +633,18 @@ public class DashboardService {
 			DatabaseMetaData meta = connection.getMetaData();
 			String product = meta.getDatabaseProductName();
 			String version = meta.getDatabaseMajorVersion() + "." + meta.getDatabaseMinorVersion();
-			return new Database(product, version, size(connection, product));
+			return new Database(product, version, size(connection));
 		});
 	}
 
 	/**
-	 * @return the database's size by its own query (Admin app spec section 9.9): PostgreSQL's current database, and
-	 *         MariaDB's tables in the schema the connection names, never through {@code database()}; null for another
-	 *         product
+	 * @return the current database's size (Admin app spec section 9.9)
 	 */
-	private static Long size(Connection connection, String product) throws SQLException {
-		String name = product == null ? "" : product.toLowerCase(Locale.ROOT);
-		if (name.contains("postgresql"))
-			return single(connection, "select pg_database_size(current_database())", null);
-		if (name.contains("mariadb") || name.contains("mysql")) {
-			String schema = connection.getCatalog();
-			return schema == null ? null
-					: single(connection, "select coalesce(sum(data_length + index_length), 0)"
-							+ " from information_schema.tables where table_schema = ?", schema);
-		}
-		return null;
-	}
-
-	/** @return the first column of the query's one row, with its one parameter if it has one; null with no row */
-	private static Long single(Connection connection, String sql, String parameter) throws SQLException {
-		try (PreparedStatement statement = connection.prepareStatement(sql)) {
-			if (parameter != null)
-				statement.setString(1, parameter);
-			try (ResultSet rs = statement.executeQuery()) {
-				return rs.next() ? rs.getLong(1) : null;
-			}
+	private static Long size(Connection connection) throws SQLException {
+		try (PreparedStatement statement = connection
+				.prepareStatement("select pg_database_size(current_database())");
+				ResultSet rs = statement.executeQuery()) {
+			return rs.next() ? rs.getLong(1) : null;
 		}
 	}
 

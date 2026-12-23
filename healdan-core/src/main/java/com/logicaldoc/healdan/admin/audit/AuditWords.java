@@ -199,6 +199,8 @@ public final class AuditWords {
 		words("class.renamed", "Renamed a Class");
 		words("class.removed", "Removed a Class");
 		words("class.reordered", "Changed the order of the Classes");
+		words("class.columns-set", "Changed a Class's list columns");
+		words("class.columns-cleared", "Set a Class's list columns back to the standard ones");
 		words("subclass.added", "Added a Subclass");
 		words("subclass.renamed", "Renamed a Subclass");
 		words("subclass.removed", "Removed a Subclass");
@@ -207,6 +209,7 @@ public final class AuditWords {
 		words("property.changed", "Changed a custom property");
 		words("property.removed", "Removed a custom property");
 		words("property.reordered", "Changed the order of the custom properties");
+		words("property.hidden-cleared", "Cleared a property's hidden values");
 		// Monitoring
 		words("error.resolved", "Marked an error resolved");
 		words("error.reopened", "Marked an error unresolved");

@@ -16,6 +16,13 @@ describe("The apps' addresses' parameters", () => {
     expect(parseSearch('?type=pdf&type=word')).toEqual({ type: 'word' })
   })
 
+  it('come as lists for the keys the pattern matches, which the address names', () => {
+    const properties = /^p\.[a-z0-9]+$/
+    expect(parseSearch('?p.supplier=A&p.supplier=B&p.amount.min=5', [], properties)).toEqual({ 'p.supplier': ['A', 'B'], 'p.amount.min': '5' })
+    expect(parseSearch('?p.supplier=A&type=pdf&q=a&q=b', ['type'], properties)).toEqual({ 'p.supplier': ['A'], type: ['pdf'], q: 'b' })
+    expect(parseSearch('?p.supplier=A&p.supplier=B')).toEqual({ 'p.supplier': 'B' })
+  })
+
   it('repeat a list, and leave out what has no value', () => {
     expect(stringifySearch({ type: ['pdf', 'word'], q: '', sel: undefined, sort: null })).toBe('?type=pdf&type=word')
     expect(stringifySearch({})).toBe('')

@@ -75,6 +75,7 @@ function DocumentWindow({ document, answer, savingRef }: WindowProps & { documen
   }
   const fields = properties.data?.items
   const editable = fields?.some(isEditable) === true
+  const classWhenBlank = properties.data?.classWhenBlank ?? ''
 
   // Enter in a one-line field presses Save when it is on, once, and never as the end of a composition (enter.ts). Any
   // other Enter in one of the form's inputs (a person's field whose list is closed, a yes/no box, a held key) is kept from
@@ -115,6 +116,7 @@ function DocumentWindow({ document, answer, savingRef }: WindowProps & { documen
           <PropertiesForm
             document={document}
             fields={fields}
+            classWhenBlank={classWhenBlank}
             onClose={cancel}
             onSaved={() => {
               // Saved once the helper has it: an answer that couldn't be sent says so, and leaves Cancel and Esc to answer
@@ -136,7 +138,7 @@ function DocumentWindow({ document, answer, savingRef }: WindowProps & { documen
             foot={problem === null ? null : <Notice>{problem}</Notice>}
           />
         ) : (
-          <DocumentProperties document={document} fields={fields} />
+          <DocumentProperties document={document} fields={fields} classWhenBlank={classWhenBlank} />
         )}
       </main>
       {!editable && !done && (

@@ -40,6 +40,7 @@ document goes from the left:
 | My Matters | your own list of matters, as in the web page; open one to see its folders |
 | My Favorites | your favourite folders: see [Favourites](#favourites) |
 
+- **Double-click a client** to list its matters, under its name.
 - **Double-click a matter or a folder** to go into it. The trail above the list's heading shows where you are, from
   the client down: `Brightwell Bakeries Ltd › 1002.1 – Commercial Lease`. Click the matter or a folder in it to go back there. The
   arrows at the top go back, forward and up.
@@ -86,7 +87,9 @@ from the folder you chose. Required ones are marked with a red star.
 - **Class** and **Subclass** follow the folder. Choosing another Class narrows the Subclass list to its own.
 - **Comments:** anything you want to note about the document, up to 4000 characters. A search of the Documents
   scope finds the document by any word in it, here and in the web page.
-- **Any other property** your administrator added. A date is a calendar date: pick it from the calendar.
+- **Any other property** your administrator added for the Class chosen. Choosing another Class changes these fields to
+  that Class's, and a field that goes takes what you typed in it: if it comes back, it shows
+  the folder's value, if any. A date is a calendar date: pick it from the calendar.
 
 See [Properties](../../working-with-matters/properties/) for what each one holds.
 

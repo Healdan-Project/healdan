@@ -100,6 +100,12 @@
   outline-offset: var(--hd-focus-offset);
 }
 
+/* A client's number, under its name */
+.browseUnderHead {
+  margin: 0 0 var(--hd-space-3);
+  color: var(--hd-text-secondary);
+}
+
 .browseHeadEnd {
   margin-inline-start: auto;
 }

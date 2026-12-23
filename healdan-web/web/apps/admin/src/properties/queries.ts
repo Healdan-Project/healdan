@@ -33,13 +33,15 @@ export function useProperties() {
 export type PropertiesPath =
   | '/v1/admin/properties/classes'
   | '/v1/admin/properties/classes/order'
+  | '/v1/admin/properties/classes/columns'
   | '/v1/admin/properties/subclasses'
   | '/v1/admin/properties/subclasses/order'
   | '/v1/admin/properties/custom'
   | '/v1/admin/properties/custom/order'
+  | '/v1/admin/properties/custom/hidden'
 
-/** What names the Class, the Subclass or the property a change acts on: always the query, never the path */
-export type PropertiesQuery = { class?: string; subclass?: string; name?: string }
+/** What names the Class, the Subclass, the property or the choice a change acts on: always the query, never the path */
+export type PropertiesQuery = { class?: string; subclass?: string; name?: string; choice?: string }
 
 /**
  * A change, made at once: sent, then the page it answers put where it's read, after any read on its way is cancelled,

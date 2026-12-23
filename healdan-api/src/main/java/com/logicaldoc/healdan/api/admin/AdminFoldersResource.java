@@ -90,7 +90,7 @@ public class AdminFoldersResource {
 	}
 
 	/**
-	 * A folder's values, the whole set, {@code openapi-admin.yaml}'s {@code FolderPropertiesChange}.
+	 * A folder's values to set, {@code openapi-admin.yaml}'s {@code FolderPropertiesChange}.
 	 */
 	public record ValuesBody(Map<String, JsonNode> values) {
 	}
@@ -224,8 +224,9 @@ public class AdminFoldersResource {
 	}
 
 	/**
-	 * Sets the values a folder sets, the whole set: one left out, null, empty or equal to what the folder would
-	 * inherit goes back to inheriting. Every value is checked before anything is written.
+	 * Sets the values a folder sets: one null, empty or equal to what the folder would inherit goes back to
+	 * inheriting, and so does a Class or Subclass left out. Any other property left out stays as the folder keeps it, as
+	 * its value may be hidden from whoever sends the set. Every value is checked before anything is written.
 	 *
 	 * @param id a workspace's folder
 	 * @param body its values
@@ -240,7 +241,7 @@ public class AdminFoldersResource {
 		Folder folder = WorkspaceRequests.folder(id);
 		if (body.values() == null)
 			throw ApiProblem.validation(
-					List.of(new FieldError("values", "required", "Give the folder's values, the whole set.")));
+					List.of(new FieldError("values", "required", "Give the folder's values.")));
 		Caller caller = Caller.current();
 		User user = caller.user();
 		try {
@@ -256,11 +257,14 @@ public class AdminFoldersResource {
 				else
 					checked.put(name, value);
 			});
-			// The whole set: a property left out goes back to inheriting
+			// A Class or Subclass left out goes back to inheriting. A custom property left out isn't touched: it may apply
+			// only since the sender read the folder, which then keeps a value the sender was never shown
 			for (ProfileField field : fields)
-				checked.putIfAbsent(field.name(), NullNode.getInstance());
-			Map<String, Object> values = PropertyInput.check(fields, checked,
-					Inheritance.get().inheritedFrom(folder.getParentId()), user, errors);
+				if (HealdanConstants.ATTR_DOCCLASS.equals(field.name())
+						|| HealdanConstants.ATTR_DOCSUBCLASS.equals(field.name()))
+					checked.putIfAbsent(field.name(), NullNode.getInstance());
+			Map<String, Object> inherited = Inheritance.get().inheritedFrom(folder.getParentId());
+			Map<String, Object> values = PropertyInput.checkFolder(fields, checked, inherited, user, errors);
 			if (!errors.isEmpty()) {
 				// In the order sent; a check of the whole, such as the Subclass's, by its field
 				errors.sort(Comparator.comparingInt(error -> order.contains(error.field())

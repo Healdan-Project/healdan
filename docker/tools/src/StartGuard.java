@@ -27,12 +27,15 @@ final class StartGuard {
     /** The Install manual's page on moving an install's data from MariaDB to PostgreSQL, as the app names it */
     static final String MOVE_PAGE = HealdanMigrator.MOVE_PAGE;
 
+    /** The Git tag of the last version with the command that moves an install's data from MariaDB (spec section 9.7) */
+    static final String MOVE_TAG = "move-from-mariadb-final";
+
     /** The Install manual's section on restoring a backup onto a fresh stack, the database before the app's start */
     static final String RESTORE_PAGE = "https://docs.healdan.com/install/backup-and-restore/#restoring-onto-a-fresh-stack";
 
     /**
-     * The table a move marks its target with, docker_move (started timestamp not null, finished timestamp): one row,
-     * whose finished is null until every check has passed
+     * The table a move marked its target with, docker_move (started timestamp not null, finished timestamp): one row,
+     * whose finished stayed null until every check had passed. Older versions, with the command, made it
      */
     static final String MOVE_MARKER = "docker_move";
 
@@ -94,12 +97,12 @@ final class StartGuard {
         case MOVE_FIRST -> "this install's conf volume names MariaDB as its database, so its data is in MariaDB, and"
                 + " the PostgreSQL database that DB_HOST, DB_PORT and DB_NAME name didn't answer within "
                 + ANSWER_SECONDS + " seconds or holds no finished move. Healdan now runs on PostgreSQL only, so this"
-                + " start stopped and changed nothing. Move the data across first with the move-from-mariadb command,"
-                + " as Moving from MariaDB to PostgreSQL describes: " + MOVE_PAGE;
+                + " start stopped and changed nothing. This version can't move the data: go back to the older one that"
+                + " can, tagged " + MOVE_TAG + ", as Moving from MariaDB to PostgreSQL describes: " + MOVE_PAGE;
         case MOVE_AGAIN -> "the database holds a move from MariaDB that didn't finish: it failed, or was stopped"
-                + " part-way. Healdan won't start on it, so this start stopped and changed nothing. Run the"
-                + " move-from-mariadb command again, which starts the move over, as Moving from MariaDB to PostgreSQL"
-                + " describes: " + MOVE_PAGE;
+                + " part-way. Healdan won't start on it, so this start stopped and changed nothing. This"
+                + " version can't run the move again: go back to the older one that can, tagged " + MOVE_TAG + ", which"
+                + " starts the move over, as Moving from MariaDB to PostgreSQL describes: " + MOVE_PAGE;
         case RESTORE_FIRST -> "the database is empty, but the repository volume already holds an install's files. That"
                 + " happens when the database's volume is new or was lost, or when a restore brought the files back"
                 + " before the database. Starting would make a new, empty install beside them, so this start stopped"

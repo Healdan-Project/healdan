@@ -1,0 +1,129 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { ColumnsChooser } from './ColumnsChooser'
+
+const offered = [
+  { id: 'title', name: 'Title' },
+  { id: 'docNumber', name: 'Doc #' },
+  { id: 'version', name: 'Version' },
+  { id: 'author', name: 'Author' },
+]
+
+function draw(shown = ['title', 'docNumber', 'version']) {
+  const calls = { onShow: vi.fn(), onHide: vi.fn(), onMove: vi.fn() }
+  render(<ColumnsChooser offered={offered} shown={shown} {...calls} />)
+  return calls
+}
+
+describe('ColumnsChooser', () => {
+  it('shows a column that is ticked under More Columns', async () => {
+    const calls = draw()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Author' }))
+    expect(calls.onShow).toHaveBeenCalledWith('author')
+  })
+
+  it('hides a shown column that is unticked', async () => {
+    const calls = draw()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Doc #' }))
+    expect(calls.onHide).toHaveBeenCalledWith('docNumber')
+  })
+
+  it("keeps Title's box from changing", async () => {
+    const calls = draw()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Title' }))
+    expect(calls.onHide).not.toHaveBeenCalled()
+    expect(screen.getByRole('checkbox', { name: 'Title' }).getAttribute('aria-readonly')).toBe('true')
+  })
+
+  it('moves the focused column down one place, by the Move Down on its row', async () => {
+    const calls = draw()
+    act(() => screen.getByRole('checkbox', { name: 'Doc #' }).focus())
+    const row = screen.getByRole('checkbox', { name: 'Doc #' }).closest('[data-column]') as HTMLElement
+    await userEvent.click(within(row).getByRole('button', { name: 'Move Down' }))
+    expect(calls.onMove).toHaveBeenCalledWith('docNumber', 2)
+  })
+
+  it("chooses a shown column at a click on its name, hiding nothing, and shows one under More Columns (#434)", async () => {
+    const calls = draw()
+    await userEvent.click(screen.getByText('Version'))
+    expect(calls.onHide).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Version' }))
+    expect(screen.getByRole('checkbox', { name: 'Version' }).closest('[data-column]')?.hasAttribute('data-chosen')).toBe(true)
+    await userEvent.click(screen.getByText('Author'))
+    expect(calls.onShow).toHaveBeenCalledWith('author')
+  })
+
+  it('keeps the focus on a column the caller draws in the other section, and takes none it did not have', () => {
+    const calls = { onShow: vi.fn(), onHide: vi.fn(), onMove: vi.fn() }
+    const chooser = (shown: string[]) => (
+      <>
+        <button type="button">Elsewhere</button>
+        <ColumnsChooser offered={offered} shown={shown} {...calls} />
+      </>
+    )
+    const { rerender } = render(chooser(['title', 'version']))
+    act(() => screen.getByRole('checkbox', { name: 'Version' }).focus())
+    rerender(chooser(['title']))
+    expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Version' }))
+    act(() => screen.getByRole('button', { name: 'Elsewhere' }).focus())
+    rerender(chooser(['title', 'version']))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Elsewhere' }))
+    act(() => (document.activeElement as HTMLElement).blur())
+    rerender(chooser(['title']))
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('names a group in More Columns', async () => {
+    const grouped = [...offered, { id: 'p.invoiceno', name: 'Invoice No', group: 'Properties' }, { id: 'p.amount', name: 'Amount', group: 'Properties' }]
+    const calls = { onShow: vi.fn(), onHide: vi.fn(), onMove: vi.fn() }
+    const { rerender } = render(<ColumnsChooser offered={grouped} shown={['title', 'version']} {...calls} />)
+    const more = screen.getByRole('group', { name: 'More Columns' })
+    const names = (within_: HTMLElement) => within(within_).getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))
+    expect(names(more)).toEqual(['Doc #', 'Author', 'Invoice No', 'Amount'])
+    // One heading, above the group's first column
+    expect(within(more).getAllByText('Properties')).toHaveLength(1)
+    const group = within(more).getByRole('group', { name: 'Properties' })
+    expect(names(group)).toEqual(['Invoice No', 'Amount'])
+    expect(group.firstElementChild?.textContent).toBe('Properties')
+    // The keys move through the groups as through one list, and a tick shows a column
+    act(() => screen.getByRole('checkbox', { name: 'Author' }).focus())
+    await userEvent.keyboard('{ArrowDown}')
+    expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Invoice No' }))
+    await userEvent.keyboard(' ')
+    expect(calls.onShow).toHaveBeenCalledWith('p.invoiceno')
+    // A shown column is under Shown alone, and a group with none left has no heading
+    rerender(<ColumnsChooser offered={grouped} shown={['title', 'p.invoiceno', 'p.amount']} {...calls} />)
+    expect(names(screen.getByRole('group', { name: 'Shown' }))).toEqual(['Title', 'Invoice No', 'Amount'])
+    expect(screen.queryByText('Properties')).toBeNull()
+  })
+
+  it("gathers a group's columns under one heading when they don't follow each other", () => {
+    const warnings = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const mixed = [
+      { id: 'title', name: 'Title' },
+      { id: 'p.invoiceno', name: 'Invoice No', group: 'Properties' },
+      { id: 'version', name: 'Version' },
+      { id: 'p.amount', name: 'Amount', group: 'Properties' },
+      { id: 'author', name: 'Author' },
+    ]
+    render(<ColumnsChooser offered={mixed} shown={['title']} onShow={vi.fn()} onHide={vi.fn()} onMove={vi.fn()} />)
+    const more = screen.getByRole('group', { name: 'More Columns' })
+    const names = (within_: HTMLElement) => within(within_).getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))
+    expect(names(more)).toEqual(['Invoice No', 'Amount', 'Version', 'Author'])
+    expect(within(more).getAllByText('Properties')).toHaveLength(1)
+    expect(names(within(more).getByRole('group', { name: 'Properties' }))).toEqual(['Invoice No', 'Amount'])
+    // React says so when two runs share a key
+    expect(warnings).not.toHaveBeenCalled()
+    warnings.mockRestore()
+  })
+
+  it('draws no title, For line or Reset of its own', () => {
+    draw()
+    expect(screen.queryByRole('heading')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reset to Default' })).toBeNull()
+  })
+})

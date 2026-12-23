@@ -2,11 +2,10 @@
 # SPDX-FileCopyrightText: 2026 The Healdan Project
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# Image-level checks with plain docker (spec §4, §6, §9): entrypoint guard, the move-from-mariadb command before
-# anything else, prompt stop during init, ownership repair, uid, /setup and /setup.jsp answering 404,
-# settings persistence and config-loss handling. TEST_IMAGE names the image it builds (logicaldoc-community:test), and TEST_IMAGE_PREFIX its
-# network, containers and volumes (ldtest-image, so ldtest-image-db, ldtest-image-app and so on), so that two runs can
-# share a machine. Usage: docker/tests/test-image.sh
+# Image-level checks with plain docker (spec §4, §6, §9): entrypoint guard, prompt stop during init, ownership repair,
+# uid, /setup and /setup.jsp answering 404, settings persistence and config-loss handling. TEST_IMAGE names the image it
+# builds (logicaldoc-community:test), and TEST_IMAGE_PREFIX its network, containers and volumes (ldtest-image, so
+# ldtest-image-db, ldtest-image-app and so on), so that two runs can share a machine. Usage: docker/tests/test-image.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . docker/tests/lib.sh
@@ -19,13 +18,12 @@ CONF=$NET-conf
 REPO=$NET-repo
 CACHE=$NET-cache
 NAS=$NET-nas
-FRESH=$NET-fresh
 PW='image test pw'
 
 cleanup() {
   docker rm -fv "$APP" "$DB" >/dev/null 2>&1 || true
   docker network rm "$NET" >/dev/null 2>&1 || true
-  docker volume rm -f "$CONF" "$REPO" "$CACHE" "$NAS" "$FRESH-conf" "$FRESH-repo" "$FRESH-cache" >/dev/null 2>&1 || true
+  docker volume rm -f "$CONF" "$REPO" "$CACHE" "$NAS" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 cleanup
@@ -56,21 +54,6 @@ echo "== refuses to start without DB_PASSWORD"
 out=$(docker run --rm "$IMAGE" 2>&1) && rc=0 || rc=$?
 check "exits 1" test "$rc" = 1
 check "explains why" grep -q 'DB_PASSWORD is not set' <<<"$out"
-
-echo "== move-from-mariadb runs before the entrypoint touches a volume (PostgreSQL spec §9.1)"
-# With no MariaDB to read, the command stops with its own error. The image's folders are empty, so fresh volumes stay
-# empty unless something writes to them: the entrypoint's ownership repair, conf seeding or repository folders.
-for v in conf repo cache; do docker volume create "$FRESH-$v" >/dev/null; done
-out=$(docker run --rm --network "$NET" -e DB_HOST="$DB" -e DB_PASSWORD="$PW" -e MOVE_SOURCE_HOST="$NET-nowhere" \
-  -v "$FRESH-conf:/opt/logicaldoc/conf" -v "$FRESH-repo:/opt/logicaldoc/repository" \
-  -v "$FRESH-cache:/opt/logicaldoc/cache" "$IMAGE" move-from-mariadb 2>&1) && rc=0 || rc=$?
-check "exits 1" test "$rc" = 1
-check "with the command's own error" grep -q "^\[move\] ERROR: can't connect to the source" <<<"$out"
-check "nothing of the entrypoint's start or the start-up tool's ran" lacks '^\[entrypoint\]\|^\[docker-init\]' "$out"
-check "the volumes are still empty" docker run --rm -v "$FRESH-conf:/c" -v "$FRESH-repo:/r" -v "$FRESH-cache:/k" busybox \
-  sh -c 'test -z "$(find /c /r /k -mindepth 1)"'
-[ "$FAILED" = 0 ] || echo "$out"
-docker volume rm -f "$FRESH-conf" "$FRESH-repo" "$FRESH-cache" >/dev/null
 
 echo "== the app user cannot change what root runs at container start"
 ep=$(docker inspect -f '{{index .Config.Entrypoint 0}}' "$IMAGE")

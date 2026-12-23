@@ -67,6 +67,28 @@
   color: var(--hd-text);
 }
 
+/* A heading that drags (every one but the first, on a list whose columns are chosen) shows a grip beside its name while
+   pointed at, six dots drawn by a gradient, so nothing is fetched. It comes after the name, or before one lined up at the
+   end, so the name keeps its place over its cells, and it is never in the heading's first 12 pixels, which the edge of the
+   heading before lies over: the grip there couldn't be taken hold of. Not while the pointer is on the heading's own edge,
+   which resizes. By `:hover`, as React Aria's data-hovered is only on a heading that sorts. */
+.column[draggable='true']:hover:not(:has(> .resizer:hover))::before {
+  flex: none;
+  order: 1;
+  width: 8px;
+  height: 12px;
+  margin-inline-start: var(--hd-space-2);
+  background: radial-gradient(circle, var(--hd-text-secondary) 1px, transparent 1.25px) 0 0 / 4px 4px;
+  content: '';
+  pointer-events: none;
+}
+
+.column.end[draggable='true']:hover:not(:has(> .resizer:hover))::before {
+  order: 0;
+  /* No more room than its own: Version's heading at its narrowest has none to spare */
+  margin-inline: 0;
+}
+
 /* A heading's name, which has the heading's keyboard focus on a list whose columns resize: the heading draws the ring */
 .heading {
   display: inline-flex;

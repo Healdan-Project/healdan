@@ -4,6 +4,7 @@
 package com.logicaldoc.healdan.api.model;
 
 import java.util.Date;
+import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
@@ -38,11 +39,15 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  *        an email, by its type
  * @param lastUsed when the caller last used the document; only in Recent's
  *        list, and left out of every other answer
+ * @param properties the values of the custom properties that apply to the
+ *        document's own Class, by internal name; only in a folder's list, and
+ *        left out of every other answer, a search folder's included
  */
 public record DocumentView(String type, long docNumber, String name, String kind, long size, String version, String fileVersion,
 		String reference, FolderRef folder, MatterRef matter, AuthorRef author, Date dateFiled, Date lastModified,
 		HoldView hold, boolean canEdit, boolean canOpen, String docClass, String docSubclass, AuthorRef typist,
-		EmailView email, @JsonInclude(JsonInclude.Include.NON_NULL) Date lastUsed) {
+		EmailView email, @JsonInclude(JsonInclude.Include.NON_NULL) Date lastUsed,
+		@JsonInclude(JsonInclude.Include.NON_NULL) Map<String, Object> properties) {
 
 	/**
 	 * @param used when the caller last used the document
@@ -50,6 +55,16 @@ public record DocumentView(String type, long docNumber, String name, String kind
 	 */
 	public DocumentView withLastUsed(Date used) {
 		return new DocumentView(type, docNumber, name, kind, size, version, fileVersion, reference, folder, matter, author,
-				dateFiled, lastModified, hold, canEdit, canOpen, docClass, docSubclass, typist, email, used);
+				dateFiled, lastModified, hold, canEdit, canOpen, docClass, docSubclass, typist, email, used,
+				properties);
+	}
+
+	/**
+	 * @param values the document's custom properties' values, by internal name
+	 * @return this view with {@code properties} set
+	 */
+	public DocumentView withProperties(Map<String, Object> values) {
+		return new DocumentView(type, docNumber, name, kind, size, version, fileVersion, reference, folder, matter, author,
+				dateFiled, lastModified, hold, canEdit, canOpen, docClass, docSubclass, typist, email, lastUsed, values);
 	}
 }

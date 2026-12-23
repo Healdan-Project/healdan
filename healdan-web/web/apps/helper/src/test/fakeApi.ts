@@ -40,6 +40,9 @@ export const serverInfo: S['ServerInfo'] = {
 /** A page of items, as the API's lists answer */
 export const page = <T,>(items: T[]) => ({ items, offset: 0, limit: Math.max(items.length, 1), total: items.length })
 
+/** A form's or a document's properties: a page that also says the Class it has while its Class field is blank */
+export const fieldsPage = (items: S['ProfileField'][], classWhenBlank = 'Docs') => ({ ...page(items), classWhenBlank })
+
 export const client: S['ClientRef'] = { id: 1, number: 1, name: 'Smoke Client' }
 const store: S['StoreRef'] = { id: 2, name: 'Smoke' }
 const matterRef: S['MatterRef'] = { id: 11, display: '1.1 – Smoke Matter', client }
@@ -177,7 +180,7 @@ function lookup({ query }: { query?: Record<string, unknown> }): S['LookupView']
 }
 
 function field(over: Partial<S['ProfileField']> & Pick<S['ProfileField'], 'name' | 'label'>): S['ProfileField'] {
-  return { type: 'string', required: false, editable: true, value: null, source: null, inheritedFrom: null, overrides: null, options: null, ...over }
+  return { type: 'string', required: false, editable: true, value: null, source: null, inheritedFrom: null, overrides: null, options: null, classes: null, ...over }
 }
 
 const documentTypes: S['Option'][] = ['Correspondence', 'Memo', 'Pleading'].map((value) => ({ value, label: value, class: null }))
@@ -198,6 +201,7 @@ function defaultRoutes(): Routes {
     'GET /v1/me': me,
     'GET /v1/folders/recent': page([documents]),
     'GET /v1/clients/recent': [{ number: client.number, name: client.name }],
+    'GET /v1/clients/1/matters': page([smokeMatter]),
     'GET /v1/matters/recent': page([smokeMatter]),
     'GET /v1/matters/mine': page([smokeMatter]),
     'GET /v1/me/favorites': page([]),
@@ -207,14 +211,14 @@ function defaultRoutes(): Routes {
     'GET /v1/folders/110/children': page([documents]),
     'GET /v1/folders/111/children': page([drafts, letter]),
     'GET /v1/folders/112/children': page([]),
-    'GET /v1/folders/*/form': page(form),
+    'GET /v1/folders/*/form': fieldsPage(form),
     // The Open page's: what the person worked on lately, nothing checked out to them, and each document's details
     'GET /v1/documents/recent': page([lease, engagement, minutes, letter]),
     'GET /v1/me/checkouts': page([]),
-    'GET /v1/documents/*/properties': page(letterProperties),
+    'GET /v1/documents/*/properties': fieldsPage(letterProperties),
     'GET /v1/documents/*/versions': page([versionRow('1.0')]),
     'GET /v1/documents/12': letter,
-    'GET /v1/documents/12/properties': page(letterProperties),
+    'GET /v1/documents/12/properties': fieldsPage(letterProperties),
     'GET /v1/documents/10377': engagement,
     'GET /v1/documents/10377/versions': page(engagementVersions),
     'GET /v1/documents/10412': lease,

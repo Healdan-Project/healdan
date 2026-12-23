@@ -13,18 +13,17 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.apache.commons.io.FileUtils;
 import org.junit.Before;
 import org.junit.Test;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.logicaldoc.core.metadata.AttributeOption;
-import com.logicaldoc.core.metadata.AttributeOptionDAO;
-import com.logicaldoc.core.metadata.AttributeSetDAO;
-import com.logicaldoc.healdan.HealdanConstants;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentAccessControlEntry;
 import com.logicaldoc.core.document.DocumentDAO;
@@ -34,12 +33,21 @@ import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.folder.FolderEvent;
 import com.logicaldoc.core.folder.FolderHistory;
+import com.logicaldoc.core.metadata.Attribute;
+import com.logicaldoc.core.metadata.AttributeOption;
+import com.logicaldoc.core.metadata.AttributeOptionDAO;
+import com.logicaldoc.core.metadata.AttributeSetDAO;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.store.FSStore;
 import com.logicaldoc.core.store.Store;
+import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.admin.properties.ClassColumns;
+import com.logicaldoc.healdan.admin.properties.ClassOptions;
+import com.logicaldoc.healdan.admin.properties.CustomProperties;
+import com.logicaldoc.healdan.profile.PropertyKind;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRuleDAO;
 import com.logicaldoc.healdan.setting.HealdanSettings;
@@ -353,9 +361,386 @@ public class FolderResourceTest extends ApiTestCase {
 				String own = "folder".equals(item.path("type").textValue())
 						? "/api/v1/folders/" + item.path("id").asLong()
 						: "/api/v1/documents/" + item.path("docNumber").asLong();
-				assertEquals(get(own).token(token).send().json(), item);
+				// Only the folder's own answer carries its list columns, and only a list's row its properties' values
+				JsonNode alone = get(own).token(token).send().json();
+				((ObjectNode) alone).remove(List.of("listColumns", "propertyColumns"));
+				((ObjectNode) item).remove("properties");
+				assertEquals(alone, item);
 			}
 		}
+	}
+
+	/** Gives the folder the Class word, as an administrator would */
+	private void giveClass(Folder f, String docClass) throws Exception {
+		Folder current = FolderDAO.get().findById(f.getId(), true);
+		current.setValue(HealdanConstants.ATTR_DOCCLASS, docClass);
+		FolderHistory transaction = fx.folderHistory(boss);
+		transaction.setEvent(FolderEvent.CHANGED);
+		FolderDAO.get().store(current, transaction);
+	}
+
+	/** Writes the folder's Class as it is stored, whatever the list offers: a blank, or a word taken off the list */
+	private void storeClass(Folder f, String docClass) {
+		assertEquals(1, jdbc().update(
+				"update ld_folder_ext set ld_stringvalue = ? where ld_folderid = ? and ld_name = ?", docClass,
+				f.getId(), HealdanConstants.ATTR_DOCCLASS));
+	}
+
+	private JsonNode columnsOf(Folder f) throws Exception {
+		JsonNode columns = folder(f, clerk).path("listColumns");
+		assertTrue(columns.has("docClass"));
+		assertTrue(columns.has("columns"));
+		return columns;
+	}
+
+	@Test
+	public void testAFolderAnswersItsClassesColumns() throws Exception {
+		ClassOptions.get().addClass("Email", boss);
+		ClassColumns.get().set("Email", List.of("title", "from", "to", "sent"), boss);
+		giveClass(documents, "Email");
+
+		JsonNode columns = columnsOf(documents);
+
+		assertEquals("Email", columns.path("docClass").textValue());
+		assertEquals("[\"title\",\"from\",\"to\",\"sent\"]", columns.path("columns").toString());
+	}
+
+	@Test
+	public void testAFolderOfAClassWithoutColumns() throws Exception {
+		ClassOptions.get().addClass("Letters", boss);
+		giveClass(documents, "Letters");
+
+		JsonNode columns = columnsOf(documents);
+
+		assertEquals("Letters", columns.path("docClass").textValue());
+		assertTrue(columns.path("columns").isNull());
+	}
+
+	@Test
+	public void testABlankClassCountsAsTheDefaultClass() throws Exception {
+		ClassOptions.get().addClass("Letters", boss);
+		ClassColumns.get().set("Letters", List.of("title", "author", "edited"), boss);
+		HealdanSettings.get().set(HealdanSettings.CLASS_DEFAULT, "Letters");
+		storeClass(documents, "");
+
+		JsonNode columns = columnsOf(documents);
+
+		assertEquals("Letters", columns.path("docClass").textValue());
+		assertEquals("[\"title\",\"author\",\"edited\"]", columns.path("columns").toString());
+	}
+
+	@Test
+	public void testAStoreAndASearchFolderAnswerNoClass() throws Exception {
+		ClassOptions.get().addClass("Letters", boss);
+		ClassColumns.get().set("Letters", List.of("title", "author"), boss);
+		HealdanSettings.get().set(HealdanSettings.CLASS_DEFAULT, "Letters");
+
+		for (Folder f : new Folder[] { store, fx.searchFolder(workspace, "Recent") }) {
+			JsonNode columns = columnsOf(f);
+			assertTrue(columns.path("docClass").isNull());
+			assertTrue(columns.path("columns").isNull());
+		}
+	}
+
+	@Test
+	public void testAMattersOwnFolder() throws Exception {
+		ClassOptions.get().addClass("Letters", boss);
+		ClassColumns.get().set("Letters", List.of("title", "author"), boss);
+		HealdanSettings.get().set(HealdanSettings.CLASS_DEFAULT, "Letters");
+		storeClass(workspace, "");
+
+		JsonNode view = folder(workspace, clerk);
+
+		assertEquals("matter", view.path("kind").textValue());
+		assertEquals("Letters", view.path("listColumns").path("docClass").textValue());
+		assertEquals("[\"title\",\"author\"]", view.path("listColumns").path("columns").toString());
+	}
+
+	@Test
+	public void testAClassNoListOffers() throws Exception {
+		storeClass(documents, "Old Word");
+
+		JsonNode columns = columnsOf(documents);
+
+		assertEquals("Old Word", columns.path("docClass").textValue());
+		assertTrue(columns.path("columns").isNull());
+	}
+
+	@Test
+	public void testABadRowAnswersNoColumns() throws Exception {
+		storeClass(documents, "Email");
+		jdbc().update("insert into hd_class_columns (hd_docclass, hd_columns) values (?, ?)", "Email", "not json");
+
+		JsonNode columns = columnsOf(documents);
+
+		assertEquals("Email", columns.path("docClass").textValue());
+		assertTrue(columns.path("columns").isNull());
+	}
+
+	@Test
+	public void testOtherAnswersLeaveItOut() throws Exception {
+		fx.folder(documents, "Sub");
+
+		JsonNode items = get("/api/v1/folders/" + documents.getId() + "/children").token(signIn(clerk)).send().json()
+				.path("items");
+
+		assertEquals(1, items.size());
+		assertFalse(items.get(0).has("listColumns"));
+		assertFalse(items.get(0).has("propertyColumns"));
+	}
+
+	/** Adds a custom property that applies to the Classes given, or to every Class for null */
+	private String property(String label, PropertyKind kind, List<String> choices, List<String> classes)
+			throws Exception {
+		return CustomProperties.get().add(label, kind, choices, classes, boss).name();
+	}
+
+	/** Makes the Invoices Class, whose own folder Documents then is, and its property Invoice No */
+	private String invoices() throws Exception {
+		ClassOptions.get().addClass("Invoices", boss);
+		ClassOptions.get().addClass("Letters", boss);
+		giveClass(documents, "Invoices");
+		return property("Invoice No", PropertyKind.TEXT, null, List.of("Invoices"));
+	}
+
+	private Document file(String name, String docClass) throws Exception {
+		Document document = fx.upload(documents, name, name, boss);
+		awaitAsyncWork();
+		value(document, HealdanConstants.ATTR_DOCCLASS, Attribute.Type.STRING, "ld_stringvalue", docClass);
+		return document;
+	}
+
+	/** Sets one column of a property's row as it is stored, adding the row if the document has none */
+	private void value(Document document, String name, Attribute.Type type, String column, Object value) {
+		jdbc().update("""
+				insert into ld_document_ext (ld_docid, ld_name, ld_mandatory, ld_type, ld_editor, ld_position,
+				                             ld_hidden, ld_readonly, ld_multiple)
+				values (?, ?, 0, ?, 0, 0, 0, 0, 0) on conflict (ld_docid, ld_name) do nothing
+				""", document.getId(), name, type.ordinal());
+		assertEquals(1, jdbc().update("update ld_document_ext set %s = ? where ld_docid = ? and ld_name = ?"
+				.formatted(column), value, document.getId(), name));
+	}
+
+	private void text(Document document, String name, String value) {
+		value(document, name, Attribute.Type.STRING, "ld_stringvalue", value);
+	}
+
+	/** @return the folder's documents as its list answers them, by file name */
+	private Map<String, JsonNode> rows(Folder f) throws Exception {
+		ApiResponse response = get("/api/v1/folders/" + f.getId() + "/children").token(signIn(clerk)).send();
+		assertEquals(response.toString(), 200, response.status());
+		Map<String, JsonNode> rows = new HashMap<>();
+		for (JsonNode item : response.json().path("items"))
+			if ("document".equals(item.path("type").textValue()))
+				rows.put(item.path("name").textValue(), item);
+		return rows;
+	}
+
+	@Test
+	public void testAFolderAnswersItsClassesPropertyColumns() throws Exception {
+		invoices();
+		property("Amount", PropertyKind.NUMBER, null, List.of("Invoices"));
+		property("Due", PropertyKind.DATE, null, List.of("Invoices"));
+		property("Paid", PropertyKind.YES_NO, null, List.of("Invoices"));
+		property("Currency", PropertyKind.LIST, List.of("EUR", "GBP"), List.of("Invoices"));
+		property("Approver", PropertyKind.PERSON, null, null);
+		property("Recipient", PropertyKind.TEXT, null, List.of("Letters"));
+		ClassColumns.get().set("Invoices", List.of("title", "p.invoiceno", "edited"), boss);
+
+		JsonNode view = folder(documents, clerk);
+
+		assertEquals("[\"title\",\"p.invoiceno\",\"edited\"]", view.path("listColumns").path("columns").toString());
+		List<String> columns = new ArrayList<>();
+		for (JsonNode column : view.path("propertyColumns")) {
+			assertEquals(4, column.size());
+			columns.add(column.path("id").textValue() + " " + column.path("label").textValue() + " "
+					+ column.path("type").textValue() + (column.path("list").booleanValue() ? " list" : ""));
+		}
+		assertEquals(List.of("p.invoiceno Invoice No string", "p.amount Amount decimal", "p.due Due date",
+				"p.paid Paid boolean", "p.currency Currency string list", "p.approver Approver user"), columns);
+	}
+
+	@Test
+	public void testAFolderOutsideAMatterAnswersNone() throws Exception {
+		property("Reference", PropertyKind.TEXT, null, null);
+
+		for (Folder f : new Folder[] { store, fx.searchFolder(workspace, "Recent") }) {
+			JsonNode view = folder(f, clerk);
+			assertTrue(view.has("propertyColumns"));
+			assertEquals("[]", view.path("propertyColumns").toString());
+		}
+		// A matter's own folder has a Class
+		assertEquals("p.reference",
+				folder(workspace, clerk).path("propertyColumns").path(0).path("id").textValue());
+	}
+
+	@Test
+	public void testPropertyColumnsWithoutALayout() throws Exception {
+		JsonNode before = folder(documents, clerk);
+		assertTrue(before.has("propertyColumns"));
+		assertEquals("[]", before.path("propertyColumns").toString());
+
+		invoices();
+
+		JsonNode view = folder(documents, clerk);
+		assertTrue(view.path("listColumns").path("columns").isNull());
+		assertEquals(1, view.path("propertyColumns").size());
+		assertEquals("p.invoiceno", view.path("propertyColumns").path(0).path("id").textValue());
+	}
+
+	@Test
+	public void testRowsCarryTheirOwnClassesValues() throws Exception {
+		String number = invoices();
+		String recipient = property("Recipient", PropertyKind.TEXT, null, List.of("Letters"));
+		Document invoice = file("invoice.docx", "Invoices");
+		Document letter = file("letter.docx", "Letters");
+		file("bare.docx", "Invoices");
+		for (Document document : List.of(invoice, letter)) {
+			text(document, number, "INV-0042");
+			text(document, recipient, "Example Ltd");
+		}
+
+		Map<String, JsonNode> rows = rows(documents);
+
+		assertEquals("{\"invoiceno\":\"INV-0042\"}", rows.get("invoice.docx").path("properties").toString());
+		assertEquals("{\"recipient\":\"Example Ltd\"}", rows.get("letter.docx").path("properties").toString());
+		// None is an empty map, not left out
+		assertEquals("{}", rows.get("bare.docx").path("properties").toString());
+		// The document's own answer has none
+		assertFalse(get("/api/v1/documents/" + invoice.getCustomId()).token(signIn(clerk)).send().json()
+				.has("properties"));
+	}
+
+	@Test
+	public void testAHiddenValueIsInNoRow() throws Exception {
+		String number = invoices();
+		Document invoice = file("invoice.docx", "Invoices");
+		text(invoice, number, "INV-0042");
+		assertEquals("INV-0042", rows(documents).get("invoice.docx").path("properties").path(number).textValue());
+
+		CustomProperties.get().edit(number, "Invoice No", null, Optional.of(List.of("Letters")), boss);
+
+		assertEquals("{}", rows(documents).get("invoice.docx").path("properties").toString());
+	}
+
+	@Test
+	public void testAValueOfEachKind() throws Exception {
+		invoices();
+		Document invoice = file("invoice.docx", "Invoices");
+		text(invoice, "invoiceno", "INV-0042");
+		value(invoice, property("Amount", PropertyKind.NUMBER, null, null), Attribute.Type.DOUBLE, "ld_doublevalue",
+				1250.5);
+		value(invoice, property("Due", PropertyKind.DATE, null, null), Attribute.Type.DATE, "ld_datevalue",
+				Timestamp.from(Instant.parse("2026-03-01T10:30:00Z")));
+		value(invoice, property("Paid", PropertyKind.YES_NO, null, null), Attribute.Type.BOOLEAN, "ld_intvalue", 0L);
+		text(invoice, property("Currency", PropertyKind.LIST, List.of("EUR", "GBP"), null), "GBP");
+		String approver = property("Approver", PropertyKind.PERSON, null, null);
+		value(invoice, approver, Attribute.Type.USER, "ld_stringvalue", "clerk");
+		value(invoice, approver, Attribute.Type.USER, "ld_intvalue", clerk.getId());
+
+		JsonNode values = rows(documents).get("invoice.docx").path("properties");
+
+		assertEquals(6, values.size());
+		assertEquals("INV-0042", values.path("invoiceno").textValue());
+		assertTrue(values.path("amount").isNumber());
+		assertEquals(1250.5, values.path("amount").doubleValue(), 0);
+		assertEquals("2026-03-01T10:30:00Z", values.path("due").textValue());
+		assertTrue(values.path("paid").isBoolean());
+		assertFalse(values.path("paid").booleanValue());
+		assertEquals("GBP", values.path("currency").textValue());
+		assertEquals(2, values.path("approver").size());
+		assertEquals("clerk", values.path("approver").path("username").textValue());
+		assertEquals(clerk.getFullName(), values.path("approver").path("displayName").textValue());
+	}
+
+	@Test
+	public void testSortByAProperty() throws Exception {
+		String number = invoices();
+		String amount = property("Amount", PropertyKind.NUMBER, null, List.of("Invoices"));
+		fx.folder(documents, "Zebra");
+		fx.folder(documents, "Apple");
+		String[] files = { "c.docx", "a.docx", "b.docx" };
+		String[] numbers = { "INV-1", "inv-2", "INV-3" };
+		double[] amounts = { 9, 100, 10 };
+		for (int i = 0; i < files.length; i++) {
+			Document invoice = file(files[i], "Invoices");
+			text(invoice, number, numbers[i]);
+			value(invoice, amount, Attribute.Type.DOUBLE, "ld_doublevalue", amounts[i]);
+		}
+		file("none.docx", "Invoices");
+		// Hidden, so it sorts as none
+		text(file("other.docx", "Letters"), number, "INV-0");
+		String token = signIn(clerk);
+		String base = "/api/v1/folders/" + documents.getId() + "/children?sort=p.";
+
+		// The subfolders stay first, by name, either way, and a document with no value to show last, either way
+		assertEquals(List.of("Apple", "Zebra", "c.docx", "a.docx", "b.docx", "none.docx", "other.docx"),
+				names(base + number, token));
+		assertEquals(List.of("Apple", "Zebra", "b.docx", "a.docx", "c.docx", "other.docx", "none.docx"),
+				names(base + number + "&order=desc", token));
+		// A number as a number
+		assertEquals(List.of("Apple", "Zebra", "c.docx", "b.docx", "a.docx", "none.docx", "other.docx"),
+				names(base + amount + "&order=asc", token));
+
+		// Across pages, and with a filter, which leaves the subfolders out
+		List<String> paged = new ArrayList<>();
+		for (int offset = 0; offset < 7; offset += 3)
+			paged.addAll(names(base + number + "&order=desc&limit=3&offset=" + offset, token));
+		assertEquals(List.of("Apple", "Zebra", "b.docx", "a.docx", "c.docx", "other.docx", "none.docx"), paged);
+		assertEquals(List.of("b.docx", "a.docx", "c.docx", "none.docx"),
+				names(base + number + "&order=desc&class=Invoices", token));
+	}
+
+	@Test
+	public void testAStalePropertySortGivesTheUsualOrder() throws Exception {
+		String number = invoices();
+		String recipient = property("Recipient", PropertyKind.TEXT, null, List.of("Letters"));
+		fx.folder(documents, "Sub");
+		Document b = file("b.docx", "Invoices");
+		Document a = file("a.docx", "Invoices");
+		file("c.docx", "Invoices");
+		text(b, number, "INV-1");
+		text(a, number, "INV-2");
+		text(a, recipient, "Example Ltd");
+		String token = signIn(clerk);
+		String base = "/api/v1/folders/" + documents.getId() + "/children";
+		JsonNode usual = get(base).token(token).send().json();
+		assertEquals(List.of("Sub", "a.docx", "b.docx", "c.docx"), names(base, token));
+
+		// One there isn't, and another Class's
+		for (String stale : new String[] { "p.nosuch", "p." + recipient })
+			for (String order : new String[] { "", "&order=asc", "&order=desc" }) {
+				ApiResponse response = get(base + "?sort=" + stale + order).token(token).send();
+				assertEquals(response.toString(), 200, response.status());
+				assertEquals(stale + order, usual, response.json());
+			}
+
+		// One the folder offered until its Class was unticked
+		assertEquals(List.of("Sub", "b.docx", "a.docx", "c.docx"), names(base + "?sort=p." + number, token));
+		CustomProperties.get().edit(number, "Invoice No", null, Optional.of(List.of("Letters")), boss);
+		assertEquals(names(base, token), names(base + "?sort=p." + number + "&order=desc", token));
+	}
+
+	@Test
+	public void testASearchFoldersRowsCarryNone() throws Exception {
+		String reference = property("Reference", PropertyKind.TEXT, null, null);
+		Folder search = fx.searchFolder(workspace, "Recent");
+		SearchFolderRuleDAO.get().save(new SearchFolderRule(search.getId(), 7, false, SearchFolderRule.Kind.ALL, null, null));
+		text(file("a.docx", "Docs"), reference, "2");
+		text(file("b.docx", "Docs"), reference, "1");
+		text(file("c.docx", "Docs"), reference, "3");
+
+		Map<String, JsonNode> rows = rows(search);
+
+		assertEquals(3, rows.size());
+		for (JsonNode row : rows.values())
+			assertFalse(row.has("properties"));
+
+		// Nor does it sort by one: as with no sort and no order
+		String token = signIn(clerk);
+		String base = "/api/v1/folders/" + search.getId() + "/children";
+		for (String order : new String[] { "", "&order=desc" })
+			assertEquals(names(base, token), names(base + "?sort=p." + reference + order, token));
 	}
 
 	/** Gives the document ACL rows of its own: Boss may read it, Clerk's group has a row without READ */
@@ -743,7 +1128,8 @@ public class FolderResourceTest extends ApiTestCase {
 		String token = signIn(clerk);
 		String base = "/api/v1/folders/" + documents.getId() + "/children";
 
-		for (String query : new String[] { "sort=colour", "sort=docnumber", "order=up", "type=folder&type=pdf",
+		for (String query : new String[] { "sort=colour", "sort=docnumber", "sort=p.", "sort=p.Invoice_No",
+				"sort=invoiceno", "sort=p.invoiceno&order=up", "order=up", "type=folder&type=pdf",
 				"type=folder&author=clerk", "type=folder&facets=type", "type=docx", "edited=week",
 				"edited=7d&from=2026-01-01", "from=2026-13-01", "from=2026-06-02&to=2026-06-01", "facets=size",
 				"matter=1", "client=x", "author=", "zone=Mars/Olympus", "edited=today&zone=%2B99:00" }) {

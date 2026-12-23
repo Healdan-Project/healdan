@@ -5,9 +5,11 @@ import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { client } from '../test/fakeApi'
 import type { components } from '@healdan/api'
+import { FOLDER_COLUMN_IDS, folderColumnNames, STANDARD_FOLDER_COLUMNS } from '@healdan/shell'
 import { formatDate, formatDateTime, type TableColumn } from '@healdan/ui'
 import { DEFAULT_SHOWN, type DocumentListKind } from './columnLayouts'
-import { columnsFor, hitColumns, MatterCell, offeredFor, rowOf, SERVER_SORTS, type ListRow } from './listColumns'
+import { propertyColumn } from './propertyColumns'
+import { columnsFor, documentColumns, hitColumns, MatterCell, offeredFor, rowOf, SERVER_SORTS, type ListRow } from './listColumns'
 
 type S = components['schemas']
 
@@ -26,6 +28,14 @@ function column(columns: TableColumn<ListRow>[], id: string) {
 function leastWidth(kind: DocumentListKind) {
   return columnsFor(kind, DEFAULT_SHOWN[kind], true).reduce((sum, one) => sum + Math.max(75, typeof one.width === 'number' ? one.width : (one.minWidth ?? 0)), 0)
 }
+
+describe('the folder list columns the Admin app shares', () => {
+  it("are the folder's offered columns, its default and the names its headings have", () => {
+    expect(offeredFor('folder')).toEqual([...FOLDER_COLUMN_IDS])
+    expect(DEFAULT_SHOWN.folder).toEqual([...STANDARD_FOLDER_COLUMNS])
+    for (const { id, name } of folderColumnNames()) expect(documentColumns[id]?.name).toBe(name)
+  })
+})
 
 describe('the Matter column', () => {
   it('shows the number and the name, with the whole of it and the client as its tooltip and for a screen reader', () => {
@@ -117,6 +127,13 @@ describe('every document column (spec 4.7)', () => {
 
   it('returns the columns shown, in that order', () => {
     expect(columnsFor('documents', ['title', 'size', 'client'], false).map((one) => one.id)).toEqual(['title', 'size', 'client'])
+  })
+
+  it("draws a folder's properties among the built-in columns, sorted by the server, and none it isn't given", () => {
+    const properties = [propertyColumn({ id: 'p.invoiceno', label: 'Invoice No', type: 'string', list: false })]
+    const columns = columnsFor('folder', ['title', 'p.invoiceno', 'p.gone', 'edited'], true, properties)
+    expect(columns.map((one) => [one.id, one.allowsSorting])).toEqual([['title', true], ['p.invoiceno', true], ['edited', true]])
+    expect(columnsFor('folder', ['title', 'p.invoiceno'], true).map((one) => one.id)).toEqual(['title'])
   })
 
   it('keeps each list its own widths', () => {

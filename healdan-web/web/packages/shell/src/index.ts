@@ -9,7 +9,8 @@ export { createSignedOut, type SignedOutState } from './signedOut'
 export { ASK_ON_RETURN, createQueryClient, listenForReturn, type QueryClientOptions } from './queryClient'
 export type { PageOf } from './pages'
 export { preferences, type Preferences } from './preferences'
-export { createColumnLayouts, type ColumnLayout, type ColumnLayoutOptions, type ColumnLayoutState } from './lists/columnLayouts'
+export { FOLDER_COLUMN_IDS, STANDARD_FOLDER_COLUMNS, folderColumnNames, type FolderColumn } from './lists/folderColumns'
+export { createColumnLayouts, type ColumnLayout, type ColumnLayoutOptions, type ColumnLayoutState, type OwnLayout } from './lists/columnLayouts'
 export { useShownColumns, useTableChoice, useTableWidths, type TableChoice, type TableWidths } from './lists/useTableColumns'
 export { directionOf, shownSort, sortSearch, useBrowserSort, type AddressSort, type BrowserSortOptions } from './lists/browserSort'
 export { compareKeys, numberKey, sortByKeys, textKey, textPart, timeKey, type SortKey, type SortKeys, type SortPart } from './lists/sortRows'
@@ -65,16 +66,22 @@ export { LevelPicker, levelLabel, type LevelPickerProps } from './access/LevelPi
 export { AddPersonOrGroup, type AddPersonOrGroupProps, type Found, type Search } from './access/AddPersonOrGroup'
 export { TYPED_MAX, TYPING_DELAY_MS, typed, useDebounced } from './access/typing'
 export {
+  appliesTo,
   changedValues,
   choicesOf,
+  classDraftOf,
   clientLine,
+  formClass,
   isEditable,
   notNumbers,
   peopleOf,
   propertyDraft,
   propertyValue,
+  shownAtOpening,
+  shownFields,
   subclassOutside,
   textOf,
+  type FieldsPage,
 } from './properties/propertyValues'
 export { PropertyControl, type PropertyControlProps } from './properties/PropertyControl'
 export { FieldsForm, type FieldsFormProps } from './properties/FieldsForm'

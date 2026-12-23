@@ -6,7 +6,10 @@ package com.logicaldoc.healdan.listing;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Set;
+
+import com.logicaldoc.healdan.profile.PropertyColumn;
 
 /**
  * How to list documents (M6 spec sections 6.2 and 9.2): the order, the filters
@@ -26,9 +29,14 @@ import java.util.Set;
  * @param edited the edit dates to keep, or null for any
  * @param offset how many documents to skip
  * @param limit the most documents to return; 0 asks for the total alone
+ * @param property the custom property to sort a folder's documents by, in
+ *        place of {@code sort}, which is then null; null for none
+ * @param properties the filters on custom properties, never null; a folder's
+ *        list alone is given any
  */
 public record ListingQuery(Sort sort, boolean descending, Set<String> kinds, Set<String> authors,
-		Set<String> classes, Set<String> clients, Set<String> matters, Edited edited, int offset, int limit) {
+		Set<String> classes, Set<String> clients, Set<String> matters, Edited edited, int offset, int limit,
+		PropertyColumn property, List<PropertyFilter> properties) {
 
 	/**
 	 * What a listing sorts by
@@ -129,11 +137,14 @@ public record ListingQuery(Sort sort, boolean descending, Set<String> kinds, Set
 		classes = copy(classes);
 		clients = copy(clients);
 		matters = copy(matters);
+		properties = properties == null ? List.of() : List.copyOf(properties);
 		for (String kind : kinds)
 			if (!FileKinds.isKind(kind))
 				throw new IllegalArgumentException("No file kind " + kind);
 		if (offset < 0 || limit < 0)
 			throw new IllegalArgumentException("The offset and the limit can't be negative");
+		if (sort != null && property != null)
+			throw new IllegalArgumentException("A listing sorts by a column or by a property, not both");
 	}
 
 	private static Set<String> copy(Set<String> values) {
@@ -148,7 +159,8 @@ public record ListingQuery(Sort sort, boolean descending, Set<String> kinds, Set
 	 * @return the query, with no filters
 	 */
 	public static ListingQuery of(Sort sort, boolean descending, int offset, int limit) {
-		return new ListingQuery(sort, descending, null, null, null, null, null, null, offset, limit);
+		return new ListingQuery(sort, descending, null, null, null, null, null, null, offset, limit, null,
+				null);
 	}
 
 	/**
@@ -156,37 +168,68 @@ public record ListingQuery(Sort sort, boolean descending, Set<String> kinds, Set
 	 */
 	public ListingQuery page(int newOffset, int newLimit) {
 		return new ListingQuery(sort, descending, kinds, authors, classes, clients, matters, edited, newOffset,
-				newLimit);
+				newLimit, property, properties);
 	}
 
 	public ListingQuery withKinds(Set<String> newKinds) {
 		return new ListingQuery(sort, descending, newKinds, authors, classes, clients, matters, edited, offset,
-				limit);
+				limit, property, properties);
 	}
 
 	public ListingQuery withAuthors(Set<String> newAuthors) {
 		return new ListingQuery(sort, descending, kinds, newAuthors, classes, clients, matters, edited, offset,
-				limit);
+				limit, property, properties);
 	}
 
 	public ListingQuery withClasses(Set<String> newClasses) {
 		return new ListingQuery(sort, descending, kinds, authors, newClasses, clients, matters, edited, offset,
-				limit);
+				limit, property, properties);
 	}
 
 	public ListingQuery withClients(Set<String> newClients) {
 		return new ListingQuery(sort, descending, kinds, authors, classes, newClients, matters, edited, offset,
-				limit);
+				limit, property, properties);
 	}
 
 	public ListingQuery withMatters(Set<String> newMatters) {
 		return new ListingQuery(sort, descending, kinds, authors, classes, clients, newMatters, edited, offset,
-				limit);
+				limit, property, properties);
 	}
 
 	public ListingQuery withEdited(Edited newEdited) {
 		return new ListingQuery(sort, descending, kinds, authors, classes, clients, matters, newEdited, offset,
-				limit);
+				limit, property, properties);
+	}
+
+	/**
+	 * @param newProperties the filters on custom properties; null for none
+	 * @return the same query with these in place of any it had
+	 */
+	public ListingQuery withProperties(List<PropertyFilter> newProperties) {
+		return new ListingQuery(sort, descending, kinds, authors, classes, clients, matters, edited, offset,
+				limit, property, newProperties);
+	}
+
+	/**
+	 * @param id a property's column id
+	 * @return the same query without the property's own filter, as its counts
+	 *         are taken
+	 */
+	public ListingQuery withoutProperty(String id) {
+		return withProperties(properties.stream().filter(filter -> !filter.property().id().equals(id)).toList());
+	}
+
+	/**
+	 * @param newProperty the custom property to sort by
+	 * @param newDescending whether the order is reversed
+	 * @return the same query, sorted by the property in place of any sort it
+	 *         had. {@link FolderListing#page(com.logicaldoc.core.folder.Folder,
+	 *         com.logicaldoc.core.security.user.User, ListingQuery)} alone
+	 *         sorts by it: a list of ids takes it as no sort.
+	 */
+	public ListingQuery sortedBy(PropertyColumn newProperty, boolean newDescending) {
+		return new ListingQuery(null, newDescending, kinds, authors, classes, clients, matters, edited, offset,
+				limit, newProperty, properties);
 	}
 
 	/**
@@ -194,7 +237,8 @@ public record ListingQuery(Sort sort, boolean descending, Set<String> kinds, Set
 	 */
 	public boolean filtered() {
 		return !kinds.isEmpty() || !authors.isEmpty() || !classes.isEmpty() || !clients.isEmpty()
-				|| !matters.isEmpty() || edited != null && (edited.from() != null || edited.to() != null);
+				|| !matters.isEmpty() || !properties.isEmpty()
+				|| edited != null && (edited.from() != null || edited.to() != null);
 	}
 
 	/**

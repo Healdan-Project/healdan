@@ -51,7 +51,7 @@ export function propertiesOf(over: Record<string, S['ProfileField']['value']> = 
 export function detailsRoutes(doc: S['DocumentView'] = letter, over: Routes = {}): Routes {
   return {
     [`GET /v1/documents/${doc.docNumber}`]: doc,
-    [`GET /v1/documents/${doc.docNumber}/properties`]: page(propertiesOf()),
+    [`GET /v1/documents/${doc.docNumber}/properties`]: { ...page(propertiesOf()), classWhenBlank: 'Letters' },
     [`GET /v1/documents/${doc.docNumber}/versions`]: page([
       versionRow({ version: '2.1', fileVersion: '2.1', kind: 'snapshot', date: '2026-10-02T10:00:00Z', comment: 'Fixed the date' }),
       versionRow({ version: '2.0', fileVersion: '2.0', date: '2026-10-01T10:00:00Z', by: { id: 5, name: 'Priya Nair' } }),

@@ -3,6 +3,7 @@
 
 package com.logicaldoc.healdan.api;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,6 +24,7 @@ import com.logicaldoc.healdan.profile.ListWords;
 import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.profile.ProfileView.ProfileField;
 import com.logicaldoc.healdan.profile.ProfileView.Source;
+import com.logicaldoc.healdan.profile.PropertyScope;
 
 /**
  * The property values a request sends (spec sections 6.5 and 6.7), for an
@@ -30,7 +32,10 @@ import com.logicaldoc.healdan.profile.ProfileView.Source;
  * checked before anything is written, then set on the value object CE takes,
  * so that Healdan's rules decide what becomes local and what inherits (M1 spec
  * section 6.7). The Admin app checks the values a workspace's folder sets
- * with {@link #check} too.
+ * with {@link #checkFolder}.
+ * <p>
+ * This is the one place that refuses a value because its property doesn't
+ * apply to the object's Class (the properties-by-Class design, C4).
  */
 public final class PropertyInput {
 
@@ -53,15 +58,38 @@ public final class PropertyInput {
 	 *        ({@code Inheritance.inheritedFrom})
 	 * @param caller the signed-in user
 	 * @param errors where to add what's wrong with the properties, in the
-	 *        order sent: an unknown or read-only property, a value of the
-	 *        wrong type, one that isn't listed, a required property sent to be
-	 *        left with no value, and a Subclass of the document's own that
-	 *        wouldn't belong to its Class
+	 *        order sent: an unknown or read-only property, one that doesn't
+	 *        apply to the Class the document will have ({@link #classAfter}),
+	 *        whatever the order the two were sent in, a value of the wrong
+	 *        type, one that isn't listed, a required property sent to be left
+	 *        with no value, and a Subclass of the document's own that wouldn't
+	 *        belong to its Class
 	 * @return the values to set, by name in the order sent; null clears one
 	 */
 	public static Map<String, Object> check(List<ProfileField> fields, Map<String, JsonNode> sent,
 			Map<String, Object> inherited, User caller, List<FieldError> errors) {
+		return check(fields, sent, inherited, caller, errors, "documents");
+	}
+
+	/**
+	 * {@link #check}, for the values a folder sets
+	 *
+	 * @param fields the folder's properties as they are, from {@code ProfileView}
+	 * @param sent the values sent, by name
+	 * @param inherited what each property inherits from the folder above
+	 * @param caller the signed-in user
+	 * @param errors where to add what's wrong with the properties
+	 * @return the values to set, by name in the order sent; null clears one
+	 */
+	public static Map<String, Object> checkFolder(List<ProfileField> fields, Map<String, JsonNode> sent,
+			Map<String, Object> inherited, User caller, List<FieldError> errors) {
+		return check(fields, sent, inherited, caller, errors, "folders");
+	}
+
+	private static Map<String, Object> check(List<ProfileField> fields, Map<String, JsonNode> sent,
+			Map<String, Object> inherited, User caller, List<FieldError> errors, String objects) {
 		Map<String, ProfileField> byName = byName(fields);
+		String docClass = classAfter(fields, sent, inherited, caller);
 		Template template = ProfileSchema.get().template();
 		Set<String> inheritable = ProfileSchema.get().inheritable();
 		sent = followRenames(sent, byName);
@@ -74,11 +102,14 @@ public final class PropertyInput {
 				errors.add(new FieldError(name, "unknown", "There's no property %s.".formatted(name)));
 				continue;
 			}
-			Attribute definition = new Attribute(template.getAttribute(name));
-			definition.setName(name);
-			definition.setLabel(field.label());
+			Attribute definition = definition(template, field);
 			if (PropertyValues.unchanged(definition, entry.getValue(), field.value()))
 				continue;
+			if (!PropertyScope.get().covers(field.classes(), docClass)) {
+				errors.add(new FieldError(name, "not-for-class",
+						"%s isn't a property of %s %s.".formatted(field.label(), docClass, objects)));
+				continue;
+			}
 			if (!field.editable()) {
 				errors.add(new FieldError(name, "read-only", "%s can't be changed.".formatted(field.label())));
 				continue;
@@ -109,21 +140,59 @@ public final class PropertyInput {
 	}
 
 	/**
+	 * The Class the object will have once the values sent are stored: the one
+	 * sent, as it would be stored (a rename followed, markup gone), else the
+	 * one it has; where that is blank, as when a Class is cleared, the one it
+	 * inherits, which is the Default Class when no folder above has one. A
+	 * Class {@link #check} refuses for not being listed counts as sent.
+	 *
+	 * @param fields the properties as they are, as {@link #check} takes them
+	 * @param sent the values sent, by name
+	 * @param inherited what each property inherits from the folder above
+	 * @param caller the signed-in user
+	 * @return the Class, never blank
+	 */
+	public static String classAfter(List<ProfileField> fields, Map<String, JsonNode> sent,
+			Map<String, Object> inherited, User caller) {
+		Map<String, ProfileField> byName = byName(fields);
+		ProfileField field = byName.get(CLASS);
+		String docClass = text(current(CLASS, byName));
+		if (field != null && sent.containsKey(CLASS)) {
+			JsonNode node = followRenames(sent, byName).get(CLASS);
+			Attribute definition = definition(ProfileSchema.get().template(), field);
+			if (!PropertyValues.unchanged(definition, node, field.value())) {
+				List<FieldError> wrong = new ArrayList<>();
+				String value = text(PropertyValues.fromJson(definition, node, caller, wrong));
+				if (wrong.isEmpty())
+					docClass = value;
+			}
+		}
+		return PropertyScope.get().classOf(docClass != null ? docClass : text(inherited.get(CLASS)));
+	}
+
+	/**
 	 * Refuses every required property of a new document that would have no
 	 * value: one the values leave alone, or that was sent empty as it is in
-	 * the form. {@link #check} has checked the others.
+	 * the form. {@link #check} has checked the others. One that doesn't apply
+	 * to the document's Class isn't asked for, and one the form hides, for the
+	 * folder's Class, has what it inherits.
 	 *
 	 * @param fields the form of the new document
+	 * @param docClass the Class the document will have, from
+	 *        {@link #classAfter}
+	 * @param inherited what each property inherits from the document's folder
 	 * @param values what {@link #check} returned
 	 * @param errors the errors {@link #check} added, to add {@code required}
 	 *        to
 	 */
-	static void checkRequired(List<ProfileField> fields, Map<String, Object> values, List<FieldError> errors) {
+	static void checkRequired(List<ProfileField> fields, String docClass, Map<String, Object> inherited,
+			Map<String, Object> values, List<FieldError> errors) {
 		Set<String> refused = new HashSet<>();
 		errors.forEach(e -> refused.add(e.field()));
 		for (ProfileField field : fields)
-			if (field.required() && field.value() == null && !values.containsKey(field.name())
-					&& !refused.contains(field.name()))
+			if (field.required() && field.value() == null && blankToNull(inherited.get(field.name())) == null
+					&& !values.containsKey(field.name()) && !refused.contains(field.name())
+					&& PropertyScope.get().covers(field.classes(), docClass))
 				errors.add(new FieldError(field.name(), "required", "%s is required.".formatted(field.label())));
 	}
 
@@ -224,6 +293,14 @@ public final class PropertyInput {
 	private static Object current(String name, Map<String, ProfileField> fields) {
 		ProfileField field = fields.get(name);
 		return field != null ? field.value() : null;
+	}
+
+	/** @return a copy of the property's definition, with its name and label */
+	private static Attribute definition(Template template, ProfileField field) {
+		Attribute definition = new Attribute(template.getAttribute(field.name()));
+		definition.setName(field.name());
+		definition.setLabel(field.label());
+		return definition;
 	}
 
 	private static Map<String, ProfileField> byName(List<ProfileField> fields) {

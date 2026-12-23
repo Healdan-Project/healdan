@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { createRef } from 'react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -51,6 +51,21 @@ describe('Fields', () => {
     const input = screen.getByRole('textbox', { name: 'Recovery Key' })
     expect(input.getAttribute('autocomplete')).toBe('off')
     expect(input.getAttribute('spellcheck')).toBe('false')
+  })
+
+  it('can hide its label, show a placeholder, and say when Enter is pressed', async () => {
+    const onEnter = vi.fn()
+    const { container } = render(<TextField label="Notes" labelHidden placeholder="Contains" value="late" onChange={() => {}} onEnter={onEnter} />)
+    expect(screen.getByText('Notes').className).toBe('hidden')
+    const input = screen.getByRole('textbox', { name: 'Notes' })
+    expect(input.getAttribute('placeholder')).toBe('Contains')
+    fireEvent.keyDown(input, { key: 'a' })
+    // Enter that ends a word being composed, as in Japanese, isn't the person's own
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    expect(onEnter).not.toHaveBeenCalled()
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onEnter).toHaveBeenCalledOnce()
+    await expectNoAxeViolations(container)
   })
 
   it('reports what is typed', async () => {

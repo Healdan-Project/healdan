@@ -268,7 +268,7 @@ before=$(conf_sha)
 start=$SECONDS
 out=$(init -e DB_HOST=ldtest-nowhere -e DB_WAIT_SECONDS=120 2>&1) && rc=0 || rc=$?
 check "exits 1" test "$rc" = 1
-check "says the data is in MariaDB, to move it first, and where that's described" grep -qF "this install's conf volume names MariaDB as its database, so its data is in MariaDB, and the PostgreSQL database that DB_HOST, DB_PORT and DB_NAME name didn't answer within 15 seconds or holds no finished move. Healdan now runs on PostgreSQL only, so this start stopped and changed nothing. Move the data across first with the move-from-mariadb command, as Moving from MariaDB to PostgreSQL describes: $GUARD_MOVE_PAGE" <<<"$out"
+check "says the data is in MariaDB, to move it first, and where that's described" grep -qF "this install's conf volume names MariaDB as its database, so its data is in MariaDB, and the PostgreSQL database that DB_HOST, DB_PORT and DB_NAME name didn't answer within 15 seconds or holds no finished move. Healdan now runs on PostgreSQL only, so this start stopped and changed nothing. This version can't move the data: go back to the older one that can, tagged move-from-mariadb-final, as Moving from MariaDB to PostgreSQL describes: $GUARD_MOVE_PAGE" <<<"$out"
 check "waits 15 seconds for an answer, not DB_WAIT_SECONDS" test $((SECONDS - start)) -lt 60
 check "leaves the conf volume as it was" conf_unchanged "$before"
 
@@ -286,7 +286,7 @@ db_sql "insert into docker_move (started) values (current_timestamp)"
 tables_before=$(table_names logicaldoc)
 out=$(init 2>&1) && rc=0 || rc=$?
 check "exits 1, with the conf naming MariaDB" test "$rc" = 1
-check "says to run the move again" grep -qF "the database holds a move from MariaDB that didn't finish: it failed, or was stopped part-way. Healdan won't start on it, so this start stopped and changed nothing. Run the move-from-mariadb command again, which starts the move over, as Moving from MariaDB to PostgreSQL describes: $GUARD_MOVE_PAGE" <<<"$out"
+check "says to run the move again" grep -qF "the database holds a move from MariaDB that didn't finish: it failed, or was stopped part-way. Healdan won't start on it, so this start stopped and changed nothing. This version can't run the move again: go back to the older one that can, tagged move-from-mariadb-final, which starts the move over, as Moving from MariaDB to PostgreSQL describes: $GUARD_MOVE_PAGE" <<<"$out"
 check "leaves the conf volume as it was" conf_unchanged "$before"
 check "and the database: the same tables, and no setting for the role" untouched "$tables_before"
 

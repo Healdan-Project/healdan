@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { components } from '@healdan/api'
-import { isEditable } from './propertyValues'
+import { isEditable, isYesNoList } from './propertyValues'
 
 type S = components['schemas']
 
@@ -11,11 +11,12 @@ export const isEmpty = (value: S['ProfileField']['value'] | undefined): boolean 
 
 /**
  * `values` (what the person changed) with No for each required yes-or-no that had no value and that they left alone: the
- * form shows such a box unticked, which reads as No, and the server would otherwise refuse it as empty.
+ * form shows such a box unticked, which reads as No, and the server would otherwise refuse it as empty. One limited to
+ * Classes isn't a box (`isYesNoList`), and shows that nothing is chosen.
  */
 export function withUntickedAsNo(fields: S['ProfileField'][], values: Record<string, S['PropertyValue']>): Record<string, S['PropertyValue']> {
   const filled = { ...values }
-  for (const field of fields) if (isEditable(field) && field.required && field.type === 'boolean' && isEmpty(field.value) && !(field.name in filled)) filled[field.name] = false
+  for (const field of fields) if (isEditable(field) && field.required && field.type === 'boolean' && !isYesNoList(field) && isEmpty(field.value) && !(field.name in filled)) filled[field.name] = false
   return filled
 }
 

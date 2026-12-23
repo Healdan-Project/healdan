@@ -68,9 +68,10 @@ public class AuditWordsTest {
 		// Each area's, so a scan that found less than it should fails here
 		for (String action : List.of("client.renamed", "store.created", "backend.recovery-key-shown",
 				"storage.settings-changed", "user.password-reset", "group.member-added", "error.resolved",
-				"job.stop-requested", "folder.access-applied", "template.deleted"))
+				"job.stop-requested", "folder.access-applied", "template.deleted", "class.columns-set",
+				"class.columns-cleared", "property.hidden-cleared"))
 			assertTrue(action + " in " + actions, actions.contains(action));
-		assertTrue(actions.toString(), actions.size() >= 53);
+		assertTrue(actions.toString(), actions.size() >= 54);
 	}
 
 	@Test
@@ -110,6 +111,18 @@ public class AuditWordsTest {
 		assertEquals("Renamed a client", AuditWords.what("client.renamed"));
 		assertEquals("Showed a recovery key", AuditWords.what("key-shown"));
 		assertEquals("Showed a recovery key", AuditWords.what("backend.recovery-key-shown"));
+	}
+
+	/** A Class's list columns: one dot, so the scan above finds them, and words of their own */
+	@Test
+	public void testAClassesListColumns() {
+		assertEquals("Changed a Class's list columns", AuditWords.what("class.columns-set"));
+		assertEquals("Set a Class's list columns back to the standard ones", AuditWords.what("class.columns-cleared"));
+	}
+
+	@Test
+	public void testAPropertysHiddenValues() {
+		assertEquals("Cleared a property's hidden values", AuditWords.what("property.hidden-cleared"));
 	}
 
 	/** An account's events but its sign-ins read true whoever made them, as Who is whoever did (ruling P5-R30) */

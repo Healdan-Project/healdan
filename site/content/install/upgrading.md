@@ -23,8 +23,8 @@ upgrade.
 
 {{< callout type="warning" >}}
 **An install still on MariaDB** moves its data to PostgreSQL before it upgrades: see
-[Moving from MariaDB to PostgreSQL](../moving-from-mariadb/), whose first section says how to tell. Upgrading as
-below without moving stops as the app starts, and changes nothing.
+[Moving from MariaDB to PostgreSQL](../moving-from-mariadb/), which says how to tell, and which older version moves it.
+Upgrading as below without moving stops as the app starts, and changes nothing.
 {{< /callout >}}
 
 [Back up](../backup-and-restore/) first. Then, from the folder you cloned Healdan into, fetch the new version:
@@ -283,8 +283,8 @@ database, as that role. The stack's `db` then holds none of Healdan's tables, so
 change fails with `relation "ld_tenant" does not exist`.
 
 **No change is listed yet.** Every PostgreSQL database was made by a version that already had every change before it:
-a new install's by its first start, and one moved from MariaDB by the move, which makes the tables as a new install's
-are. An install still on MariaDB makes those it lacks before it moves: see
+a new install's by its first start, and one moved from MariaDB by the move, which makes the tables as a new install of
+its version has them. An install still on MariaDB makes those it lacks before it moves: see
 [Changes to LogicalDOC's Tables Before That Version](../moving-from-mariadb/#changes-to-logicaldocs-tables-before-that-version).
 
 If the new version has already tried to start without a change, it stopped, and its log says what the database

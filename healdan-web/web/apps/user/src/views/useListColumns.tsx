@@ -3,16 +3,41 @@
 
 import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useMemo } from 'react'
-import { directionOf, useBrowserSort as useSharedBrowserSort, useShownColumns, useTableChoice, type AddressSort } from '@healdan/shell'
+import type { components } from '@healdan/api'
+import { directionOf, useBrowserSort as useSharedBrowserSort, useShownColumns, useTableChoice, type AddressSort, type OwnLayout } from '@healdan/shell'
 import { t, type TableColumn, type TableColumnChoice, type TableResizing, type TableRow, type TableSort } from '@healdan/ui'
 import { useColumnLayout, useListWidths as useSharedListWidths, type DocumentListKind, type ListKind } from './columnLayouts'
 import { columnsFor, documentColumns, offeredFor, type ListRow } from './listColumns'
+import { propertyColumn, type PropertyColumn } from './propertyColumns'
 import type { ListingOrder } from './useListing'
 
 export { sortSearch, type AddressSort } from '@healdan/shell'
 
 /** A list of documents' own kind: `beside` is a layout every list of documents uses beside the reading pane, not a list */
 export type OwnDocumentListKind = Exclude<DocumentListKind, 'beside'>
+
+/** A folder list's layout for its Class is kept as `columns.folder.class.<the Class's word, URI-encoded>` */
+const CLASS = 'class.'
+
+/**
+ * The layout a folder's Class gives its list (columns by Class spec §6), from the folder's answer: none when the folder
+ * has no Class, its Class has no layout, or no column in it is one this app offers; else the Class's columns, Title first,
+ * kept under a name for the Class. `properties` are the folder's `propertyColumns`, offered beside the built-in ones.
+ * The Class's word is URI-encoded in the name, so any word keeps and two never share a name.
+ */
+export function classLayout(listColumns: components['schemas']['FolderView']['listColumns'] | null, properties: readonly PropertyColumn[] = []): OwnLayout | undefined {
+  const docClass = listColumns?.docClass
+  const columns = listColumns?.columns
+  if (docClass === null || docClass === undefined || columns === null || columns === undefined) return undefined
+  // A column the server knows and this app doesn't, as from a later release, is dropped
+  const offered = [...offeredFor('folder'), ...properties.map(({ id }) => id)]
+  const known = columns.filter((id, at) => offered.includes(id) && columns.indexOf(id) === at)
+  if (known.length === 0) return undefined
+  return { name: CLASS + encodeURIComponent(docClass), defaults: ['title', ...known.filter((id) => id !== 'title')] }
+}
+
+/** The Class's word a `classLayout` was made for */
+const classOf = (own: OwnLayout) => decodeURIComponent(own.name.slice(CLASS.length))
 
 /** What a Table of documents takes for its columns: which show, their widths, and the person's changes to them */
 export interface DocumentListColumns {
@@ -37,23 +62,36 @@ export interface ListWidths<T extends TableRow> {
  * headings and the Columns panel as they were, the panel open and its focus where it was.
  *
  * @param serverSorted a paged list, which the server sorts: only the columns it sorts by (`SERVER_SORTS`) sort
+ * @param properties a folder's `propertyColumns`, offered after the built-in columns under a heading of their own
+ * @param own a folder's layout for its Class (`classLayout`), in place of the kind's; not beside the reading pane
  */
-export function useDocumentListColumns(kind: OwnDocumentListKind, { beside, serverSorted }: { beside: boolean; serverSorted: boolean }): DocumentListColumns {
-  const offered = useMemo(() => offeredFor(kind), [kind])
+export function useDocumentListColumns(
+  kind: OwnDocumentListKind,
+  { beside, serverSorted, own, properties }: { beside: boolean; serverSorted: boolean; own?: OwnLayout; properties?: PropertyColumn[] },
+): DocumentListColumns {
+  const ofProperties = useMemo(() => (properties ?? []).map(propertyColumn), [properties])
+  const offered = useMemo(() => [...offeredFor(kind), ...ofProperties.map(({ id }) => id)], [kind, ofProperties])
   // Both, at every render, as hooks can't be called by turns
-  const own = useColumnLayout(kind, offered)
+  const listLayout = useColumnLayout(kind, offered, own)
   const besidePane = useColumnLayout('beside', offered)
-  const layout = beside ? besidePane : own
+  const layout = beside ? besidePane : listLayout
   const shown = useShownColumns(layout)
   // Matter's heading is the firm's word, which can come after the list first draws (setLabels): the columns are made again then
   const matterWord = t('list.matter')
   // eslint-disable-next-line react-hooks/exhaustive-deps -- matterWord is read inside columnsFor, through Matter's name
-  const columns = useMemo(() => columnsFor(kind, shown, serverSorted), [kind, shown, serverSorted, matterWord])
+  const columns = useMemo(() => columnsFor(kind, shown, serverSorted, ofProperties), [kind, shown, serverSorted, ofProperties, matterWord])
   // The panel names every column the list offers by its heading
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
-  const names = useMemo(() => columnsFor(kind, offered, false).map(({ id, name }) => ({ id, name })), [kind, offered, matterWord])
+  const names = useMemo(
+    () => [
+      ...columnsFor(kind, offeredFor(kind), false).map(({ id, name }) => ({ id, name })),
+      ...ofProperties.map(({ id, name }) => ({ id, name, group: t('columns.properties') })),
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
+    [kind, ofProperties, matterWord],
+  )
 
-  const forLabel = t('columns.for', { list: t(`columns.kind.${beside ? 'beside' : kind}`) })
+  const list = beside ? t('columns.kind.beside') : own ? t('columns.kind.folderOfClass', { class: classOf(own) }) : t(`columns.kind.${kind}`)
+  const forLabel = t('columns.for', { list })
   return { columns, ...useTableChoice(layout, shown, names, forLabel) }
 }
 
@@ -69,7 +107,8 @@ const newestFirst = (column: string) => Object.hasOwn(documentColumns, column) &
 
 /**
  * The direction of a sort the address names: its order, or with none the column's first sort, as a click's is (a date's
- * newest first)
+ * newest first). A property's with no order is ascending, as the server takes it: its type comes only with the folder,
+ * which the list doesn't wait for, and a click always gives an order.
  */
 export function addressDirection(column: string, order: ListingOrder | undefined): TableSort['direction'] {
   return directionOf(order, newestFirst(column))

@@ -56,11 +56,13 @@ import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.store.FSStore;
 import com.logicaldoc.core.store.Store;
 import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.admin.properties.CustomProperties;
 import com.logicaldoc.healdan.api.model.MatterView;
 import com.logicaldoc.healdan.api.model.SearchPage;
 import com.logicaldoc.healdan.listing.ListingQuery.Sort;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.matter.MatterDAO;
+import com.logicaldoc.healdan.profile.PropertyKind;
 import com.logicaldoc.healdan.search.ClientSearch;
 import com.logicaldoc.healdan.search.ExtensionFilteredSearch;
 import com.logicaldoc.healdan.setting.HealdanSettings;
@@ -1482,6 +1484,19 @@ public class SearchResourceTest extends ApiTestCase {
 				"scope=folders&q=docu&zone=Nowhere" }) {
 			ApiResponse response = get("/api/v1/search?" + query).token(token).send();
 			assertEquals(query + " " + response, 400, response.status());
+			assertEquals("bad-request", response.code());
+		}
+	}
+
+	// A folder's list alone sorts by a property
+	@Test
+	public void testAPropertySortIsRefused() throws Exception {
+		CustomProperties.get().add("Invoice No", PropertyKind.TEXT, null, null, fx.admin());
+		String token = signIn(clerk);
+
+		for (String scope : new String[] { "documents", "emails", "all", "folders", "matters", "clients" }) {
+			ApiResponse response = get("/api/v1/search?q=x&sort=p.invoiceno&scope=" + scope).token(token).send();
+			assertEquals(scope + " " + response, 400, response.status());
 			assertEquals("bad-request", response.code());
 		}
 	}

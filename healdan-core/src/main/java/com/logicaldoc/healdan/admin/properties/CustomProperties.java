@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import javax.sql.DataSource;
@@ -46,6 +47,8 @@ import com.logicaldoc.healdan.admin.settings.SettingsSave;
 import com.logicaldoc.healdan.profile.ListWords;
 import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.profile.ProfileTemplateLock;
+import com.logicaldoc.healdan.profile.PropertyKind;
+import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.healdan.util.StorableText;
 import com.logicaldoc.healdan.util.Transactions;
@@ -64,6 +67,8 @@ import com.logicaldoc.util.spring.Context;
  * items' and workspace templates' folders included, the documents marked to be indexed again, versions keeping the old
  * word), and one that anything holds can't be removed. A property that anything holds a value of can't be removed.
  * <p>
+ * A property applies to every Class or to the Classes it's given, which {@link PropertyScope} keeps and alone judges.
+ * <p>
  * Each change is one transaction under the lists' lock ({@link ListWords#tryHoldForChange}), taken first, giving up
  * with {@link Busy} while people file throughout its short wait, and writes one row of the administration record
  * ({@link AdminEvents#record}, area {@code SETTINGS}). Every field is checked before anything is written. No method
@@ -80,6 +85,8 @@ public class CustomProperties {
 
 	static final String CHOICES_FIELD = "choices";
 
+	public static final String CLASSES_FIELD = "classes";
+
 	/** The longest internal name made from a label, before a number that keeps it unique */
 	static final int MAX_SLUG = 40;
 
@@ -94,8 +101,15 @@ public class CustomProperties {
 
 	static final String REORDERED = "property.reordered";
 
+	public static final String HIDDEN_CLEARED = "property.hidden-cleared";
+
 	/** The record's target kind */
 	static final String TARGET = "property";
+
+	/** The record's words for a property with no list of Classes, and for one with an empty list */
+	private static final String EVERY_CLASS = "Every Class";
+
+	private static final String NO_CLASS = "No Class";
 
 	/** Where each built-in property's value comes from */
 	private static final Map<String, String> SOURCES = Map.ofEntries(
@@ -136,10 +150,12 @@ public class CustomProperties {
 
 	private final CacheEvictor evictor;
 
+	private final PropertyScope scope;
+
 	@Autowired
 	public CustomProperties(ProfileSchema schema, ListWords words, WordRows rows, AdminEvents events,
 			SettingsSave settingsSave, ProfileTemplateLock templateLock, PlatformTransactionManager transactionManager,
-			DataSource dataSource, CacheEvictor evictor) {
+			DataSource dataSource, CacheEvictor evictor, PropertyScope scope) {
 		this.schema = schema;
 		this.words = words;
 		this.rows = rows;
@@ -149,6 +165,7 @@ public class CustomProperties {
 		this.transactions = new TransactionTemplate(transactionManager);
 		this.jdbc = new JdbcTemplate(dataSource);
 		this.evictor = evictor;
+		this.scope = scope;
 	}
 
 	/**
@@ -160,7 +177,8 @@ public class CustomProperties {
 
 	/**
 	 * @return the custom properties in the profile's order, each with its choices, how many documents hold a value
-	 *         of it and whether anything does, read with a statement for each whatever the list's length; an attribute of a kind Healdan doesn't offer (a section, a folder, a document), which only
+	 *         of it, whether anything does and how many of each Class, read with a statement for each whatever
+	 *         the list's length; an attribute of a kind Healdan doesn't offer (a section, a folder, a document), which only
 	 *         LogicalDOC's own editor makes, isn't among them
 	 * @throws PersistenceException if the choices can't be read
 	 */
@@ -169,6 +187,9 @@ public class CustomProperties {
 		List<String> names = custom.stream().map(Map.Entry::getKey).toList();
 		Map<String, Long> documents = rows.documentsWithValue(names);
 		Set<String> held = rows.valuesHeld(names);
+		Map<String, Map<String, Long>> heldByClass = heldByClass(names);
+		Map<String, List<String>> classes = scope.all();
+		Map<String, Long> clearable = clearable(names, classes);
 		// Every List's choices in a statement per attribute set (one, the profile's, but for a List LogicalDOC's editor
 		// made on another), never one per property
 		Map<Long, List<AttributeOption>> bySet = new HashMap<>();
@@ -184,27 +205,54 @@ public class CustomProperties {
 						.map(AttributeOption::getValue).toList();
 			}
 			list.add(new CustomProperty(entry.getKey(), label(entry.getKey(), attribute), PropertyKind.of(attribute),
-					choices, documents.getOrDefault(entry.getKey(), 0L), held.contains(entry.getKey())));
+					choices, documents.getOrDefault(entry.getKey(), 0L), held.contains(entry.getKey()),
+					classes.get(entry.getKey()), heldByClass.getOrDefault(entry.getKey(), Map.of()),
+					clearable.getOrDefault(entry.getKey(), 0L)));
 		}
 		return list;
 	}
 
 	/**
 	 * @param name a custom property's internal name
-	 * @return a List's choices in their order, each with how many documents not in the Trash hold it and whether
-	 *         anything holds it; none for another kind
+	 * @return a List's choices in their order, each with how many documents not in the Trash hold it, whether
+	 *         anything holds it and how many hold it hidden; none for another kind
 	 * @throws BuiltIn if it names a built-in property
 	 * @throws NotFound if there's no such custom property
 	 * @throws PersistenceException if the choices can't be read
 	 */
 	public List<ChoiceRow> choices(String name) throws PersistenceException {
+		return choices(name, true, true);
+	}
+
+	/**
+	 * {@link #choices(String)} for a caller that has read {@link #list()}: a List with no hidden value, or none a clear
+	 * would take, isn't asked how many each choice has, as those queries read every holder.
+	 *
+	 * @param property the property, as the list answered it
+	 * @return as {@link #choices(String)}
+	 * @throws NotFound if it was removed since
+	 * @throws PersistenceException if the choices can't be read
+	 */
+	public List<ChoiceRow> choices(CustomProperty property) throws PersistenceException {
+		boolean hidden = property.heldByClass().keySet().stream()
+				.anyMatch(docClass -> !scope.covers(property.classes(), docClass));
+		return choices(property.name(), hidden, hidden && property.hiddenClearable() > 0);
+	}
+
+	private List<ChoiceRow> choices(String name, boolean countHidden, boolean countClearable)
+			throws PersistenceException {
 		Attribute attribute = find(schema.template(), name);
 		if (PropertyKind.of(attribute) != PropertyKind.LIST)
 			return List.of();
 		Map<String, Long> documents = rows.documentsByWord(name, null);
 		Set<String> held = rows.heldWords(name);
+		List<String> classes = scope.classesOf(name);
+		String defaultClass = scope.classOf(null);
+		Map<String, Long> hidden = countHidden ? rows.hiddenByWord(name, classes, defaultClass) : Map.of();
+		Map<String, Long> clearable = countClearable ? rows.clearableByWord(name, classes, defaultClass) : Map.of();
 		return options(attribute, name).stream().map(o -> new ChoiceRow(o.getValue(), o.getPosition(),
-				documents.getOrDefault(o.getValue(), 0L), held.contains(o.getValue()))).toList();
+				documents.getOrDefault(o.getValue(), 0L), held.contains(o.getValue()),
+				hidden.getOrDefault(o.getValue(), 0L), clearable.getOrDefault(o.getValue(), 0L))).toList();
 	}
 
 	/**
@@ -228,9 +276,11 @@ public class CustomProperties {
 	 * @param label the name people see, trimmed here
 	 * @param kind what it holds
 	 * @param choices a List's choices in their order, each trimmed here; null or empty for another kind
+	 * @param classes the Classes it applies to, each a word of the Class list; null for every Class
 	 * @param actor who adds it
 	 * @return the property, with the internal name made from the label
-	 * @throws FieldRefusal ({@code name}, {@code kind}, {@code choices}) for a label that's blank, too long or holds
+	 * @throws FieldRefusal ({@code name}, {@code kind}, {@code choices}, {@code classes}) for an empty list of Classes,
+	 *         a Class the list doesn't offer or one given twice, a label that's blank, too long or holds
 	 *         what Healdan can't keep, no kind, a List with no choice, a choice that's blank, too long, can't be kept
 	 *         or is named twice, or choices for another kind; every field refused at once
 	 * @throws NameTaken ({@code name}) if another property, built-in ones included, has the label, compared trimmed
@@ -238,7 +288,7 @@ public class CustomProperties {
 	 * @throws Busy if people filed throughout its short wait for the lists' lock; nothing changed
 	 * @throws PersistenceException if it can't be stored
 	 */
-	public CustomProperty add(String label, PropertyKind kind, List<String> choices, User actor)
+	public CustomProperty add(String label, PropertyKind kind, List<String> choices, List<String> classes, User actor)
 			throws PersistenceException {
 		Objects.requireNonNull(actor, "actor");
 		List<Field> refused = new ArrayList<>();
@@ -246,16 +296,21 @@ public class CustomProperties {
 		if (kind == null)
 			refused.add(new Field(KIND_FIELD, FieldRefusal.REQUIRED, "Choose a kind."));
 		List<String> list = kind == null ? List.of() : choices(kind, choices, refused);
+		classes(classes, refused);
 		if (!refused.isEmpty())
 			throw new FieldRefusal(refused);
 
 		// Made outside the lock, as it reads every document's and folder's values; checked again inside
 		String[] name = { freeName(clean) };
+		List<String> limited = new ArrayList<>();
 		change(() -> {
 			Template template = schema.template();
 			labelTaken(template, null, clean);
 			if (template.getAttribute(name[0]) != null || nameTaken(name[0]))
 				name[0] = freeName(clean);
+			// Again under the lock, as a Class may have been renamed or removed since
+			if (classes != null)
+				limited.addAll(checked(classes));
 
 			Attribute attribute = new Attribute();
 			attribute.setLabel(clean);
@@ -278,6 +333,8 @@ public class CustomProperties {
 				option.setPosition(i);
 				optionDao().store(option);
 			}
+			// Null for every Class too, which takes away any row left under the name
+			scope.set(name[0], classes == null ? null : limited);
 
 			Map<String, Change> changes = new LinkedHashMap<>();
 			changes.put("name", new Change(null, name[0]));
@@ -285,10 +342,12 @@ public class CustomProperties {
 			changes.put("kind", new Change(null, kind.name()));
 			if (kind == PropertyKind.LIST)
 				changes.put("choices", new Change(null, String.join(", ", list)));
+			if (classes != null)
+				changes.put(CLASSES_FIELD, new Change(null, words(limited)));
 			record(ADDED, clean, changes, actor);
 			return null;
 		});
-		return new CustomProperty(name[0], clean, kind, list, 0, false);
+		return new CustomProperty(name[0], clean, kind, list, 0, false, classes == null ? null : limited, Map.of(), 0);
 	}
 
 	/**
@@ -301,11 +360,14 @@ public class CustomProperties {
 	 * @param label its label, trimmed here
 	 * @param choices a List's choices as the edit leaves them; null to leave them as they are, and null or empty for
 	 *        another kind
+	 * @param classes null to leave the Classes it applies to as they are; empty for every Class; else the Classes, as
+	 *        {@link #add} takes them
 	 * @param actor who edits it
 	 * @return the property as it is now
 	 * @throws BuiltIn if it names a built-in property
 	 * @throws NotFound if there's no such custom property, or a choice an edit names isn't in its list
-	 * @throws FieldRefusal ({@code name}, {@code choices}) as {@link #add} refuses them, and a choice named twice
+	 * @throws FieldRefusal ({@code name}, {@code choices}, {@code classes}) as {@link #add} refuses them, and a choice named
+	 *         twice
 	 * @throws NameTaken ({@code name}) for a label another property has; ({@code choices}) for a new name that another
 	 *         choice of the list has now, compared trimmed and without case (so two choices are never merged, nor
 	 *         swapped in one edit), or that LogicalDOC keeps for a removed choice
@@ -313,13 +375,15 @@ public class CustomProperties {
 	 * @throws Busy if people filed throughout its short wait for the lists' lock; nothing changed
 	 * @throws PersistenceException if it can't be stored; nothing changed
 	 */
-	public CustomProperty edit(String name, String label, List<ChoiceEdit> choices, User actor)
-			throws PersistenceException {
+	public CustomProperty edit(String name, String label, List<ChoiceEdit> choices, Optional<List<String>> classes,
+			User actor) throws PersistenceException {
 		Objects.requireNonNull(actor, "actor");
 		PropertyKind kind = PropertyKind.of(find(schema.template(), name));
 		List<Field> refused = new ArrayList<>();
 		String clean = text(label, NAME_FIELD, "A name", refused);
 		List<ChoiceEdit> edits = choices == null ? null : choiceEdits(kind, choices, refused);
+		if (classes != null)
+			classes(classes.orElse(null), refused);
 		if (!refused.isEmpty())
 			throw new FieldRefusal(refused);
 
@@ -329,6 +393,8 @@ public class CustomProperties {
 			String before = label(name, attribute);
 			labelTaken(template, name, clean);
 			Map<String, Change> changes = new LinkedHashMap<>();
+			if (classes != null)
+				editClasses(name, classes.orElse(null), changes);
 
 			if (edits != null && kind == PropertyKind.LIST)
 				editChoices(name, before, attribute, edits, changes);
@@ -397,6 +463,8 @@ public class CustomProperties {
 					AttributeSetDAO.get().store(set);
 			}
 			jdbc.update("delete from hd_local_value where hd_attribute = ?", name);
+			List<String> classes = scope.classesOf(name);
+			scope.removedProperty(name);
 
 			Map<String, Change> changes = new LinkedHashMap<>();
 			changes.put("name", new Change(name, null));
@@ -404,9 +472,59 @@ public class CustomProperties {
 			changes.put("kind", new Change(kind.name(), null));
 			if (kind == PropertyKind.LIST)
 				changes.put("choices", new Change(String.join(", ", choices), null));
+			if (classes != null)
+				changes.put(CLASSES_FIELD, new Change(words(classes), null));
 			record(REMOVED, label, changes, actor);
 			return null;
 		});
+	}
+
+	/**
+	 * Clear Hidden Values: takes a property's own values, and their local marks, off every document and folder whose Class
+	 * it doesn't apply to, the Trash's included, but a folder's that still shows below it, so nobody loses a value they
+	 * can see ({@link WordRows#clearHidden}). What inherited a cleared value follows at once. It can't be undone.
+	 * Shortcuts and versions keep theirs, and the documents not in the Trash are marked to be indexed again. Which values
+	 * are hidden is judged now, by the Default Class of this moment for an object with none of its own. With nothing to
+	 * clear it changes and records nothing.
+	 *
+	 * @param name the property's internal name
+	 * @param choice for a List, one choice, to clear only the values that are it; null for every value
+	 * @param actor who clears them
+	 * @return how many documents' and folders' own values it cleared
+	 * @throws BuiltIn if it names a built-in property
+	 * @throws NotFound if there's no such custom property, or it has no such choice
+	 * @throws Busy if people filed throughout its short wait for the lists' lock; nothing changed
+	 * @throws PersistenceException if it can't be stored; nothing changed
+	 */
+	public long clearHidden(String name, String choice, User actor) throws PersistenceException {
+		Objects.requireNonNull(actor, "actor");
+		checkChoice(name, find(schema.template(), name), choice);
+		long[] cleared = new long[1];
+		change(() -> {
+			Attribute attribute = find(schema.template(), name);
+			checkChoice(name, attribute, choice);
+			cleared[0] = rows.clearHidden(name, choice, scope.classesOf(name), scope.classOf(null)).total();
+			if (cleared[0] == 0)
+				return null;
+			Map<String, Change> changes = new LinkedHashMap<>();
+			if (choice != null)
+				changes.put("choice", new Change(null, choice));
+			changes.put("values", new Change(Long.toString(cleared[0]), "0"));
+			record(HIDDEN_CLEARED, label(name, attribute), changes, actor);
+			return null;
+		});
+		return cleared[0];
+	}
+
+	/** Refuses a choice the property's list doesn't have, exactly; null is none asked for */
+	private static void checkChoice(String name, Attribute attribute, String choice) throws PersistenceException {
+		if (choice != null && (PropertyKind.of(attribute) != PropertyKind.LIST
+				|| options(attribute, name).stream().noneMatch(o -> choice.equals(o.getValue()))))
+			throw noChoice(label(name, attribute), choice);
+	}
+
+	private static NotFound noChoice(String label, String choice) {
+		return new NotFound("%s has no choice %s. Someone may have changed it meanwhile.".formatted(label, choice));
 	}
 
 	/**
@@ -507,6 +625,51 @@ public class CustomProperties {
 				"%\"name\":{\"before\":\"" + name + "\"%"));
 	}
 
+	/** Gives a property the Classes an edit names, in the change's transaction, recording them if they differ */
+	private void editClasses(String name, List<String> classes, Map<String, Change> changes) throws FieldRefusal {
+		List<String> after = classes == null ? null : checked(classes);
+		List<String> before = scope.classesOf(name);
+		// The same Classes in another order, as after the Class list is reordered, are no change
+		if (before == null ? after == null : after != null && new HashSet<>(before).equals(new HashSet<>(after)))
+			return;
+		scope.set(name, after);
+		changes.put(CLASSES_FIELD, new Change(words(before), words(after)));
+	}
+
+	/** Refuses, on {@link #CLASSES_FIELD}, a list of Classes that's empty, or names one not offered or one twice */
+	private void classes(List<String> classes, List<Field> refused) {
+		if (classes == null)
+			return;
+		if (classes.isEmpty()) {
+			refused.add(new Field(CLASSES_FIELD, FieldRefusal.REQUIRED, "Choose at least one Class."));
+			return;
+		}
+		List<String> offered = schema.classOptions();
+		Set<String> seen = new HashSet<>();
+		for (String word : classes)
+			if (word == null || !offered.contains(word) || !seen.add(word)) {
+				refused.add(new Field(CLASSES_FIELD, FieldRefusal.INVALID,
+						"Choose each Class once, from the Class list. Reload the page and try again."));
+				return;
+			}
+	}
+
+	/** @return the Classes, checked as {@link #classes} does, in the Class list's order */
+	private List<String> checked(List<String> classes) throws FieldRefusal {
+		List<Field> refused = new ArrayList<>();
+		classes(classes, refused);
+		if (!refused.isEmpty())
+			throw new FieldRefusal(refused);
+		return schema.classOptions().stream().filter(classes::contains).toList();
+	}
+
+	/** @return a property's Classes as the record says them */
+	private static String words(List<String> classes) {
+		if (classes == null)
+			return EVERY_CLASS;
+		return classes.isEmpty() ? NO_CLASS : String.join(", ", classes);
+	}
+
 	/**
 	 * Keeps, renames, adds and removes a List's choices, in the change's transaction, under the lock: every check
 	 * first, then the writes
@@ -519,8 +682,7 @@ public class CustomProperties {
 
 		for (ChoiceEdit edit : edits) {
 			if (edit.from() != null && !byValue.containsKey(edit.from()))
-				throw new NotFound("%s has no choice %s. Someone may have changed it meanwhile.".formatted(label,
-						edit.from()));
+				throw noChoice(label, edit.from());
 			for (AttributeOption option : current)
 				if (!option.getValue().equals(edit.from()) && fold(option.getValue()).equals(fold(edit.to())))
 					throw new NameTaken(CHOICES_FIELD,
@@ -653,7 +815,21 @@ public class CustomProperties {
 		List<String> choices = kind == PropertyKind.LIST
 				? options(attribute, name).stream().map(AttributeOption::getValue).toList()
 				: List.of();
-		return new CustomProperty(name, label(name, attribute), kind, choices, documents, held);
+		return new CustomProperty(name, label(name, attribute), kind, choices, documents, held,
+				scope.classesOf(name), heldByClass(List.of(name)).getOrDefault(name, Map.of()),
+				clearable(List.of(name), scope.all()).getOrDefault(name, 0L));
+	}
+
+	/** @return how many values {@link #clearHidden} would clear now of each property named that's limited to Classes */
+	private Map<String, Long> clearable(List<String> names, Map<String, List<String>> classes) {
+		Map<String, List<String>> limited = new LinkedHashMap<>(classes);
+		limited.keySet().retainAll(names);
+		return rows.clearable(limited, scope.classOf(null));
+	}
+
+	/** @return each property's holders by their Class, by the Default Class as it is now */
+	private Map<String, Map<String, Long>> heldByClass(List<String> names) {
+		return rows.heldByClass(names, scope.classOf(null));
 	}
 
 	private static List<AttributeOption> options(Attribute attribute, String name) throws PersistenceException {

@@ -1,7 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 The Healdan Project
    SPDX-License-Identifier: LGPL-3.0-only */
 
-/* Settings > Properties: three tabs; on Class and Subclass the Classes beside the chosen one's Subclasses, each a plain
+/* Settings > Properties: four tabs; on Class and Subclass the Classes beside the chosen one's Subclasses, each a plain
    table whose rows drag and whose moves are buttons, as Sign-In's list; and the dialogs' choices. The page scrolls as a
    whole. */
 
@@ -193,4 +193,31 @@
   color: var(--hd-text-secondary);
   font-size: var(--hd-font-size-small);
   white-space: nowrap;
+}
+
+/* How many hold a value hidden, and the button that clears them */
+.hidden {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hd-space-2);
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+.hidden p {
+  margin: 0;
+}
+
+/* List Columns: the chosen Class's chooser, then its preview of the headings */
+.preview {
+  margin: var(--hd-space-3) 0 0;
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.previewName {
+  margin-inline-end: var(--hd-space-2);
+  font-weight: var(--hd-weight-bold);
 }

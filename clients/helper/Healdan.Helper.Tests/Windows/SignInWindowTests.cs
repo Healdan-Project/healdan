@@ -176,6 +176,8 @@ public sealed class SignInWindowTests
         var prompt = new FakePrompt { OnProviders = _ => Task.FromResult(Answer(Two)) };
         return Run(prompt.Make(server: null), async window =>
         {
+            Assert.True(window.KeysSettle > TimeSpan.Zero);
+            window.KeysSettle = TimeSpan.FromMinutes(1); // a slow runner can take longer than the real one to get to Space
             var server = Find<TextBox>(window, "Server");
             server.Text = "healdan.example";
             server.Focus();

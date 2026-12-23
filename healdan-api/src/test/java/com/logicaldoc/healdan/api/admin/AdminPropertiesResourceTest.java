@@ -76,6 +76,8 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 
 	private static final String CUSTOM = PROPERTIES + "/custom";
 
+	private static final String COLUMNS = CLASSES + "/columns";
+
 	/** A Class's name as an administrator may type one: every character a URL's path or query treats as its own */
 	private static final String ODD = "Mail/Post 100% ?#+ Soci\u00e9t\u00e9";
 
@@ -443,6 +445,103 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 		assertEquals(before, actions().size());
 	}
 
+	// Where a property applies
+
+	@Test
+	public void testAPropertysClasses() throws Exception {
+		JsonNode memo = custom(ok(post(CUSTOM).webSession(web).json(property("Memo", "TEXT")).send()), "memo");
+		assertTrue(memo.has("classes"));
+		assertTrue(memo.path("classes").isNull());
+		assertTrue(memo.path("heldByClass").isObject());
+		assertEquals(0, memo.path("heldByClass").size());
+		// In the Class list's order
+		JsonNode fee = custom(ok(post(CUSTOM).webSession(web)
+				.json(property("Fee", "NUMBER").with("classes", List.of("Pleadings", "Letters"))).send()), "fee");
+		assertEquals(List.of("Letters", "Pleadings"), strings(fee.path("classes")));
+		ok(post(CUSTOM).webSession(web).json(property("Every", "TEXT").with("classes", null)).send());
+
+		String url = CUSTOM + "?name=memo";
+		memo = custom(ok(put(url).webSession(web)
+				.json(new Body().with("label", "Memo").with("classes", List.of("Letters"))).send()), "memo");
+		assertEquals(List.of("Letters"), strings(memo.path("classes")));
+		// Left out: unchanged; null: every Class
+		memo = custom(ok(put(url).webSession(web).json(new Body().with("label", "Memos")).send()), "memo");
+		assertEquals(List.of("Letters"), strings(memo.path("classes")));
+		memo = custom(ok(put(url).webSession(web).json(new Body().with("label", "Memos").with("classes", null))
+				.send()), "memo");
+		assertTrue(memo.path("classes").isNull());
+	}
+
+	@Test
+	public void testAPropertysClassesRefusals() throws Exception {
+		ok(post(CUSTOM).webSession(web).json(property("Memo", "TEXT").with("classes", List.of("Letters"))).send());
+		int before = actions().size();
+		String url = CUSTOM + "?name=memo";
+
+		assertFields(post(CUSTOM).webSession(web).json(property("Fee", "NUMBER").with("classes", List.of())).send(),
+				"classes:required");
+		assertFields(post(CUSTOM).webSession(web).json(property(" ", "NUMBER").with("classes", List.of("Nope")))
+				.send(), "label:required", "classes:invalid");
+		assertFields(put(url).webSession(web).json(new Body().with("label", "Memo").with("classes", List.of()))
+				.send(), "classes:required");
+		assertFields(put(url).webSession(web).json(new Body().with("label", "Memo").with("classes",
+				List.of("letters"))).send(), "classes:invalid");
+		// What isn't a list of text, before the property's 404
+		assertProblem(post(CUSTOM).webSession(web).json(property("Fee", "NUMBER").with("classes",
+				Arrays.asList("Letters", null))).send(), 400, "bad-request", null);
+		for (Object bad : List.of("Letters", 3, Arrays.asList("Letters", null), List.of(3), Map.of()))
+			assertProblem(put(CUSTOM + "?name=nope").webSession(web).json(new Body().with("label", "Memo")
+					.with("classes", bad)).send(), 400, "bad-request", null);
+
+		assertEquals(before, actions().size());
+		assertEquals(List.of("Letters"), strings(custom(ok(get(PROPERTIES).webSession(web).send()), "memo")
+				.path("classes")));
+	}
+
+	@Test
+	public void testHiddenValues() throws Exception {
+		ok(post(CLASSES).webSession(web).json(name(ODD)).send());
+		ok(post(CUSTOM).webSession(web).json(property("Privilege", "LIST", "None", "Litigation").with("classes",
+				List.of("Letters"))).send());
+		Document shown = file("a.txt", "Letters", null);
+		setText(shown, "privilege", "Litigation");
+		Document odd = file("b.txt", ODD, null);
+		setText(odd, "privilege", "Litigation");
+		Document other = file("c.txt", "Pleadings", null);
+		setText(other, "privilege", "None");
+
+		JsonNode privilege = custom(ok(get(PROPERTIES).webSession(web).send()), "privilege");
+		assertEquals(3, privilege.path("heldByClass").size());
+		for (String docClass : List.of("Letters", ODD, "Pleadings"))
+			assertEquals(1, privilege.path("heldByClass").path(docClass).asLong());
+		assertEquals(1, privilege.path("choices").get(0).path("hidden").asLong(-1));
+		assertEquals(1, privilege.path("choices").get(1).path("hidden").asLong(-1));
+		assertEquals(2, privilege.path("hiddenClearable").asLong(-1));
+		assertEquals(1, privilege.path("choices").get(0).path("hiddenClearable").asLong(-1));
+		assertEquals(1, privilege.path("choices").get(1).path("hiddenClearable").asLong(-1));
+
+		String hidden = CUSTOM + "/hidden?name=privilege";
+		privilege = custom(ok(delete(hidden + "&choice=Litigation").webSession(web).send()), "privilege");
+		assertEquals(0, privilege.path("choices").get(1).path("hidden").asLong(-1));
+		assertEquals(0, privilege.path("choices").get(1).path("hiddenClearable").asLong(-1));
+		assertEquals(1, privilege.path("hiddenClearable").asLong(-1));
+		assertEquals(2, privilege.path("heldByClass").size());
+		privilege = custom(ok(delete(hidden).webSession(web).send()), "privilege");
+		assertEquals(1, privilege.path("heldByClass").size());
+		assertEquals(1, privilege.path("heldByClass").path("Letters").asLong());
+		assertEquals("Litigation", text(shown, "privilege"));
+		// Nothing hidden: the page, and no record
+		ok(delete(hidden).webSession(web).send());
+		assertEquals(List.of("class.added", "property.added", "property.hidden-cleared", "property.hidden-cleared"),
+				actions());
+
+		assertProblem(delete(CUSTOM + "/hidden").webSession(web).send(), 400, "bad-request", null);
+		assertProblem(delete(CUSTOM + "/hidden?name=nope").webSession(web).send(), 404, "not-found", null);
+		assertProblem(delete(hidden + "&choice=Nope").webSession(web).send(), 404, "not-found", null);
+		assertProblem(delete(hidden + "&choice=").webSession(web).send(), 404, "not-found", null);
+		assertProblem(delete(CUSTOM + "/hidden?name=docclass").webSession(web).send(), 409, "built-in", null);
+	}
+
 	/**
 	 * Review finding M7: a property change and another store of the profile's template both write the same versioned
 	 * row; one that loses Hibernate's version check anyway is busy, never a fault, and nothing changed
@@ -458,6 +557,141 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 
 		assertNull(ProfileSchema.get().template().getAttribute("fee"));
 		assertEquals(List.of(), actions());
+	}
+
+	// A Class's list columns
+
+	@Test
+	public void testPageCarriesEachClassesColumns() throws Exception {
+		ok(put(COLUMNS + "?class=Letters").webSession(web).json(columns("title", "author", "edited")).send());
+
+		JsonNode classes = ok(get(PROPERTIES).webSession(web).send()).json().path("classes");
+
+		assertEquals(List.of("title", "author", "edited"), strings(classes.get(1).path("columns")));
+		for (int i : new int[] { 0, 2 }) {
+			assertTrue(classes.get(i).has("columns"));
+			assertTrue(classes.get(i).path("columns").isNull());
+		}
+	}
+
+	@Test
+	public void testSetColumns() throws Exception {
+		ok(post(CLASSES).webSession(web).json(name("Email")).send());
+
+		JsonNode page = ok(put(COLUMNS + "?class=Email").webSession(web)
+				.json(columns("title", "from", "to", "sent")).send()).json();
+
+		assertEquals(List.of("title", "from", "to", "sent"), strings(page.path("classes").get(3).path("columns")));
+		assertEquals(List.of("class.added", "class.columns-set"), actions());
+	}
+
+	@Test
+	public void testSetColumnsRefusals() throws Exception {
+		// 400: the class not named, a null in the list
+		assertProblem(put(COLUMNS).webSession(web).json(columns("title")).send(), 400, "bad-request", null);
+		assertProblem(put(COLUMNS + "?class=Letters").webSession(web)
+				.json(new Body().with("columns", Arrays.asList("title", null))).send(), 400, "bad-request", null);
+		// 404 before the body's 422
+		assertProblem(put(COLUMNS + "?class=Nope").webSession(web).json(columns("title")).send(), 404, "not-found",
+				null);
+		assertProblem(put(COLUMNS + "?class=Nope").webSession(web).json(new Body()).send(), 404, "not-found", null);
+		assertProblem(put(COLUMNS + "?class=").webSession(web).json(columns("title")).send(), 404, "not-found",
+				null);
+		// 422
+		assertFields(put(COLUMNS + "?class=Letters").webSession(web).json(new Body()).send(), "columns:required");
+		assertFields(put(COLUMNS + "?class=Letters").webSession(web).json(columns()).send(), "columns:required");
+		assertFields(put(COLUMNS + "?class=Letters").webSession(web).json(columns("title", "nope")).send(),
+				"columns:invalid");
+		assertFields(put(COLUMNS + "?class=Letters").webSession(web).json(columns("title", "size", "size")).send(),
+				"columns:invalid");
+
+		assertEquals(List.of(), actions());
+		JsonNode page = ok(get(PROPERTIES).webSession(web).send()).json();
+		assertTrue(page.path("classes").get(1).path("columns").isNull());
+	}
+
+	@Test
+	public void testPageCarriesEachClassesPropertyColumns() throws Exception {
+		JsonNode before = ok(get(PROPERTIES).webSession(web).send()).json().path("classes");
+		for (JsonNode docClass : before)
+			assertEquals("[]", docClass.path("propertyColumns").toString());
+
+		ok(post(CUSTOM).webSession(web)
+				.json(property("Invoice No", "TEXT").with("classes", List.of("Letters"))).send());
+		JsonNode page = ok(post(CUSTOM).webSession(web).json(property("Amount", "NUMBER")).send()).json();
+
+		String amount = "{\"id\":\"p.amount\",\"label\":\"Amount\",\"type\":\"decimal\",\"list\":false}";
+		String number = "{\"id\":\"p.invoiceno\",\"label\":\"Invoice No\",\"type\":\"string\",\"list\":false}";
+		JsonNode classes = page.path("classes");
+		assertEquals(3, classes.size());
+		assertEquals("[" + amount + "]", classes.get(0).path("propertyColumns").toString());
+		assertEquals("[" + number + "," + amount + "]", classes.get(1).path("propertyColumns").toString());
+		assertEquals("[" + amount + "]", classes.get(2).path("propertyColumns").toString());
+	}
+
+	@Test
+	public void testSetAPropertyColumn() throws Exception {
+		ok(post(CUSTOM).webSession(web)
+				.json(property("Invoice No", "TEXT").with("classes", List.of("Letters"))).send());
+
+		JsonNode page = ok(put(COLUMNS + "?class=Letters").webSession(web)
+				.json(columns("title", "p.invoiceno", "edited")).send()).json();
+		assertEquals(List.of("title", "p.invoiceno", "edited"), strings(page.path("classes").get(1).path("columns")));
+
+		// One there isn't, and one that doesn't apply to the Class
+		assertFields(put(COLUMNS + "?class=Letters").webSession(web).json(columns("title", "p.nosuch")).send(),
+				"columns:invalid");
+		assertFields(put(COLUMNS + "?class=Pleadings").webSession(web).json(columns("title", "p.invoiceno")).send(),
+				"columns:invalid");
+	}
+
+	@Test
+	public void testClearColumns() throws Exception {
+		ok(put(COLUMNS + "?class=Letters").webSession(web).json(columns("title", "size")).send());
+
+		JsonNode page = ok(delete(COLUMNS + "?class=Letters").webSession(web).send()).json();
+		assertTrue(page.path("classes").get(1).path("columns").isNull());
+		page = ok(delete(COLUMNS + "?class=Letters").webSession(web).send()).json();
+		assertTrue(page.path("classes").get(1).path("columns").isNull());
+
+		assertProblem(delete(COLUMNS).webSession(web).send(), 400, "bad-request", null);
+		assertProblem(delete(COLUMNS + "?class=Nope").webSession(web).send(), 404, "not-found", null);
+		assertEquals(List.of("class.columns-set", "class.columns-cleared"), actions());
+	}
+
+	@Test
+	public void testColumnsNeedAnAdministrator() throws Exception {
+		MockHttpSession clerk = signInWeb(fx.user("clerk"));
+		String token = signInAdmin();
+		List<ApiCall> calls = List.of(put(COLUMNS + "?class=Letters").json(columns("title", "size")),
+				delete(COLUMNS + "?class=Letters"));
+		List<String> recorded = records();
+
+		for (ApiCall call : calls)
+			assertProblem(call.webSession(clerk).send(), 403, "admins-only", null);
+		for (ApiCall call : calls)
+			assertProblem(call.token(token).send(), 403, "web-session-only", null);
+		for (ApiCall call : calls)
+			assertEquals(403, call.send().status());
+
+		assertEquals(recorded, records());
+		assertTrue(ok(get(PROPERTIES).webSession(web).send()).json().path("classes").get(1).path("columns")
+				.isNull());
+	}
+
+	@Test
+	public void testAClassWithAnAwkwardName() throws Exception {
+		// An emoji too, a surrogate pair, which PostgreSQL keeps and the query carries whole
+		String awkward = "R&D / 50% \"x\".y \uD83D\uDCC1";
+		ok(post(CLASSES).webSession(web).json(name(awkward)).send());
+
+		JsonNode page = ok(put(COLUMNS + "?class=" + enc(awkward)).webSession(web)
+				.json(columns("title", "docNumber")).send()).json();
+
+		assertEquals(List.of("title", "docNumber"), strings(page.path("classes").get(3).path("columns")));
+		assertEquals(awkward, page.path("classes").get(3).path("name").textValue());
+		page = ok(delete(COLUMNS + "?class=" + enc(awkward)).webSession(web).send()).json();
+		assertTrue(page.path("classes").get(3).path("columns").isNull());
 	}
 
 	// Who gets in
@@ -491,6 +725,7 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 				put(SUBCLASSES + "/order?class=Letters").json(names("Sub2", "Sub1")),
 				post(CUSTOM).json(property("Fee", "NUMBER")),
 				put(CUSTOM + "?name=fee").json(new Body().with("label", "Fees")), delete(CUSTOM + "?name=fee"),
+				delete(CUSTOM + "/hidden?name=fee"),
 				put(CUSTOM + "/order").json(names()));
 	}
 
@@ -528,6 +763,17 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 		return new Body().with("name", name);
 	}
 
+	private static Body columns(String... ids) {
+		return new Body().with("columns", List.of(ids));
+	}
+
+	private static List<String> strings(JsonNode array) {
+		List<String> values = new ArrayList<>();
+		for (JsonNode item : array)
+			values.add(item.textValue());
+		return values;
+	}
+
 	private static Body names(String... names) {
 		return new Body().with("names", List.of(names));
 	}
@@ -537,6 +783,14 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 		if (choices.length > 0)
 			body.with("choices", List.of(choices));
 		return body;
+	}
+
+	/** @return a custom property as the page answers it */
+	private static JsonNode custom(ApiResponse page, String name) throws Exception {
+		for (JsonNode property : page.json().path("custom"))
+			if (name.equals(property.path("name").textValue()))
+				return property;
+		throw new AssertionError("No property " + name);
 	}
 
 	private static Map<String, Object> choice(String from, String to) {

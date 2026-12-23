@@ -10,8 +10,11 @@ import { FiltersButton } from '../filters/FiltersButton'
 import { FiltersPanel } from '../filters/FiltersPanel'
 import { useAuthorNames } from '../filters/useAuthorNames'
 import { useFacets, useUnfilteredDocuments } from '../filters/useFacets'
+import { filterKind, type PropertyColumn } from '../filters/propertyFilters'
 import { useFilters } from '../filters/useFilters'
 import { useMatterNames } from '../filters/useMatterNames'
+import { useOpenRows } from '../filters/useOpenRows'
+import { usePeopleNames } from '../filters/usePeopleNames'
 import { ErrorPanel } from '../frame/ErrorPanel'
 import { RightRegionView, useRegionKind, useRightRegion } from '../frame/RightRegion'
 import { useFolder } from '../queries'
@@ -37,14 +40,18 @@ import { documentsOf, usePreviewKey } from '../preview/usePreviewKey'
 import { NotFound } from './NotFound'
 import { Toolbar, type ListCount } from './Toolbar'
 import { rowOf } from './listColumns'
-import { addressDirection, useDocumentListColumns } from './useListColumns'
+import { isPropertySort } from './propertyColumns'
+import { addressDirection, classLayout, useDocumentListColumns } from './useListColumns'
 import { useRowSelection } from './useRowSelection'
-import { childKey, isSortColumn, useListing, type ListingOrder, type SortColumn } from './useListing'
+import { childKey, isSortColumn, useListing, type FolderSort, type ListingOrder } from './useListing'
 import styles from './views.module.css'
+
+// One array for every render, so what is made from it is made once
+const NO_PROPERTIES: PropertyColumn[] = []
 
 export interface FolderViewProps {
   folderId: number
-  sort?: SortColumn
+  sort?: FolderSort
   order?: ListingOrder
 }
 
@@ -55,15 +62,20 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
   const view = folder.data
   const store = view?.kind === 'store'
   const asked = sort && { column: sort, direction: addressDirection(sort, order) }
-  // The folder and its list are asked for at once: the list doesn't wait for the folder.
-  const { filters, active, change, remove, clear } = useFilters()
-  const listing = useListing({ folderId, sort: asked, filters, enabled: !store, searchFolder: view?.kind === 'searchFolder' })
+  // The folder and its list are asked for at once: the list doesn't wait for the folder. But while the address holds a filter
+  // by a property, everything that takes the filters waits (`waiting`), as only the folder says which it offers.
+  const offered = view && (view.propertyColumns ?? NO_PROPERTIES)
+  const { filters, active, waiting, change, remove, clear, clears } = useFilters(offered)
+  const listing = useListing({ folderId, sort: asked, filters, enabled: !store && !waiting, searchFolder: view?.kind === 'searchFolder' })
   const region = useRightRegion()
   const funnel = useRef<HTMLButtonElement>(null)
   const filtersOpen = region.show === 'filters'
+  // The panel's rows for the folder's properties are held here, as the open tick lists are what is counted
+  const propertyRows = useOpenRows(filters.properties, filtersOpen && offered !== undefined && (!region.narrow || region.narrowOpen))
+  const openProperties = (offered ?? NO_PROPERTIES).filter((column) => filterKind(column) === 'ticks' && propertyRows.open.has(column.id)).map(({ id }) => id)
   // The options' counts only while the panel shows them; "of 7" only while a filter leaves some out
-  const facets = useFacets({ folderId, filters, enabled: filtersOpen && !store })
-  const unfiltered = useUnfilteredDocuments({ folderId, enabled: active > 0 && !store })
+  const facets = useFacets({ folderId, filters, openProperties, enabled: filtersOpen && !store && !waiting })
+  const unfiltered = useUnfilteredDocuments({ folderId, enabled: active > 0 && !store && !waiting })
   const navigate = useNavigate()
   const headingId = useId()
   const { selected, selection, change: changeSelection } = useRowSelection(listing.rows)
@@ -96,12 +108,15 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
   const documents = useMemo(() => documentsOf(listing.rows), [listing.rows])
   const preview = usePreviewKey(changeSelection)
   const openDocument = useOpenKey(documents, changeSelection)
-  // A folder's layout, or beside the reading pane the one every list there has (spec 4.8). The server sorts the list, so only
-  // by the columns it sorts by yet
+  // A folder's layout, its Class's where the Class has one (columns by Class spec §6), or beside the reading pane the one
+  // every list there has (spec 4.8). The server sorts the list, so only by the columns it sorts by yet
   const beside = useRegionKind({ preview: !store, details: selected !== undefined }) === 'preview'
-  const { columns, resizing, choice, onResetColumns } = useDocumentListColumns('folder', { beside, serverSorted: true })
+  const properties = view?.propertyColumns
+  const own = classLayout(view?.listColumns, properties)
+  const { columns, resizing, choice, onResetColumns } = useDocumentListColumns('folder', { beside, serverSorted: true, own, properties })
   const authors = useAuthorNames(listing.rows, facets.data)
   const { clients, matters } = useMatterNames(listing.rows, facets.data)
+  const people = usePeopleNames(listing.rows, facets.data)
 
   if (folder.isError) {
     if (folder.error instanceof ApiError && folder.error.status === 404) return <NotFound />
@@ -119,10 +134,12 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
     )
 
   // The server's own order is by title, but for a search folder's, newest change first, which no column shows.
-  const shown: TableSort | undefined = asked ?? (view.kind === 'searchFolder' ? undefined : { column: 'title', direction: 'ascending' })
+  // Nor does one show for a property the folder doesn't offer, as in an old link: the server answers its usual order.
+  const unoffered = isPropertySort(sort) && !properties?.some(({ id }) => id === sort)
+  const shown: TableSort | undefined = unoffered ? undefined : asked ?? (view.kind === 'searchFolder' ? undefined : { column: 'title', direction: 'ascending' })
 
   function sortBy(next: TableSort) {
-    if (!isSortColumn(next.column)) return
+    if (!isSortColumn(next.column) && !isPropertySort(next.column)) return
     const column = next.column
     void navigate({
       to: '/folders/$id',
@@ -187,7 +204,7 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
               <span className={styles.separator} aria-hidden="true" />
               <SelectionActions document={selectedRow?.type === 'document' ? selectedRow : undefined} selected={organising.selected} folders={organising.folders} />
             </Toolbar>
-            <FilterChips filters={filters} authors={authors} clients={clients} matters={matters} onRemove={remove} onClear={clear} onEmpty={() => funnel.current?.focus()} />
+            <FilterChips filters={filters} authors={authors} clients={clients} matters={matters} columns={offered} people={people} onRemove={remove} onClear={clear} onEmpty={() => funnel.current?.focus()} />
             <Table
               aria-labelledby={headingId}
               columns={columns}
@@ -222,6 +239,7 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
               unavailable={facets.isError}
               busy={facets.isPlaceholderData}
               context="folder"
+              properties={offered && { columns: offered, open: propertyRows.open, onOpenChange: propertyRows.change, people, clears }}
               onChange={change}
               onClose={() => {
                 region.close()

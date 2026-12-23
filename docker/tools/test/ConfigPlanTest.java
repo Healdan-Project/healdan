@@ -111,8 +111,7 @@ public class ConfigPlanTest {
 
     /**
      * DB_HOST and DB_NAME go into the URL as they are: a ?, #, %, / or space in either would drop or garble
-     * logServerErrorDetail=false, which keeps row values out of every log line. They're refused, by the rule the move
-     * checks its source's with.
+     * logServerErrorDetail=false, which keeps row values out of every log line. They're refused.
      */
     private static void hostAndNameCantChangeTheUrl() {
         for (String host : List.of("db?logServerErrorDetail=true", "db#", "db%2F", "db/other", "pg db", "db\t2"))
@@ -128,8 +127,6 @@ public class ConfigPlanTest {
         Check.eq("jdbc:postgresql://pg-1.example.org:5432/logicaldoc?logServerErrorDetail=false",
                 ConfigPlan.envKeys(env("DB_PASSWORD", "pw", "DB_HOST", " pg-1.example.org ")).get("jdbc.url"),
                 "a host name, trimmed");
-        Check.isTrue(ConfigPlan.HOST.matcher("mariadb").matches() && ConfigPlan.DATABASE.matcher("logicaldoc")
-                .matches(), "the move's defaults match the rule it shares");
     }
 
     private static void publicUrlOptionalAndNormalised() {

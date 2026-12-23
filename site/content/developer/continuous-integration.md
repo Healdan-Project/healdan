@@ -20,8 +20,8 @@ weight: 4
 
 | Check | Workflow | What it does |
 |---|---|---|
-| `build` | `build-logicaldoc.yml` | Checks for links to LogicalDOC's docs (`check-logicaldoc-doc-links.py`), for LogicalDOC's servers (`check-logicaldoc-hosts.py`), for approved Maven repositories (`check-maven-repositories.py`), for Oracle's and SQL Server's drivers (`check-database-drivers.py`), for the licences of the User app's npm packages (`check-web-licences.py`) and for imports of LogicalDOC's GUI classes or GWT in Healdan's code (`check-gui-imports.py`), compiles every module except the WAR, and runs Healdan's tests in parallel shards, each with a PostgreSQL of its own (see below) |
-| `Test (amd64)`, `Test (arm64)` | `docker-image.yml` | Builds the image natively on each architecture, runs the init tool's unit tests, `WarParsersTest`, `WarStorageTest` and `WarHibernateTest`, and runs `docker/smoke-test.sh` against the image, M2's client flow through the API (`test-api.sh`), the helper's open-save-close cycle (its stack test), provider sign-in through a stand-in Keycloak (`test-signin.sh`) and storage backends against a stand-in Garage (`test-storage.sh`) included, all on PostgreSQL 18, with its browser tests in one browser on each architecture for a pull request, and its accessibility specs in Chromium alone unless it changes the web apps (see [Step 9's Browsers in the Image CI](#step-9s-browsers-in-the-image-ci)), then on amd64 the move from MariaDB (`test-move.sh`). The smoke test fails on an `ERROR` line in PostgreSQL's own log that its list doesn't expect (see [PostgreSQL's Log](../tests/#postgresqls-log)). A smoke test that fails uploads its logs and its failed browser tests' traces as an artifact (see [The Smoke Test's Results in the Image CI](#the-smoke-tests-results-in-the-image-ci)) |
+| `build` | `build-logicaldoc.yml` | Checks for links to LogicalDOC's docs (`check-logicaldoc-doc-links.py`), for LogicalDOC's servers (`check-logicaldoc-hosts.py`), for approved Maven repositories (`check-maven-repositories.py`), for MariaDB's, Oracle's and SQL Server's drivers (`check-database-drivers.py`), for the licences of the User app's npm packages (`check-web-licences.py`) and for imports of LogicalDOC's GUI classes or GWT in Healdan's code (`check-gui-imports.py`), compiles every module except the WAR, and runs Healdan's tests in parallel shards, each with a PostgreSQL of its own (see below) |
+| `Test (amd64)`, `Test (arm64)` | `docker-image.yml` | Builds the image natively on each architecture, runs the init tool's unit tests, `WarParsersTest`, `WarStorageTest` and `WarHibernateTest`, and runs `docker/smoke-test.sh` against the image, M2's client flow through the API (`test-api.sh`), the helper's open-save-close cycle (its stack test), provider sign-in through a stand-in Keycloak (`test-signin.sh`) and storage backends against a stand-in Garage (`test-storage.sh`) included, all on PostgreSQL 18, with its browser tests in one browser on each architecture for a pull request, and its accessibility specs in Chromium alone unless it changes the web apps (see [Step 9's Browsers in the Image CI](#step-9s-browsers-in-the-image-ci)). The smoke test fails on an `ERROR` line in PostgreSQL's own log that its list doesn't expect (see [PostgreSQL's Log](../tests/#postgresqls-log)). A smoke test that fails uploads its logs and its failed browser tests' traces as an artifact (see [The Smoke Test's Results in the Image CI](#the-smoke-tests-results-in-the-image-ci)) |
 | `Clients` | `clients.yml` | Builds and tests the desktop clients in `clients/`: the helper on Ubuntu and macOS, the LibreOffice extension's Python tests and the Office add-in's Node tests on Ubuntu (see below) |
 | `Web` | `web.yml` | Builds and tests the User app and the Admin app in `healdan-web/web`: generates the APIs' types, typechecks, lints, runs the tests and builds (see below) |
 | `Docs site` | `docs-site.yml` | Runs the script tests, builds the docs site strictly, checks its sources (`check-site-sources.py`) and its internal links (`check-site-links.py`), and on pushes to `master` publishes it |
@@ -255,7 +255,7 @@ The smoke test's step 9 runs the browser tests in Chromium, then in WebKit, one 
 That was about 16 minutes of each `Test` job's 32 (measured in December 2026), more than anything else in CI. So a
 pull request runs each browser on one architecture: Chromium on amd64 and WebKit on arm64, which `docker-image.yml`'s
 matrix names (`browsers`) and the `Smoke test` step hands to the smoke test as `SMOKE_BROWSERS`. The amd64 job does
-more besides (the Move test, and freeing disk space on a runner short of it), and arm64 runs the browsers more slowly,
+more besides (freeing disk space on a runner short of it), and arm64 runs the browsers more slowly,
 so WebKit, the slower of the two, goes to arm64.
 
 The accessibility specs, `a11y.spec.ts` and `admin-a11y.spec.ts`, were about 4 of WebKit's 11 minutes on arm64, so a
@@ -300,17 +300,6 @@ the smoke test's step, which hands it to the upload as its output `results`:
 - **Artifacts aren't Actions caches,** so they take none of the 10 GB under [Room for the Caches](#room-for-the-caches).
 - **Read it** with `npx playwright show-trace <test's folder>/trace.zip`, and find the request the page waited on in
   `logs/access.log` by its time and path ([The Access Log](../tests/#the-access-log) has the line's form).
-
-### The Move's Test in the Image CI
-
-After the smoke test, the amd64 job's `Move test (amd64)` step runs `docker/tests/test-move.sh` with the image the
-smoke test ran, which moves a frozen MariaDB install to PostgreSQL with `move-from-mariadb` and starts the app on the
-result (see [The Move's Test](../tests/#the-moves-test)).
-
-- **One architecture is enough.** The command is Java, and the fixture is the same on both.
-- **It takes about a minute,** and pulls `mariadb:11.4` for the fixture's database. A 15-minute limit stops a stack
-  that never comes up there, not at the job's limit.
-- **It runs while the command exists,** and goes with it.
 
 ### Disk Space on the amd64 Runner
 
@@ -364,11 +353,13 @@ says how much it found and deletes nothing. The arm64 runner hasn't run short, s
   and `sourceforge`, to Central. The Docker and Java CI builds pass `-itr` to ignore repositories declared by
   transitive dependencies. When a sync brings in a repository, check what the build gets from it and make the
   repository change in the sync PR. See [Checking Repository Changes](../building-from-source/#checking-repository-changes).
-- **Oracle and SQL Server.** Healdan supports only open-source databases, so the WAR ships neither driver. `.github/scripts/check-database-drivers.py` runs after the Maven repository
-  check and fails `build` on a POM dependency on Oracle's or SQL Server's JDBC driver, or on a tracked file naming
-  one of their driver classes, as the wizard's database list did, naming the file and line. It skips tests, prose,
-  the docs site and `logicaldoc-gui/`. When a sync brings one in, take it out in the sync PR. CE's `isOracle()` and `isSQLServer()`
-  code paths and upstream's `.oracle` and `.mssql` SQL variants stay, and the check leaves them alone.
+- **MariaDB, Oracle and SQL Server.** Healdan runs on PostgreSQL only, so the WAR ships none of their drivers.
+  `.github/scripts/check-database-drivers.py` runs after the Maven repository check and fails `build` on a POM
+  dependency on one of their JDBC drivers, or on a tracked file naming one of their driver classes, naming the file
+  and line. It skips tests, prose, the docs site and `logicaldoc-gui/`, and its `ALLOWED` list holds the exact lines
+  that offer nothing, each with its reason. When a sync brings one in, take it out in the sync PR. CE's `isOracle()`
+  and `isSQLServer()` code paths and upstream's `.oracle`, `.mssql` and `.mariadb` SQL variants stay, and the check
+  leaves them alone.
 - **LogicalDOC's GUI classes.** Healdan's own code doesn't use `logicaldoc-gui`'s classes or GWT, which don't ship.
   `.github/scripts/check-gui-imports.py` runs after the licences check and fails `build` on an
   import of `com.logicaldoc.gui` or `com.google.gwt`, or a fully qualified name in either written in the code, in a

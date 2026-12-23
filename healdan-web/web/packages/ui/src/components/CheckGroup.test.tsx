@@ -48,6 +48,12 @@ describe('CheckGroup', () => {
     expect((screen.getByRole('checkbox', { name: 'PDF, 5' }) as HTMLInputElement).checked).toBe(true)
   })
 
+  it('names the group for a screen reader alone when its label is hidden', () => {
+    render(<CheckGroup label="Supplier" labelHidden choices={choices} value={[]} onChange={() => {}} />)
+    expect(screen.getByRole('group', { name: 'Supplier' })).toBeTruthy()
+    expect(screen.getByText('Supplier').className).toBe('hidden')
+  })
+
   it('passes axe', async () => {
     const { container } = render(<Group />)
     await expectNoAxeViolations(container)

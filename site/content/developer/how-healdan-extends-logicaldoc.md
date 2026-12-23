@@ -140,10 +140,10 @@ Original's folder already holds an install's files. Then it:
 - makes the schema on a fresh database, or checks LogicalDOC's tables on an existing one.
 
 It asks whether a table exists with `to_regclass`, never by reading it, so a start leaves no `ERROR` line in
-PostgreSQL's log. The move from MariaDB, `MoveFromMariaDb` beside it, shares its checks of the server and the
-database (see [The Move's Test](../tests/#the-moves-test)). The Install manual's
-[Troubleshooting](../../install/troubleshooting/) has its messages. An install run outside Docker gets none of this:
-see [Building from Source](../building-from-source/#running-the-war-outside-docker).
+PostgreSQL's log. It has no command that moves data from MariaDB: the last version with one is tagged
+`move-from-mariadb-final`. The Install manual's [Troubleshooting](../../install/troubleshooting/) has its messages. An
+install run outside Docker gets none of this: see [Building from
+Source](../building-from-source/#running-the-war-outside-docker).
 
 ## Healdan's Code
 
@@ -496,10 +496,8 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     scripts in `postgresql/`. It refuses MariaDB with a message that names the Install manual's
     [Moving from MariaDB to PostgreSQL](../../install/moving-from-mariadb/), and any other database, MySQL and HSQLDB
     included, with `Healdan's tables support PostgreSQL only; found …`. V1 to V12 are the scripts Healdan ran on
-    MariaDB, translated one for one, with the same versions and names, so a version means the same on both sides of a
-    move. The move makes them at V13, the version that goes with a MariaDB install's 12, and no later one
-    (`HealdanMigrator.migrateTo`), so the app's first start applies any later script to the moved rows, as on any
-    upgrade. PostgreSQL rolls a failed script back whole, and the start stops. The history table, `hd_schema_history`,
+    MariaDB, translated one for one, with the same versions and names, so a version meant the same on both sides of
+    a move. PostgreSQL rolls a failed script back whole, and the start stops. The history table, `hd_schema_history`,
     starts with Flyway's version `0` baseline, as LogicalDOC's tables are there first.
   - `hd_email` indexes email: a row for each email document, with its Message-ID and the SHA-256 of it that
     lookups search by. `EmailDocumentListener` adds the row when an email is filed, from the Message-ID it read
@@ -521,6 +519,56 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     scans on from the cursor, so an email filed since whose row is missing (the listener logs a row it can't add
     and goes on) gets it at the next start. To read every email again, delete the `email.index` and
     `email.index.cursor` rows from `hd_setting` and restart.
+  - `hd_class_columns` (`V18__class_columns.sql`) holds the list columns an administrator gives a Class on the
+    [Properties](../../admin/settings/properties/#list-columns) page: a row for each Class's word (`hd_docclass`, the
+    key), with `hd_columns`, a JSON array of the column ids in order, Title's first. `ClassColumns`
+    (`admin.properties`) writes it under the settings' lock, in one transaction with its record, and a Class's rename
+    and removal move or delete the row in their own transactions. Reading never fails on a row: an id the app doesn't
+    know is dropped, and a row with none it knows is no layout, logged once for what it holds. An id is a built-in
+    column's or that of a property of the Class (`PropertyScope.columnsFor`, below). A read drops a property's column
+    once the property is gone or no longer applies, and the row keeps it until the layout is next saved, so it returns
+    if the Class is ticked again. `set` stores what it's given even when a read already shows the same, so a save
+    always drops for good a column the read had left out. `GET /v1/folders/{id}` reads the row of the folder's Class
+    (see [The API](../api/#listing-a-folder)).
+  - `hd_property_classes` (`V19__property_classes.sql`) holds the Classes a custom property is limited to: a row for
+    each limited property's internal name (`hd_property`, the key), with `hd_classes`, a JSON array of Class words. A
+    property with no row applies to every Class, one with an empty array to none, and a built-in one always applies.
+    `PropertyScope` (`profile`) is the only code that reads or writes the table, and the only place that decides
+    whether a property applies: a word is compared exactly, and a blank Class is the Default Class at the time of
+    asking. It caches nothing. A row that isn't a list of text counts as no row, logged once for what it holds.
+    - **Storing and passing down never ask it.** A value is stored, inherited and copied as before, through folders and
+      onto documents it doesn't apply to, so nothing is lost by a change of Class and nothing has to be repaired when a
+      Class is ticked again.
+    - **Reading asks it in `ProfileView`,** which empties a field that doesn't apply before any caller has it, so the
+      properties, the filing form and an administrator's folder values can't answer a hidden value. A new route that
+      answers a custom property's value reads it from there, or asks `PropertyScope`.
+    - **A folder's list asks it for each document's own Class.** `PropertyScope.columnsFor` gives the properties a Class's
+      lists can show, each a `PropertyColumn` (`id`, `name`, `label`, `type`, `list`), and `columnsForEach` those of many
+      Classes in one read. `DocumentPropertyValues` (`listing`) reads a page's values, one query for each 500 documents,
+      and leaves out the hidden ones. `ListingQuery.sortedBy` sorts a folder's documents by a property, for
+      `FolderListing.page` of a folder alone: a list of ids takes it as no sort. That sort asks the rule in SQL, with the
+      condition `PropertyScope.condition` writes, so a hidden value sorts as none. It must agree with `covers`, which
+      answers in Java: change them together (`PropertyScopeTest#testTheConditionAgreesWithCovers`).
+    - **A folder's filters ask it the same way.** `ListingQuery.withProperties` takes a `PropertyFilter` (`listing`) for
+      each property filtered: ticks and none, a text, or a range of numbers or days, as its kind takes.
+      `FolderListing` gives each a join of its own on the property's values, with the Class condition on the join, so a
+      hidden value is no row, and so none. Each condition binds its Classes under a name of its own, which
+      `PropertyScope.condition` takes, so two filters and the sort, on properties limited to different Classes, don't share
+      a list. A value is read from the column of the type the profile gives the property, never the row's own.
+      `FolderListing.propertyCounts` groups the same join by value for the options' counts, with every filter but the
+      property's own. No table changes for it.
+    - **Writing asks it in `PropertyInput.check`** (`healdan-api`), the one refusal (`not-for-class`), for the Class the
+      object will have once the request is stored (`classAfter`). LogicalDOC's own routes and Healdan's listeners never
+      refuse or remove a value for its Class.
+    - **Save to Matter leaves out rather than refuses.** `MessageResource.attachmentProperties` takes the email's values
+      from `ProfileView`, so none that is hidden there, and drops those `PropertyInput` would refuse for the Class the
+      attachment is filed with. Only a value the request itself sends is refused.
+    - **`CustomProperties` and `ClassOptions`** (`admin.properties`) write the table through it, in the transaction of
+      the change: a property's Classes, a Class's rename and removal, a property's removal.
+    - **Clear Hidden Values** is `CustomProperties.clearHidden` over `WordRows`, whose one query of what can be cleared
+      also gives the page its `hiddenClearable`. It deletes an object's own hidden values, with their `hd_local_value`
+      marks, but for a folder's that still shows below, and the copies below go in the same statement. Where a folder
+      above still has a value, `Propagation.inheritAgain` gives it to what was cleared and what's below.
 - **The Trash** records each delete, and moves what a delete took through three states, in `healdan-core`'s
   `com.logicaldoc.healdan.trash`. The Admin Guide's [The Trash and Removed
   Items](../../admin/the-trash-and-removed-items/) has what an administrator sees.
@@ -866,7 +914,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     schedule, with an error row each time. A document waits when the Indexer will take it (`TO_INDEX` or
     `TO_INDEX_METADATA`, not archived) and it hasn't failed. Its latest event is chosen by one look through its own
     rows, on `ld_history`'s index by document: the latest time first, a row with no time counting as older than any
-    with one, and rows at the same moment, as MariaDB's whole seconds give, by the order they were written in.
+    with one, and rows at the same moment, as those moved from MariaDB can be, by the order they were written in.
     `counts()` gives the indexed, the waiting and the failed in one pass, `failed(offset, limit)` lists the failed,
     latest error first, and `waiting(offset, limit)` the waiting, by id, each with the matter stamped on it.
     `changes()` moves on (`moved()`) after Try Again, Skip, a waiting reindex cancelled and a reindex's end, and the
@@ -1038,7 +1086,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     | `job-failed`, `job-overdue`, Background Jobs | `Jobs.all()`: a job switched on whose last run failed, and one overdue that didn't, so none is counted twice |
     | `disk-low`, Disk | the volumes of `store.1.dir`, `index.dir` and `conf.logdir`, each once; one more than 85% used (`DISK_LOW_PERCENT`, a constant), used being its total less what the server can still write. The tile's bar is the fullest's |
     | Server | the JVM's time up, and `product.release` |
-    | Database | JDBC's product and version, and its size: PostgreSQL's `pg_database_size(current_database())`, or the sum of MariaDB's `information_schema.tables` for the connection's catalog, never `database()` |
+    | Database | JDBC's product and version, and its size: `pg_database_size(current_database())` |
     | Memory | `Runtime`'s heap used of its maximum |
     | Sign-In | each provider people can sign in through (`SignInProviders.enabled()`), asked whether it answers (`ProviderClient.answers`, a fresh fetch of its discovery document whose failure isn't remembered, so it never makes a sign-in fail; a sign-in's failure in the last 30 seconds answers no without asking), at most every 5 minutes per provider |
     | Outgoing Email | `OutgoingEmail.isSetUp()`, and an error LogicalDOC's mail sender (`EMailSender`) logged in the last 24 hours that nobody has resolved |

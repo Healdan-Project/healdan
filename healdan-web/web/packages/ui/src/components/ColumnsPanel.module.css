@@ -31,6 +31,13 @@
   font-size: var(--hd-font-size-small);
 }
 
+/* The chooser's two lists, which the panel's own gap spaces from its heading and Reset */
+.chooser {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-4);
+}
+
 /* Both sections scroll together when a list offers more columns than fit */
 .columns {
   display: flex;
@@ -56,27 +63,42 @@
   text-transform: uppercase;
 }
 
+/* A group's name, above its first column in More Columns: quieter than the section's own heading */
+.group {
+  margin: var(--hd-space-2) 0 var(--hd-space-1);
+  padding: 0 var(--hd-space-2);
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+  font-weight: var(--hd-weight-bold);
+}
+
 /* The rows touch, so a drag over the list is always over a row, and the focus is drawn inside a row */
 .rows {
   display: flex;
   flex-direction: column;
 }
 
-/* Compact, as the panel sits over a list: each one line, its name ending in an ellipsis */
+/* Compact, as the panel sits over a list: each one line, its name ending in an ellipsis. The row is the pointer's: a
+   click on a shown column's chooses it, and only the tick box inside hides it (#434). */
 .row {
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--hd-space-3);
+  gap: var(--hd-space-2);
   min-height: 24px;
-  padding: 0 var(--hd-space-2);
+  padding: 0 var(--hd-space-2) 0 0;
   border-radius: var(--hd-radius-small);
   color: var(--hd-text);
   cursor: default;
 }
 
-.row[data-hovered] {
+.row:hover {
   background: var(--hd-row-alt);
+}
+
+/* The chosen column, which Move Up and Move Down on its row move: a selected row's face where the focus isn't on it */
+.row[data-chosen] {
+  background: var(--hd-selection-inactive);
 }
 
 /* A shown column but Title drags within Shown */
@@ -84,8 +106,41 @@
   cursor: grab;
 }
 
-.row[data-focus-visible] {
+/* The focus is the tick box's, drawn round its row */
+.row:has(.tick[data-focus-visible]) {
   box-shadow: var(--hd-focus-inset);
+}
+
+/* The grip says a row drags: every row keeps its room, so the tick boxes line up, and it shows on the row under the pointer
+   and on the chosen one */
+.grip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  color: var(--hd-text-secondary);
+  visibility: hidden;
+}
+
+.row[draggable='true']:hover .grip,
+.row[data-chosen] .grip {
+  visibility: visible;
+}
+
+/* The chosen row's face holds only the text's own colour */
+.row[data-chosen] .grip {
+  color: var(--hd-text);
+}
+
+/* The tick box's label, as tall as its row and wider than its box, so the box isn't a small thing to hit */
+.tick {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  align-self: stretch;
+  padding: 0 var(--hd-space-2);
+  cursor: default;
 }
 
 .box {
@@ -102,7 +157,7 @@
   color: transparent;
 }
 
-.row[data-selected] .box {
+.tick[data-selected] .box {
   border-color: var(--hd-accent-fill);
   background: var(--hd-accent-fill);
   color: var(--hd-accent-on-fill);
@@ -110,7 +165,7 @@
 }
 
 /* Title's tick, which can't be changed, is drawn as one that can't be pressed */
-.row[data-readonly] .box {
+.tick[data-readonly] .box {
   border-color: var(--hd-field-line);
   background: var(--hd-field-readonly);
   color: var(--hd-text-secondary);
@@ -149,9 +204,15 @@
   bottom: -1px;
 }
 
-.order {
-  display: flex;
-  gap: var(--hd-space-3);
+/* Move Up and Move Down, at the end of the chosen column's row and no taller than it */
+.moves {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.moves button {
+  height: 22px;
 }
 
 .foot {

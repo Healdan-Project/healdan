@@ -38,6 +38,22 @@ export const enUS = {
   'filters.class': 'Class',
   'filters.client': 'Client',
   'filters.matter': '{matter}',
+  'filters.properties': 'Properties',
+  'filters.none': 'None',
+  'filters.yes': 'Yes',
+  'filters.no': 'No',
+  'filters.contains': 'Contains',
+  'filters.atLeast': 'At Least',
+  'filters.atMost': 'At Most',
+  'filters.number.since': 'At least {min}',
+  'filters.number.until': 'At most {max}',
+  'filters.number.range': '{min} to {max}',
+  'filters.number.reversed': 'At Most is below At Least.',
+  'filters.number.invalid': 'Enter a number.',
+  'filters.more': '+{n}',
+  'filters.noValues': 'No values to choose from.',
+  'filters.propertiesFull': 'Filters are set for {n} properties, the most at once.',
+  'filters.propertyLocked': "Remove another property's filter to use this one.",
   'filters.type.word': 'Word',
   'filters.type.excel': 'Excel',
   'filters.type.powerpoint': 'PowerPoint',
@@ -243,6 +259,7 @@ export const enUS = {
   'fields.disallowed': "Your administrator doesn't allow that kind of file.",
   'fields.empty': 'The file is empty.',
   'fields.class-mismatch': "That Subclass doesn't belong to the Class.",
+  'fields.not-for-class': "This property doesn't apply to the Class.",
   // More than a route takes at a time; a screen that knows the limit says it in its own words (the reindex's, reindex.tooMany)
   'fields.too-many': "That's more than can be taken at once.",
   'doc.heading': 'Document # {n}',
@@ -284,6 +301,8 @@ export const enUS = {
   'recent.empty.emails': 'No recent emails.',
   'recent.empty.folders': 'No recent folders.',
   'recent.empty.clients': 'No recent clients.',
+  // Under a client's name, on its own page
+  'client.number': 'Client {n}',
   'recentMatters.title': 'Recent {matters}',
   'myMatters.title': 'My {matters}',
   'myMatters.tree': 'My {matters}',
@@ -366,6 +385,8 @@ export const enUS = {
   'columns.button': 'Columns',
   'columns.title': 'Columns',
   'columns.kind.folder': 'Folders',
+  // A folder list whose Class has a layout of its own: "For Folders of Class Email"
+  'columns.kind.folderOfClass': 'Folders of Class {class}',
   'columns.kind.documents': 'Documents Search',
   'columns.kind.all': 'Docs & Emails Search',
   'columns.kind.emails': 'Emails Search',
@@ -377,10 +398,13 @@ export const enUS = {
   'columns.for': 'For {list}',
   'columns.shown': 'Shown',
   'columns.more': 'More Columns',
+  // Above a folder's custom properties, under More Columns
+  'columns.properties': 'Properties',
   'columns.alwaysShown': 'Always Shown',
   // A shown column's place among the shown ones, which a screen reader says after its name: "2 of 5"
   'columns.position': '{n} of {total}',
-  // What Move Up and Move Down move, their description, and where a move left it, announced: "Version, 3 of 4"
+  // What the chosen column's Move Up and Move Down move, their description, and where a move left it, announced:
+  // "Version, 3 of 4"
   'columns.place': '{column}, {n} of {total}',
   'columns.moveUp': 'Move Up',
   'columns.moveDown': 'Move Down',

@@ -35,6 +35,9 @@ import com.logicaldoc.util.spring.Context;
  * the matter's workspace, that set it; the install's default Class, and
  * Author and Typist on a new document, are defaults. Read only: it changes
  * nothing.
+ * <p>
+ * A custom property that doesn't apply to the object's Class ({@link PropertyScope}; the properties-by-Class design,
+ * section 5.4) is answered empty here, so that no caller can show the value the object keeps for it.
  */
 @Component
 public class ProfileView {
@@ -87,10 +90,26 @@ public class ProfileView {
 	 * @param overridesName that folder's name, or null
 	 * @param options the values to pick from, in order; null for a field that
 	 *        isn't picked from a list
+	 * @param classes the Classes a custom property applies to, empty for none;
+	 *        null for a built-in property and for one that applies to every
+	 *        Class
+	 * @param hidden true for a custom property that doesn't apply to the
+	 *        object's Class: its value, source, inheritedFrom and overrides
+	 *        are null, whatever the object keeps, and the rest is as if it
+	 *        applied. For the server alone: no answer carries it
 	 */
 	public record ProfileField(String name, String label, Attribute.Type type, boolean required, boolean editable,
 			Object value, Source source, Long inheritedFromId, String inheritedFromName, Long overridesId,
-			String overridesName, List<Option> options) {
+			String overridesName, List<Option> options, List<String> classes, boolean hidden) {
+
+		/** @return this field as the Classes given have it: emptied when it doesn't apply to the object's */
+		private ProfileField limitedTo(List<String> classes, boolean applies) {
+			return applies
+					? new ProfileField(name, label, type, required, editable, value, source, inheritedFromId,
+							inheritedFromName, overridesId, overridesName, options, classes, false)
+					: new ProfileField(name, label, type, required, editable, null, null, null, null, null, null,
+							options, classes, true);
+		}
 	}
 
 	/** A folder on the way from a folder up to its matter's workspace, with its local attributes */
@@ -107,14 +126,17 @@ public class ProfileView {
 
 	private final HealdanSettings settings;
 
+	private final PropertyScope scope;
+
 	@Autowired
 	public ProfileView(ProfileSchema schema, Inheritance inheritance, LocalValueDAO localValues, MatterLocator locator,
-			HealdanSettings settings) {
+			HealdanSettings settings, PropertyScope scope) {
 		this.schema = schema;
 		this.inheritance = inheritance;
 		this.localValues = localValues;
 		this.locator = locator;
 		this.settings = settings;
+		this.scope = scope;
 	}
 
 	public static ProfileView get() {
@@ -143,7 +165,7 @@ public class ProfileView {
 			else
 				fields.add(field(name, definition.getValue(), null, null, null));
 		}
-		return fields;
+		return scoped(fields);
 	}
 
 	/**
@@ -171,7 +193,7 @@ public class ProfileView {
 			else
 				fields.add(inheritedField(name, definition.getValue(), value, steps));
 		}
-		return fields;
+		return scoped(fields);
 	}
 
 	/**
@@ -205,9 +227,46 @@ public class ProfileView {
 					: inheritedField(name, definition.getValue(), value, steps);
 			fields.add(new ProfileField(field.name(), field.label(), field.type(), false, field.editable(),
 					field.value(), field.source(), field.inheritedFromId(), field.inheritedFromName(), null, null,
-					field.options()));
+					field.options(), null, false));
 		}
-		return fields;
+		return scoped(fields);
+	}
+
+	/**
+	 * @param document a document
+	 * @return the Class it has while its own is blank or follows its folder:
+	 *         the folder's, or else the Default Class
+	 * @throws PersistenceException error at data layer
+	 */
+	public String classWhenBlank(Document document) throws PersistenceException {
+		return document.getFolder() != null ? classWhenBlank(document.getFolder().getId()) : scope.classOf(null);
+	}
+
+	/**
+	 * @param folderId a folder
+	 * @return the Class a document in it has while its own is blank or follows
+	 *         the folder: the folder's, or else the Default Class
+	 * @throws PersistenceException error at data layer
+	 */
+	public String classWhenBlank(long folderId) throws PersistenceException {
+		return scope.classOf((String) inheritance.inheritedFrom(folderId).get(HealdanConstants.ATTR_DOCCLASS));
+	}
+
+	/**
+	 * Gives each custom property its Classes, and empties those that don't
+	 * apply to the Class the fields hold, the object's own or inherited one
+	 */
+	private List<ProfileField> scoped(List<ProfileField> fields) {
+		Map<String, List<String>> limited = scope.all();
+		if (limited.isEmpty())
+			return fields;
+		String docClass = scope.classOf(fields.stream()
+				.filter(field -> HealdanConstants.ATTR_DOCCLASS.equals(field.name()))
+				.map(field -> (String) field.value()).filter(Objects::nonNull).findFirst().orElse(null));
+		return fields.stream().map(field -> {
+			List<String> classes = limited.get(field.name());
+			return classes == null ? field : field.limitedTo(classes, scope.covers(classes, docClass));
+		}).toList();
 	}
 
 	/**
@@ -261,7 +320,7 @@ public class ProfileView {
 		return new ProfileField(name, StringUtils.defaultIfBlank(definition.getLabel(), name), definition.getType(),
 				definition.isMandatory(), editable, value, source, from != null ? from.id() : null,
 				from != null ? from.name() : null, overridden != null ? overridden.id() : null,
-				overridden != null ? overridden.name() : null, options(name, definition));
+				overridden != null ? overridden.name() : null, options(name, definition), null, false);
 	}
 
 	private static List<Option> options(String name, Attribute definition) throws PersistenceException {

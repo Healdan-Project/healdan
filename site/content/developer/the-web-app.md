@@ -95,13 +95,20 @@ shared UI audit's step 4). The User app's files they came from re-export them, s
   `useLookup`. Their keys are `shellKeys`, which the User app's `keys` take, so invalidating one refreshes
   what the shell asked. `places/favorite.ts` has `useFavorite`, a folder's or a document's star, and `search.ts`
   has `docReferenceOf`, which reads a doc # the person typed.
-- **The properties form** is in `packages/shell/src/properties/`: `FieldsForm`, with `PropertyControl` for each
-  field, `UserField` for a user property, `PropertyList`, `propertyDraft` and `propertyValue`, and the required
-  fields' rules (`missingRequired`, `withUntickedAsNo`). `PropertiesForm`, the Edit Properties form over
-  `GET` and `PATCH /v1/documents/{n}/properties`, is there too, and with `FieldsForm`'s `submitWhenChanged` its Save stays
-  off until a value differs from what the form opened with. The document details' parts are in `packages/shell/src/details/`:
-  `Thumbnail`, `DocumentProperties` (its `locationLink` draws Location's folder as the app's own link) and
-  `Versions` (its `onPick` makes a row one button that a click or Enter chooses and `selected` marks).
+- **The properties form** is in `packages/shell/src/properties/`: `FieldsForm`, with `PropertyControl` for each field,
+  `UserField` for a user property, `PropertyList`, `propertyDraft` and `propertyValue`, and the required fields' rules
+  (`missingRequired`, `withUntickedAsNo`). `propertyValues.ts` also has the one client rule for a property limited to
+  some Classes: `appliesTo` (a field shows when its `classes` is null or holds the Class) over `formClass` (the Class
+  field's draft, or the answer's `classWhenBlank` while that is blank), and `shownFields`, a form's fields by the two.
+  `shownAtOpening` is those of the Class the form opened with: a required field that comes in later isn't waited for,
+  as the server may keep a value for it that the form isn't told of, and refuses a filing that has none. A yes-or-no
+  limited to Classes is a list of None, Yes and No (`isYesNoList`), so that No can be sent over a kept Yes.
+  `FieldsForm`, the helper's Save page, `DocumentProperties` and the Admin app all ask it. `PropertiesForm`, the Edit
+  Properties form over `GET` and `PATCH /v1/documents/{n}/properties`, is there too, and with `FieldsForm`'s
+  `submitWhenChanged` its Save stays off until a value differs from what the form opened with. The document details'
+  parts are in `packages/shell/src/details/`: `Thumbnail`, `DocumentProperties` (its `locationLink` draws Location's
+  folder as the app's own link) and `Versions` (its `onPick` makes a row one button that a click or Enter chooses and
+  `selected` marks).
 - **`PlacesNav`** (`packages/shell/src/places/PlacesNav.tsx`) is the left pane's sections: Recent, Recent Matters,
   My Matters as a tree that opens a matter to its folders, and My Favorites, on `@healdan/ui`'s `NavPane` and
   `Tree`. It takes the place shown (`current`, whose matter My Matters opens to), `onOpen` and an optional `link`;
@@ -521,8 +528,9 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   cache, so an answer asked for before the save can't land after it. A save sends back what the server gave: a row the
   server listed by its `groupId`, a person's own group included, and only a person added in the editor by `userId`, so a
   person whose account has gone doesn't stop the save; and a value left alone as the server's own `value`, only an
-  edited one converted. The owner's row on a matter's own folder is drawn at Full Access, locked, and sent with all 25
-  permissions, whatever the folder holds.
+  edited one converted. `PropertiesPanel` draws and sends only the properties that apply to the folder's Class, and the
+  server leaves the rest as the folder keeps them. The owner's row on a matter's own folder is drawn at Full Access,
+  locked, and sent with all 25 permissions, whatever the folder holds.
 - **Leaving the page.** `workspace/LeavePageQuestion.tsx` holds the Leave question, which the Workspace Editor and a
   Store's page (over **Who Can See It**, whose `StoreAccessPanel` reports through the same `useEditState`) both draw:
   while anything is dirty or saving, TanStack Router's `useBlocker` (with `withResolver`) asks it before the page's path
@@ -791,11 +799,20 @@ Each option below is one a list switches on; a bare `Table` behaves as before.
   keyboard resize.
 - **Dragging a heading** moves its column (not the first, Title on a list of documents) when `choice` is given, with a drag of its own type,
   `COLUMN_TYPE` (`application/x-healdan-column`), never `ROWS_TYPE`, so it can't drop on a row, a folder or the tree,
-  and a row drag can't drop on the headings. It needs no React Aria drag and drop code, as the row drag doesn't.
+  and a row drag can't drop on the headings. It needs no React Aria drag and drop code, as the row drag doesn't. A
+  heading that drags shows a grip beside its name while pointed at, drawn by `Table.module.css` alone, clear of the edges that resize.
 - **`TableColumn.newestFirst`** makes the first click sort descending, for a date column.
 - **`ColumnsPanel`** (`@healdan/ui`) is the panel's content: **Shown**, **More Columns**, **Always Shown** for the
-  first column,
-  **Move Up**, **Move Down** and **Reset to Default**, each change applied at once.
+  first column, and **Reset to Default**, each change applied at once. Only a shown column's tick box hides it: a click
+  on the rest of its row chooses the column, by giving its tick box the focus, and the chosen column's row holds **Move
+  Up** and **Move Down** (icon buttons) and a grip, as the row also drags. The buttons go with the row, so more clicks
+  on the same spot go on moving the same column. Alt with the Up or Down key moves the focused column. A click anywhere
+  on a row under **More Columns** shows its column (#434). Its two lists, with all of that, are `ColumnsChooser`
+  (`@healdan/ui`: `shown`, `offered`, `onShow`, `onHide`, `onMove`; the chosen column is its own state), which the
+  Admin app's list columns by Class draw too, without the panel's title, "For …" line or Reset. An offered column can
+  have a `group`: those of one group, which must follow each other in `offered`, stand under its name in **More
+  Columns**, as a `role="group"`. The folder list's seventeen built-in column ids, its standard five and their names
+  are `@healdan/shell`'s `FOLDER_COLUMN_IDS`, `STANDARD_FOLDER_COLUMNS` and `folderColumnNames()`.
 
 What every app's lists share is in `@healdan/shell`'s `lists/`; each app names its own kinds of list and columns:
 
@@ -837,6 +854,28 @@ another version, reads as no layout; ids the kind doesn't offer are dropped, and
 offered)` returns `shown`, `widths` and `resized`, `resetWidth`, `show`, `hide`, `move` and `reset`, and writes when a
 change ends, not during a drag. The sort isn't kept: it's in the address.
 
+A folder's list can start with its Class's columns (list columns by Class,
+`docs/superpowers/specs/2026-12-21-columns-by-class-design.md`). `GET /v1/folders/{id}` answers `listColumns` (the
+folder's `docClass` and that Class's `columns`, each `null` when it has none: a Store, a search folder or a Class on
+Standard), and only that route does. `classLayout(listColumns, propertyColumns)` in `views/useListColumns.tsx` turns it
+into an `OwnLayout` (`@healdan/shell`'s `lists/columnLayouts.ts`: `name` and `defaults`), which `useColumnLayout(kind,
+offered, own?)` takes in place of the kind's own defaults and key. The layout is then kept as
+`healdan.columns.folder.class.<the Class's word, URI-encoded>`, in the same shape, with `shown` absent until the person
+chooses, so the firm's later change reaches them, and Reset to Default returns to the Class's columns. Columns the
+folder doesn't offer are dropped, and a Class with no layout leaves `healdan.columns.folder` as it was. Beside the
+docked reading pane the `beside` layout is used and no `OwnLayout` is given, and the other lists take none.
+
+A folder's custom properties are columns of its list too (properties by Class,
+`docs/superpowers/specs/2026-12-21-properties-by-class-design.md` §6). `FolderView` hands the folder's `propertyColumns`
+to `useDocumentListColumns` as `properties`, which offers them after the built-in columns with the group **Properties**,
+beside the reading pane too. `propertyColumn` in `views/propertyColumns.tsx` makes each a `TableColumn`: its id is the
+server's, `p.` and the internal name, its heading the label, and its cell the row's `properties` value, drawn by type. A
+date is a day, drawn with `formatDay` as the details draw it, as `formatDate` would move it by the time zone; a yes or no is
+**Yes** or **No**; a number stands at the end of its cell; and a person is their name. A folder's row is blank. A kept
+layout's `p.` id the folder doesn't offer is skipped and stays in storage, so under the `folder` key such a column shows
+only in the folders that offer it. The Admin app's `ListColumns` gives the chooser a Class's `propertyColumns` the same
+way, in the group **Properties of** and the Class's name.
+
 A list the server sends whole (Recent, Checked Out to Me) sorts in the browser, by the server's rules, with `compareRows`
 and `sortRows` in `views/compareRows.ts` (titles by file name ignoring case, doc #s as numbers, versions by major then
 minor, Matter by client number then matter number, other text ignoring case, Author and Typist by the name shown, rows
@@ -849,31 +888,37 @@ and Checked Out are only the one-page lists', which the browser sorts.
 
 Class, Subclass, Typist, From, To and Sent are blank on a folder's row, as Doc # is, and From, To and Sent on a
 document whose `email` is `null`. An address that names a sort without an order takes the column's first sort, as a
-click does, a date's newest first (`addressDirection` in `views/useListColumns.tsx`), in every list. Author, Class, Subclass, Typist, From and To are drawn on one line (`TextCell` in
-`views/listColumns.tsx`), which ends in an ellipsis, with the whole text as the cell's `title`, so a long To can be
-read by pointing at it.
+click does, a date's newest first (`addressDirection` in `views/useListColumns.tsx`), in every list. A property's
+column is the exception: with no order it sorts ascending, a date's too (see below). Author, Class, Subclass, Typist,
+From and To are drawn on one line (`TextCell` in `views/listColumns.tsx`), which ends in an ellipsis, with the whole
+text as the cell's `title`, so a long To can be read by pointing at it.
 
-A view takes its columns from `views/useListColumns.tsx`. `useDocumentListColumns(kind, { beside, serverSorted })` gives
-a list of documents its `columns` and the Table's `resizing`, `choice` (with the `ColumnsPanel`) and `onResetColumns`,
-from its kind's layout, or from `beside`'s while `beside` is true (`useRegionKind(…) === 'preview'`), so a change made
-beside the reading pane changes only that layout. `useListWidths(kind, columns)` gives a list that isn't of documents
-its `resizing` and `onResetColumns`. Each keeps the props it hands the Table the same objects while nothing in them
-changes, so a refetch (a return to the window) leaves the Columns panel open with its focus. A list the browser sorts
-starts in its own order, which is a column (Last Used, newest first, for Recent's documents, emails and folders; Checked
-Out for Checked Out to Me; Client for Recent Clients), and keeps another in the address: `useBrowserSort(ids, own,
-address)` reads it and writes it with `replace`, leaving the address without one when the list's own order is chosen
-again, and the routes' `validateSearch` keep only a column one of the route's lists has (`sortSearch`; `/recent/$kind`
-takes any of `RECENT_SORTS`, and a list ignores a sort by a column it doesn't have).
+A view takes its columns from `views/useListColumns.tsx`. `useDocumentListColumns(kind, { beside, serverSorted, own?,
+properties? })` gives a list of documents its `columns` and the Table's `resizing`, `choice` (with the `ColumnsPanel`)
+and `onResetColumns`, from its kind's layout, or from `beside`'s while `beside` is true (`useRegionKind(…) ===
+'preview'`), so a change made beside the reading pane changes only that layout. `useListWidths(kind, columns)` gives a
+list that isn't of documents its `resizing` and `onResetColumns`. Each keeps the props it hands the Table the same
+objects while nothing in them changes, so a refetch (a return to the window) leaves the Columns panel open with its
+focus. A list the browser sorts starts in its own order, which is a column (Last Used, newest first, for Recent's
+documents, emails and folders; Checked Out for Checked Out to Me; Client for Recent Clients), and keeps another in the
+address: `useBrowserSort(ids, own, address)` reads it and writes it with `replace`, leaving the address without one
+when the list's own order is chosen again, and the routes' `validateSearch` keep only a column one of the route's lists
+has (`sortSearch`; `/recent/$kind` takes any of `RECENT_SORTS`, and a list ignores a sort by a column it doesn't have).
 
 A folder (`folder`, a search folder too) and a search keep their sort in the address too, and take their columns with
-`serverSorted: true`. A folder's route keeps a column the server sorts by (`isSortColumn`), and the search's route only
-a sort its scope takes (`isScopeSort` in `search/scopes.ts`, from `scopeSorts(scope)`: every document column for a
-document scope; `title` and `matter` for Folders, `matter` and `client` for Matters, and `client` for Clients), as the
-API refuses any other with `400`. Each document scope of a search is a kind of its own (`documents`, `all`, `emails`),
-and its Folders, Matters and Clients scopes take `hitColumns(scope)` through `useListWidths`, each column sorting when
-its id is one of `scopeSorts(scope)` (the Matters and Clients scopes' first column is `matter`, the sort's name). Those
-three start in the search's own order and have no **Sort by Relevance**. A sorted document search passes the Table
-`relevance`, whose **Sort by Relevance** replaces the address with one without `sort` and `order`.
+`serverSorted: true`. A folder's sort is a `FolderSort` (`views/useListing.ts`): a `SortColumn`, one of the built-in
+columns, or a `PropertySort`, a property column's id. Its route keeps a column the server sorts by (`isSortColumn`), or
+any id of a property's form (`isPropertySort`), as only the folder's answer says which it offers and the list doesn't
+wait for it. The server answers one the folder doesn't offer in its usual order, and `FolderView` shows no arrow for
+it. An address with a property's sort and no order sorts ascending, a date's too, for the same reason; a click always
+writes the order. The search's route keeps only a sort its scope takes (`isScopeSort` in `search/scopes.ts`, from
+`scopeSorts(scope)`: every document column for a document scope; `title` and `matter` for Folders, `matter` and
+`client` for Matters, and `client` for Clients), as the API refuses any other with `400`. Each document scope of a
+search is a kind of its own (`documents`, `all`, `emails`), and its Folders, Matters and Clients scopes take
+`hitColumns(scope)` through `useListWidths`, each column sorting when its id is one of `scopeSorts(scope)` (the Matters
+and Clients scopes' first column is `matter`, the sort's name). Those three start in the search's own order and have no
+**Sort by Relevance**. A sorted document search passes the Table `relevance`, whose **Sort by Relevance** replaces the
+address with one without `sort` and `order`.
 
 ## Keeping the Page Up to Date
 
@@ -937,6 +982,28 @@ and for the folder's count with no filters only while one is in use, which is th
 The chips name Authors, clients and matters from the list's rows and the panel's options (`useAuthorNames`,
 `useMatterNames`), and show a username or a number they have no name for. The panel takes the same client and matter
 names for a ticked option its counts don't offer.
+
+A folder's custom properties are filters too (`docs/superpowers/specs/2026-12-22-property-filters-design.md` §6).
+
+- **The address** holds the API's own parameters, by column id: `?p.supplier=Northgate%20Paper&p.amount.min=500`.
+  `parseSearch`'s `repeatedPattern` keeps every value of a repeated `p.<name>`, and the folder's route keeps the `p.` keys
+  of the right form (`propertySearch`). `filters/propertyFilters.ts` reads them by form alone (`readPropertyFilters`), then
+  `offeredFilters` keeps those the folder's `propertyColumns` offer, in the forms each one's kind takes, with the values
+  the API accepts, and the first ten. The rest isn't sent and shows nowhere, and the next change to the filters drops it
+  from the address.
+- **The requests wait.** Only the folder's answer says which properties it offers. So while the address holds a `p.` key
+  and the folder hasn't answered, `useFilters` says `waiting`, and the list, the counts and the unfiltered count aren't
+  asked for. With no `p.` key they're asked for at once.
+- **The panel** draws `PropertyFilterRows`, a `FilterRow` (`@healdan/ui`) for each property, which opens to a
+  `CheckGroup`, a `TextField`, a `NumberRange` or Edit Date's `DayRange` (`filterKind`). `FolderView` holds which rows are
+  open (`useOpenRows`: those with a filter each time the panel opens), as `useFacets` asks only for the open tick lists'
+  counts, in the same request as the built-in ones.
+- **What's typed** goes through `useTypedFilter`: sent once the typing pauses (`TYPING_DELAY_MS`) or at Enter, and not at
+  all while it's no number or a range that ends before it starts, which the field says. A number may be typed with its
+  thousands grouped, `2,000`, and is sent plain. **Clear All** empties the fields too, by `useFilters`' `clears`, as what
+  wasn't sent isn't in the address.
+- **A closed row and the chip** say the filter in short, by `summaryOf`. A property counts once on the funnel's badge.
+  With ten set, the other rows open to a note in place of a control.
 
 The right of a list is one region (`frame/RightRegion.tsx`): `useRightRegion()` gives `show` (`'filters'`, `'details'`,
 `'preview'` or null), `docked`, `open(kind)` and `close()`. Details are the default while a document is selected; the
@@ -1085,7 +1152,11 @@ and the dialog keeps its changes. Without `canChange` the dialog has no controls
   `PATCH`, sending only the fields that changed. `frame/errors.ts`'s `fieldErrors` gives each field a 422 names its
   message from the catalogue (`fields.<code>`). **Overridden** shows only where the API's `overrides` names the folder a
   `local` value takes the place of, and **Follow Folder** sends `null`; a local value with no folder behind it is a plain
-  value. Save compares with the list the form opened with, not the live one, which a refetch can change under it.
+  value. Save compares with the list the form opened with, not the live one, which a refetch can change under it. The
+  fields follow the Class as it's changed (`shownFields`, see [Places and Properties](#places-and-properties)): one that
+  leaves goes back to what the form opened with, so what was typed in it is neither checked nor sent, and one that
+  enters shows what it held when the form opened: nothing where the property didn't apply then, as the server answers a
+  hidden value as none.
 
 ## Filing by Drag and Drop
 
@@ -1109,21 +1180,22 @@ and the dialog keeps its changes. Without `canChange` the dialog has no controls
 - **The form.** `GET /v1/folders/{id}/form` says what a new document would have. When a required property has no value, or
   Option is held, `FilingForm` appears first: a title for each file, and `FieldsForm` (`@healdan/shell`'s, which `details/FieldsForm.tsx` re-exports), the form of a document's
   properties (`PropertiesForm` is the same form over `PATCH`), so the two share their rules (required marks, lists, Subclass
-  narrowing, dates, number checks). A user property, such as Author or Typist, is the shell's `UserField`: `@healdan/ui`'s
-  `PickField` (React Aria's ComboBox with its label above it), which asks `GET /v1/users?q=` once the typing pauses
-  (one character is enough; the server answers 20 at most), offers the field's own person first, and sends `{ id }`,
-  as the helper does. A folder or document property stays text. React Aria opens a combo box's list only as the text
-  changes, so people who come once the typing has stopped would wait for another key: `OpensWhenOptionsCome` (shared
-  with `ComboBox`) opens the list when they come, while the box has the focus and holds typed text, never the picked
-  person's name. The Esc that closes the list is the list's: with someone picked React Aria passes it on, so `PickField`
-  marks it as taken (`preventDefault`), and the properties form's own Esc, which cancels the form, leaves it alone.
-  `PickField` draws its list as `ComboBox` does (see
-  [The Search Box and Search Results](#the-search-box-and-search-results)): right after the field, so in the form or in
-  the filing form's dialog, in a layer fixed over the window. In a dialog the list is above the dialog's fields and can
-  hang past its edge, and React Aria is kept from hiding the dialog's other fields and buttons while it's open; the
-  dialog still hides the page behind it, and its Tab, Esc (the first closes the list, the next the dialog) and a click
-  outside it (which closes only the list while it's open) are as they were. `PickField.test.tsx` runs axe with the
-  list open on a page and in a `Dialog`, and fails if React Aria hides anything there again.
+  narrowing, dates, number checks, the fields the Class has). Whether a required property has no value is asked only of
+  the fields shown. A user property, such as Author or Typist, is the shell's `UserField`: `@healdan/ui`'s `PickField`
+  (React Aria's ComboBox with its label above it), which asks `GET /v1/users?q=` once the typing pauses (one character
+  is enough; the server answers 20 at most), offers the field's own person first, and sends `{ id }`, as the helper
+  does. A folder or document property stays text. React Aria opens a combo box's list only as the text changes, so
+  people who come once the typing has stopped would wait for another key: `OpensWhenOptionsCome` (shared with
+  `ComboBox`) opens the list when they come, while the box has the focus and holds typed text, never the picked person's
+  name. The Esc that closes the list is the list's: with someone picked React Aria passes it on, so `PickField` marks it
+  as taken (`preventDefault`), and the properties form's own Esc, which cancels the form, leaves it alone. `PickField`
+  draws its list as `ComboBox` does (see [The Search Box and Search Results](#the-search-box-and-search-results)): right
+  after the field, so in the form or in the filing form's dialog, in a layer fixed over the window. In a dialog the list
+  is above the dialog's fields and can hang past its edge, and React Aria is kept from hiding the dialog's other fields
+  and buttons while it's open; the dialog still hides the page behind it, and its Tab, Esc (the first closes the list,
+  the next the dialog) and a click outside it (which closes only the list while it's open) are as they were.
+  `PickField.test.tsx` runs axe with the list open on a page and in a `Dialog`, and fails if React Aria hides anything
+  there again.
 - **The tray.** `FilingTray` over `@healdan/ui`'s `Tray`, marked `data-react-aria-top-layer` so a modal's hiding of the page
   leaves it for a screen reader. A refusal is said from the catalogue (`refusal.ts`), from the problem's `code`, its
   `fields` or its `hold`, and an `already-filed` names the copy. **Edit** asks the details panel to open its form
@@ -1312,7 +1384,10 @@ answer's `total` is reached, or, when it's `null`, when it's shorter than the 10
 "More than". `FiltersPanel` shows no made-up `0` for a ticked value no option offers when the counts are `partial`.
 `views/RecentView.tsx` is the start page and `/recent/<kind>`, a Table each, with `useRowSelection` (the selection of
 document and folder rows, shared with search) putting a document in `?sel=` and its details in the region; a recent client opens
-a Clients search. `views/CheckedOutView.tsx` is `/checked-out`, the same list page as Recent's documents
+its page. `views/ClientView.tsx` is `/clients/<number>`: the client's name, its number under it, and a Table of its
+matters from `views/useClientMatters.ts`, `GET /v1/clients/{number}` and the infinite query over its `/matters` (100 a
+page, the server's order, no sort), with a matter's row menu. It isn't a Clients search, which also finds the clients
+whose names contain the number. `views/CheckedOutView.tsx` is `/checked-out`, the same list page as Recent's documents
 (`views/DocumentListPage.tsx`) over `GET /v1/me/checkouts` (`useCheckouts`), with its own kind of list, `checkedOut`,
 which adds Computer and Checked Out and starts sorted by Checked Out, newest first, the server's order. The left pane's
 entry (`CheckedOutEntry` in

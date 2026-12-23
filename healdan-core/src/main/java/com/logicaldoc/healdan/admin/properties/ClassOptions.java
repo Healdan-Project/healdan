@@ -40,6 +40,7 @@ import com.logicaldoc.healdan.admin.settings.FirmSettingsService;
 import com.logicaldoc.healdan.admin.settings.SettingsSave;
 import com.logicaldoc.healdan.profile.ListWords;
 import com.logicaldoc.healdan.profile.ProfileSchema;
+import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRuleDAO;
 import com.logicaldoc.healdan.util.StorableText;
 import com.logicaldoc.healdan.util.Transactions;
@@ -56,7 +57,8 @@ import com.logicaldoc.util.spring.Context;
  * record in it ({@link AdminEvents#record}, area {@code SETTINGS}). A rename gives every holder of the old word the
  * new one by value: documents' and folders' values (the Trash's and removed items', and workspace templates'
  * folders, included; the documents not in the Trash marked to be indexed again), search folders' rules ({@link SearchFolderRuleDAO}), the
- * Default Class ({@link FirmSettingsService#renameDefaultClass}) and, for a Class, its Subclasses' category, then the
+ * Default Class ({@link FirmSettingsService#renameDefaultClass}) and, for a Class, its list columns
+ * ({@link ClassColumns}), the properties limited to it ({@link PropertyScope}) and its Subclasses' category, then the
  * option itself; earlier versions keep the word they were filed under. A Class's rename and removal also run under
  * {@link SettingsSave#alone}, so a Firm save naming the Class waits and checks again. Nothing a document, folder or
  * search folder holds, in the Trash or not, can be removed ({@link InUse}), nor the Default Class ({@link IsDefault}).
@@ -115,6 +117,10 @@ public class ClassOptions {
 
 	private final FirmSettingsService firm;
 
+	private final ClassColumns columns;
+
+	private final PropertyScope scope;
+
 	private final SettingsSave settingsSave;
 
 	private final AdminEvents events;
@@ -125,12 +131,14 @@ public class ClassOptions {
 
 	@Autowired
 	public ClassOptions(ListWords words, WordRows rows, SearchFolderRuleDAO searchFolders, FirmSettingsService firm,
-			SettingsSave settingsSave, AdminEvents events, PlatformTransactionManager transactionManager,
-			DataSource dataSource) {
+			ClassColumns columns, SettingsSave settingsSave, AdminEvents events, PlatformTransactionManager transactionManager,
+			DataSource dataSource, PropertyScope scope) {
 		this.words = words;
 		this.rows = rows;
 		this.searchFolders = searchFolders;
 		this.firm = firm;
+		this.columns = columns;
+		this.scope = scope;
 		this.settingsSave = settingsSave;
 		this.events = events;
 		this.transactions = new TransactionTemplate(transactionManager);
@@ -297,6 +305,8 @@ public class ClassOptions {
 				long[] named = searchFolders.countNaming(old, null);
 				WordRows.Renamed renamed = rows.rename(CLASS, null, old, clean);
 				searchFolders.renameClass(old, clean);
+				columns.renamed(old, clean);
+				scope.renamed(old, clean);
 				boolean wasDefault = firm.renameDefaultClass(old, clean);
 				for (AttributeOption subclass : options().findByAttributeAndCategory(setId, SUBCLASS, old)) {
 					subclass.setCategory(clean);
@@ -390,6 +400,8 @@ public class ClassOptions {
 					options().delete(subclass.getId(), PersistentObject.DELETED_CODE_DEFAULT);
 				}
 				options().delete(option.getId(), PersistentObject.DELETED_CODE_DEFAULT);
+				columns.removed(docClass);
+				scope.removedClass(docClass);
 				Map<String, Change> changes = new LinkedHashMap<>();
 				changes.put("name", new Change(docClass, null));
 				if (!removed.isEmpty())

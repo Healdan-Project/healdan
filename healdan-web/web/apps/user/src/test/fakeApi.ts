@@ -138,7 +138,7 @@ export function messageView(over: Partial<S['MessageView']> = {}): S['MessageVie
 
 /** One property of a document, as GET /documents/{n}/properties lists it. */
 export function field(over: Partial<S['ProfileField']> = {}): S['ProfileField'] {
-  return { name: 'docclass', label: 'Class', type: 'string', required: false, editable: false, value: null, source: null, inheritedFrom: null, overrides: null, options: null, ...over }
+  return { name: 'docclass', label: 'Class', type: 'string', required: false, editable: false, value: null, source: null, inheritedFrom: null, overrides: null, options: null, classes: null, ...over }
 }
 
 /** One row of GET /documents/{n}/versions. */
@@ -199,6 +199,8 @@ export function defaultRoutes(): Routes {
     'GET /v1/suggest': { matters: [], documents: [] },
     'GET /v1/folders/recent': page([folder({ id: 111, name: 'Correspondence' })]),
     'GET /v1/clients/recent': [{ number: 1001, name: 'Saltmarsh Shipping Ltd' }],
+    'GET /v1/clients/1001': client(),
+    'GET /v1/clients/1001/matters': page([matter()]),
     'GET /v1/folders/*/children': children([
       folder({ id: 111, name: 'Correspondence' }),
       folder({ id: 112, name: 'My Recent Docs Here', kind: 'searchFolder' }),

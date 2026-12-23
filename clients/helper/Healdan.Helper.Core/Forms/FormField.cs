@@ -23,6 +23,7 @@ public sealed class FormField
         Source = field.Source;
         InheritedFrom = field.InheritedFrom?.Name;
         Options = field.Options;
+        Classes = field.Classes;
         Original = Normal(field.Value);
         Value = Original;
     }
@@ -51,6 +52,19 @@ public sealed class FormField
 
     /// <summary>Every value to pick from, unnarrowed (<see cref="FormModel.OptionsFor"/> narrows a Subclass's).</summary>
     public IReadOnlyList<Option>? Options { get; }
+
+    /// <summary>
+    /// A yes-or-no limited to some Classes is picked from a list, not ticked: a value kept from where the property didn't
+    /// apply is hidden, and a tick box can neither show that there's none nor set No over it. Its choices are
+    /// <see cref="FormModel.OptionsFor"/>'s.
+    /// </summary>
+    public bool IsYesNoList => Type == "boolean" && Classes is not null;
+
+    /// <summary>
+    /// The Classes the property applies to; null for every Class, or from an older server. <see cref="FormModel.Shown"/>
+    /// holds the rule.
+    /// </summary>
+    internal IReadOnlyList<string>? Classes { get; }
 
     /// <summary>The value as the server sent it.</summary>
     internal JsonElement Original { get; }

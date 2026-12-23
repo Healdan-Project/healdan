@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang.StringUtils;
@@ -41,6 +42,7 @@ import com.logicaldoc.healdan.api.model.HeldOnView;
 import com.logicaldoc.healdan.api.model.HoldView;
 import com.logicaldoc.healdan.api.model.MatterRef;
 import com.logicaldoc.healdan.api.model.MatterView;
+import com.logicaldoc.healdan.api.model.PropertyColumnView;
 import com.logicaldoc.healdan.api.model.StoreRef;
 import com.logicaldoc.healdan.api.model.UserRef;
 import com.logicaldoc.healdan.api.model.UserView;
@@ -48,6 +50,7 @@ import com.logicaldoc.healdan.listing.DocumentAuthors;
 import com.logicaldoc.healdan.listing.DocumentAuthors.Author;
 import com.logicaldoc.healdan.listing.DocumentExtras;
 import com.logicaldoc.healdan.listing.DocumentExtras.Extras;
+import com.logicaldoc.healdan.listing.DocumentPropertyValues;
 import com.logicaldoc.healdan.listing.FileKinds;
 import com.logicaldoc.healdan.matter.Client;
 import com.logicaldoc.healdan.matter.ClientDAO;
@@ -55,6 +58,7 @@ import com.logicaldoc.healdan.matter.FolderPosition;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.matter.MatterDisplay;
 import com.logicaldoc.healdan.matter.MatterLocator;
+import com.logicaldoc.healdan.profile.PropertyColumn;
 import com.logicaldoc.healdan.security.AccessChecks;
 import com.logicaldoc.healdan.token.DeviceHolds;
 
@@ -221,11 +225,30 @@ public final class ApiViews {
 				authorRef(rows.authors().get(d.getId())), d.getCreation(),
 				// When the file last changed (filed, or a new version saved), not CE's last-modified time, which the Indexer moves
 				d.getDate() != null ? d.getDate() : d.getCreation(), hold, canEdit, canOpen, extras.docClass(),
-				extras.docSubclass(), authorRef(extras.typist()), email, null);
+				extras.docSubclass(), authorRef(extras.typist()), email, null, null);
 	}
 
 	private static AuthorRef authorRef(Author person) {
 		return person == null ? null : new AuthorRef(person.username(), person.displayName());
+	}
+
+	/**
+	 * @param values a document's values, as {@link DocumentPropertyValues#of} gives them
+	 * @return them as a row shows them, by name: a person as an {@link AuthorRef}, the rest as they are
+	 */
+	static Map<String, Object> properties(Map<String, Object> values) {
+		Map<String, Object> shown = new TreeMap<>(values);
+		shown.replaceAll((name, value) -> value instanceof Author person ? authorRef(person) : value);
+		return shown;
+	}
+
+	/**
+	 * @param columns a Class's property columns
+	 * @return them as the API shows them, each {@code type} the word a property's form field has
+	 */
+	public static List<PropertyColumnView> propertyColumns(List<PropertyColumn> columns) {
+		return columns.stream().map(column -> new PropertyColumnView(column.id(), column.label(),
+				PropertyValues.typeName(column.type()), column.list())).toList();
 	}
 
 	/**
@@ -422,7 +445,7 @@ public final class ApiViews {
 				storeRef(position.storeId()), List.copyOf(path), canFile,
 				may(Permission.RENAME, kind, topLevel, allowed, admin),
 				may(Permission.MOVE, kind, topLevel, allowed, admin),
-				may(Permission.DELETE, kind, topLevel, allowed, admin), canExport(kind, allowed), null));
+				may(Permission.DELETE, kind, topLevel, allowed, admin), canExport(kind, allowed), null, null, null));
 	}
 
 	/**
@@ -450,7 +473,7 @@ public final class ApiViews {
 		return new FolderView("folder", f.getId(), f.getName(), kind, parent.matter(), parent.store(),
 				List.copyOf(path), canFile, may(Permission.RENAME, kind, topLevel, allowed, admin),
 				may(Permission.MOVE, kind, topLevel, allowed, admin),
-				may(Permission.DELETE, kind, topLevel, allowed, admin), canExport(kind, allowed), null);
+				may(Permission.DELETE, kind, topLevel, allowed, admin), canExport(kind, allowed), null, null, null);
 	}
 
 	/**
