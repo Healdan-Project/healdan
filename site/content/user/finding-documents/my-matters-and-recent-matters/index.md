@@ -60,6 +60,9 @@ Healdan has no list of all clients: a client shows here only through a matter yo
   [The List's Columns](../../getting-started/getting-around/#the-lists-columns)). **Documents**, **Emails** and
   **Folders** show **Last Used**, when you last worked on each, and start sorted by it, newest first; **Clients** starts
   by name. Opening an entry from the left pane starts its list in that order again.
+- **Choose the columns** of **Documents** and **Emails**, each its own, with the **Columns** button at the end of the
+  headings. They offer every property your firm added too, such as an Invoice No, and sort by it: a document with no value,
+  or of a Class that doesn't have the property, has a blank cell and comes last.
 
 Your administrator can change the 30 days.
 

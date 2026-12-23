@@ -99,9 +99,25 @@ documents hold a value (**Documents With a Value**). The tab's name counts them.
 - **A custom property's change and a [Firm](../firm/) save of a new word for a matter take turns,** as both change the
   Healdan profile: the later waits for the earlier to finish.
 
-A custom property can be a column in a folder's list: see [List Columns](#list-columns), below. It's a filter there and in
-search results too: see [Filters in a Folder](#filters-in-a-folder) and [Filters in a Search](#filters-in-a-search). It
-isn't a column in any other list, and search folders' rules choose only by Class and Subclass.
+A custom property can be a column in every list of documents: see [Columns in Every List](#columns-in-every-list). It's a
+filter in a folder and in search results too: see [Filters in a Folder](#filters-in-a-folder) and
+[Filters in a Search](#filters-in-a-search). Search folders' rules choose only by Class and Subclass.
+
+### Columns in Every List
+
+Each person picks the columns they want in a list's **Columns** panel, which offers the custom properties under
+**Properties**, in the order of this tab's list. There's nothing to turn on.
+
+- **A folder** offers those that apply to its Class. You can give a Class's folders columns to start with: see
+  [List Columns](#list-columns), below.
+- **Lists that mix Classes** offer them all, whatever Classes they apply to: search results, **Recent Documents**,
+  **Recent Emails**, **Checked Out to Me**, search folders and the page a doc # opens. A property for **Only These
+  Classes** has the Classes' names beside it there. No property shows in these lists until a person picks it, and you
+  can't set their columns.
+- **A document of a Class the property doesn't apply to** has a blank cell, and its [hidden value](#hidden-values), if it
+  has one, neither shows nor sorts. Sorted by the column, documents with no value come last either way.
+- **Not offered anywhere:** a property that applies to [**No Class**](#applies-to), and the
+  [few old properties](#list-columns) that can't be columns, such as those LogicalDOC's editor marked hidden.
 
 ### Filters in a Folder
 
@@ -241,17 +257,19 @@ folder will show them. Each change is made at once, with no **Save**.
   person's changes for that Class are kept apart from then on. **Use Standard** brings their earlier columns and widths
   back to that Class's folders. So a layout on the Default Class, which most folders count as, changes most folder
   lists for everyone.
-- **Folders only.** The layouts apply to a folder's own list. Search results, **Recent Documents**, **Checked Out to
-  Me** and search folders mix Classes and keep their one layout each, and a list beside the docked reading pane keeps the
-  narrow layout every such list shares.
+- **Folders only.** The layouts apply to a folder's own list. Search results, **Recent Documents** and **Checked Out to
+  Me** mix Classes, and each keeps a layout of its own. A search folder uses the one a person has for folders whose Class
+  is on **Standard**, and a list beside the docked reading pane keeps the narrow layout every such list shares.
 - **The Class decides, not what the folder holds.** A folder of a Class with email columns shows them for a document
   of another Class too, with those cells empty.
 - **A property's column holds each document's own value.** It's empty for a folder, for a document with no value, and
   for one of a Class the property doesn't apply to, whose [hidden value](#hidden-values) no list shows.
 - **People can add these columns themselves.** The Columns panel in a folder of the Class offers its properties whether
-  or not you give the Class a layout.
+  or not you give the Class a layout, and lists that mix Classes offer
+  [every property](#columns-in-every-list).
 - **A column goes when its property does.** Untick the Class in the property's **Applies To**, or remove the property,
-  and its column leaves the lists of the Class's folders, for everyone. Tick the Class again and the column comes back
+  and its column leaves the lists of the Class's folders, for everyone. Lists that mix Classes go on offering it while it
+  applies to any Class. Tick the Class again and the column comes back
   to the layout where it was, unless you changed the layout in between: a change saves the columns as they're shown,
   without it. A removed property's column doesn't come back.
 - **A rename keeps the layout and removing a Class removes it.** Renaming a Class moves its layout to the new name. A

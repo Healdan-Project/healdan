@@ -72,6 +72,8 @@ Enter on words opens the results at `/app/search`, with your words and the scope
 - **Documents come by relevance,** best first, until you click a column header. A header sorts the results by that
   column, the server doing the sorting, and a second click reverses it. Every column sorts; no header is marked while
   the order is relevance. **Sort by Relevance**, in a header's menu, puts a sorted search back in that order.
+- **Your firm's properties can be columns** in the Documents, Emails and Docs & Emails scopes: see
+  [Your Firm's Properties as Columns](#your-firms-properties-as-columns), below.
 - **The Matter column** shows the matter's number and name, for example `1001.1 – Charter Dispute`. A name too long for
   the column ends in an ellipsis, and a wider window gives the column more room. Point at it to see the whole name and
   the client, or select the document and see its details. A screen reader reads the client with the cell.
@@ -91,6 +93,20 @@ Enter on words opens the results at `/app/search`, with your words and the scope
   Reload and a copied link all bring you to the same results.
 
 If you can read nothing that matches, the list says "Nothing found." You only ever see what you're allowed to read.
+
+### Your Firm's Properties as Columns
+
+Search results can show the properties your firm added, such as an Invoice No beside each invoice. Press the **Columns**
+button at the end of the headings, and click one under **Properties**, at the end of **More Columns** (see
+[The List's Columns](../../getting-started/getting-around/#the-lists-columns)).
+
+- **Every property is offered,** whatever Classes you've ticked in **Filters**. One your firm keeps to some Classes has
+  their names beside it.
+- **A blank cell** means the document has no value, or is of a Class that doesn't have the property: a letter among the
+  invoices has no Invoice No.
+- **Click its heading** to sort by it, as by any column. Documents with no value come last, whichever way you sort.
+- **The filters differ.** The **Filters** panel offers a property kept to some Classes only once you tick one of them: see
+  [Properties in a Search](#properties-in-a-search), below.
 
 ## Full-Text Search
 
@@ -194,6 +210,7 @@ A search finds documents of many Classes, so you say whose properties to filter 
 everything that mentions "paper", search for `paper`, open **Filters**, tick **Invoices** under **Class**, then open
 **Supplier** under **Properties** and tick the supplier.
 
+- **The columns don't follow the ticks:** the **Columns** panel offers every property, whatever you tick here.
 - **With no Class ticked,** the panel offers only the properties that apply to every Class. If your firm keeps any
   property to some Classes, a line there says "Tick a Class to filter by its properties."
 - **With two or more Classes ticked,** it offers the properties of them all, and a property kept to some Classes has their

@@ -14,7 +14,10 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, call,
 // the first's cell empty and last while that document has the other Class. With a List property beside it, both narrow the
 // folder's list in the Filters panel (property filters spec, section 6), and a document of the other Class that holds the
 // same values, hidden, is never listed. A search for a word of the run's own offers the List property only once its Class is
-// ticked, narrows by it and keeps it across a reload (property search filters spec, section 6). The admin then ticks the other Class in place of the first, which says what it
+// ticked, narrows by it and keeps it across a reload (property search filters spec, section 6). Another search shows the
+// Text property as a column with no Class ticked, sorts by it both ways and keeps both across a reload, with the cell blank
+// and last for a document of the other Class whose value is hidden, and Recent Documents shows and sorts by it too (property
+// columns in mixed lists spec, section 6). The admin then ticks the other Class in place of the first, which says what it
 // hides; the details show the value no more, the property can't be removed, and Clear Hidden Values… removes the value,
 // after which it can be.
 //
@@ -37,7 +40,7 @@ const CALDER = 'Calder Freight'
 const STANDARD = ['title', 'docNumber', 'version', 'author', 'edited']
 
 /** This run's names, made in beforeAll */
-let names = { invoices: '', manuals: '', property: '', supplier: '', folder: '', file: '', second: '', freight: '', manual: '', word: '' }
+let names = { invoices: '', manuals: '', property: '', supplier: '', folder: '', file: '', second: '', freight: '', manual: '', word: '', listed: '' }
 
 let api: APIRequestContext | undefined
 let token = ''
@@ -215,6 +218,8 @@ test.beforeAll(async ({ browser, playwright }, testInfo) => {
     manual: `Manual ${run}.txt`,
     // Letters and digits alone, so the index takes it as one word
     word: `pcs${stamp}`,
+    // Another, for the search whose columns are looked at
+    listed: `pcl${stamp}`,
   }
   api = await apiContext(playwright.request, testInfo.project.use.baseURL)
   token = await deviceToken(api, `property-classes-${run}`)
@@ -661,6 +666,120 @@ test("a search offers a ticked Class's properties, filters by one and keeps the 
     for (const docNumber of filed) await dropDocument(docNumber)
     await removeProperty('supplier')
     expect(await stored(names.supplier)).toBeUndefined()
+    expect(await stored()).toMatchObject({ classes: [names.invoices], heldByClass: { [names.invoices]: 1 }, hiddenClearable: 0 })
+  })
+})
+
+test("a search shows a Class's property as a column, sorts by it, leaves another Class's row blank, and Recent shows the column too", async () => {
+  // The index can take over a minute to have the documents
+  test.setTimeout(150_000)
+  expect(made.docNumber, 'the document filed before').toBeGreaterThan(0)
+  const column = `p.${made.property}`
+  // A word that is in these documents' names alone
+  const word = names.listed
+  // Filed in this order, so Recent's own order has Anvil before Zinc, and so has Title's: only the values put Zinc first
+  const zinc = [`Zinc ${word} Invoice.txt`, 'INV-0100']
+  const anvil = [`Anvil ${word} Invoice.txt`, 'INV-0200']
+  const guide = [`Press ${word} Guide.txt`, '']
+  const filed = { zinc: 0, anvil: 0, guide: 0 }
+
+  await test.step('two documents of the first Class and one of the other, whose value is hidden, all indexed', async () => {
+    const file = (name: string, value: string) =>
+      fileDocument(api!, token, folderId, name, 'text/plain', Buffer.from('A document to list'), { docclass: names.invoices, [made.property]: value })
+    filed.zinc = await file(zinc[0]!, zinc[1]!)
+    filed.anvil = await file(anvil[0]!, anvil[1]!)
+    // Between the others' values, so it would show and sort if it weren't hidden
+    filed.guide = await file(guide[0]!, 'INV-0150')
+    await patchProperties(filed.guide, { docclass: names.manuals })
+    await expect
+      .poll(
+        async () => {
+          const hits = await call<{ items: { docNumber?: number }[] }>(api!.get(`/api/v1/search?scope=documents&q=${word}`, authorized(token)), `searching for ${word}`)
+          return hits.items.map((hit) => hit.docNumber).sort()
+        },
+        { message: 'the search finds all three', timeout: 80_000, intervals: [1_000, 2_000, 3_000] },
+      )
+      .toEqual(Object.values(filed).sort())
+  })
+
+  const heading = grid(user).getByRole('columnheader', { name: names.property, exact: true })
+  const row = (name: string) => grid(user).getByRole('row', { name: escape(name) })
+  const sortedBy = (order: 'asc' | 'desc') => (url: URL) => url.searchParams.get('sort') === column && url.searchParams.get('order') === order
+  const panel = user.getByRole('dialog', { name: 'Columns' })
+  const openPanel = async (list: string) => {
+    await main(user).getByRole('button', { name: 'Columns', exact: true }).click()
+    await expect(panel.getByText(`For ${list}`, { exact: true })).toBeVisible()
+  }
+  const closePanel = async () => {
+    await user.keyboard.press('Escape')
+    await expect(panel).toBeHidden()
+  }
+  /** Ticks the property in the list's Columns panel, where it stands under Properties with its Class beside it */
+  const addColumn = async (list: string) => {
+    await expect(heading).toHaveCount(0)
+    await openPanel(list)
+    const offered = panel.getByRole('group', { name: 'More Columns' }).getByRole('group', { name: 'Properties', exact: true }).locator(`[data-column="${column}"]`)
+    await expect(offered).toContainText(names.invoices)
+    // A click anywhere on the row shows its column
+    await offered.click()
+    await expect(panel.getByRole('group', { name: 'Shown' }).getByRole('checkbox', { name: names.property, exact: true })).toBeChecked()
+    await closePanel()
+    await expect(heading).toBeVisible()
+  }
+  /** The list's usual columns back, as its layout is kept in the browser for whatever opens the list next */
+  const resetColumns = async (list: string) => {
+    await openPanel(list)
+    await panel.getByRole('button', { name: 'Reset to Default', exact: true }).click()
+    await closePanel()
+    await expect(heading).toHaveCount(0)
+  }
+
+  await test.step('the column added to the search, with no Class ticked, shows each value and a blank for the other Class', async () => {
+    await user.goto(`/app/search?scope=documents&q=${word}`)
+    await expect(row(anvil[0]!)).toBeVisible()
+    await addColumn('Documents Search')
+    // By relevance, which puts them in no order to count on
+    await expect.poll(async () => (await cellsOf(column)).sort()).toEqual([anvil, zinc, guide].sort())
+  })
+
+  await test.step('a click on its heading sorts by it, and another the other way, the blank last in both', async () => {
+    await heading.getByText(names.property, { exact: true }).click()
+    await expect(heading).toHaveAttribute('aria-sort', 'ascending')
+    await expect(user).toHaveURL(sortedBy('asc'))
+    await expect.poll(() => cellsOf(column)).toEqual([zinc, anvil, guide])
+    await heading.getByText(names.property, { exact: true }).click()
+    await expect(heading).toHaveAttribute('aria-sort', 'descending')
+    await expect(user).toHaveURL(sortedBy('desc'))
+    await expect.poll(() => cellsOf(column)).toEqual([anvil, zinc, guide])
+  })
+
+  await test.step('a reload keeps the column and the sort', async () => {
+    await user.reload()
+    await expect(heading).toHaveAttribute('aria-sort', 'descending')
+    await expect(user).toHaveURL(sortedBy('desc'))
+    await expect.poll(() => cellsOf(column)).toEqual([anvil, zinc, guide])
+    await resetColumns('Documents Search')
+  })
+
+  await test.step('Recent Documents, whose layout is its own, takes the column and sorts by it too', async () => {
+    // It lists what webuser filed lately, whatever the spec: only these three rows are looked at
+    const ours = async (titles: string[]) => (await cellsOf(column)).filter(([title]) => titles.includes(title!))
+    await user.goto('/app/recent/documents')
+    await expect(row(anvil[0]!)).toBeVisible()
+    await addColumn('Recent Documents')
+    await expect.poll(async () => (await ours([zinc[0]!, anvil[0]!, guide[0]!])).sort()).toEqual([anvil, zinc, guide].sort())
+    await heading.getByText(names.property, { exact: true }).click()
+    await expect(heading).toHaveAttribute('aria-sort', 'ascending')
+    await expect(user).toHaveURL(sortedBy('asc'))
+    // The guide's row is now below every value's, perhaps out of sight, where a long list draws no rows
+    await expect.poll(() => ours([zinc[0]!, anvil[0]!])).toEqual([zinc, anvil])
+    await resetColumns('Recent Documents')
+  })
+
+  await test.step('the documents gone again', async () => {
+    // Its value while its Class has the property: a hidden one isn't cleared by an empty value
+    await patchProperties(filed.guide, { docclass: names.invoices })
+    for (const docNumber of Object.values(filed)) await dropDocument(docNumber)
     expect(await stored()).toMatchObject({ classes: [names.invoices], heldByClass: { [names.invoices]: 1 }, hiddenClearable: 0 })
   })
 })

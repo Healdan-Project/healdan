@@ -41,8 +41,8 @@ Holding Space down doesn't open and close Quick Look over and over.
 - **The list beside the pane has columns of its own,** **Title**, **Doc #** and **Edit Date** at first, so it fits.
   Choose others as in any list (see [The List's Columns](../../getting-started/getting-around/#the-lists-columns)):
   every list beside the pane shows the ones you choose, except a column it doesn't have, which it leaves out: **Last
-  Used** is only in Recent's lists, and **Computer** and **Checked Out** only in **Checked Out to Me**. The list's usual
-  columns come back when you close it.
+  Used** is only in Recent's lists, **Computer** and **Checked Out** only in **Checked Out to Me**, and a property your
+  firm keeps to some Classes isn't in a folder of another. The list's usual columns come back when you close it.
 - **With no document selected,** the pane waits for you to select one.
 
 ## What's Shown

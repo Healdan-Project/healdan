@@ -20,6 +20,9 @@ and the main area lists its documents, as a folder's list does, with their **Tit
 - **Newest change first,** worked out each time you open the folder. No column heading is marked while the list is in
   this order.
 - **Click a column's heading** to sort by it instead, and click it again to sort the other way.
+- **Choose the columns** as in any list, your firm's own properties among them, whatever Class they're for. A search
+  folder shares its columns with the folders whose Class has none of its own, so a change here shows there too. See
+  [The List's Columns](../../getting-started/getting-around/#the-lists-columns).
 - **At most 1,000 documents.** The count above the list says how many there are.
 
 ## What a Search Folder Shows

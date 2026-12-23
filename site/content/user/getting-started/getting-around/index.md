@@ -120,13 +120,16 @@ choose which columns show, and in what order.
   and gets **Move Up** and **Move Down** arrows at its end. You can also drag a shown column by its row, or press Alt
   (Option on a Mac) with the Up or Down key while the focus is on the column. **Reset to Default** puts the list's usual
   columns back. Changes apply at once, and Esc closes the panel.
-- **Your firm's own properties can be columns** in a folder's list, such as an Invoice No in a folder of invoices. The
-  panel lists them under **Properties**, at the end of **More Columns**: those your firm added that apply to the folder's
-  Class (see [Properties for Some Classes](../../working-with-matters/properties/#properties-for-some-classes)). They show,
-  move, resize and sort as the other columns do, and a date sorts newest first at its first click. The cell is blank for a
-  folder, for a document with no value, and for a document of a Class that doesn't have the property; sorted by the
-  column, those documents come last either way. Only folders offer them: search results, a search folder and the
-  other lists don't.
+- **Your firm's own properties can be columns** in every list of documents, such as an Invoice No in a folder of
+  invoices. The panel lists them under **Properties**, at the end of **More Columns**. They show, move, resize and sort
+  as the other columns do, and a date sorts newest first at its first click. The cell is blank for a folder, for a
+  document with no value, and for a document of a Class that doesn't have the property; sorted by the column, those
+  documents come last either way.
+  - **A folder** offers the properties that apply to its Class (see
+    [Properties for Some Classes](../../working-with-matters/properties/#properties-for-some-classes)).
+  - **A list whose documents come from many places** offers them all: search results, **Recent Documents**, **Recent
+    Emails**, **Checked Out to Me**, a search folder and the page a doc # opens. A property kept to some Classes has
+    their names beside its own in the panel.
 - **They can filter the folder's list too.** Open **Filters**, the funnel, and under **Properties** each has a row that
   opens to its control, whether or not it's a column in the list. So a folder of invoices can show one supplier's, or
   those of 500 or more. A search offers them too, by the Classes you tick: see
@@ -157,13 +160,14 @@ for its column, such as a **To** with many recipients, ends in an ellipsis: poin
 
 Each kind of list keeps its own columns: a folder's, a **Documents**, **Emails** or **Docs & Emails** search's, Recent
 Documents', Recent Emails' and Checked Out to Me's are chosen apart, and the page a doc # opens has a **Documents**
-search's. The **Emails** search and **Recent Emails** start with **Title**, **Doc #**, **Matter**, **From** and
+search's. A search folder shares its columns with the folders whose Class has none of its own, so a column you choose in
+one shows in the others too, where they offer it. The **Emails** search and **Recent Emails** start with **Title**, **Doc #**, **Matter**, **From** and
 **Sent**, and **Recent Emails** then **Last Used**. Once you've chosen a list's columns, it keeps your choice, and a
 column Healdan adds later waits under **More Columns** for you to tick it; a list whose columns you've only resized
 still takes its kind's default columns, a new default included. The other lists keep the widths you give their
 columns, each kind its own. The list beside the reading pane, which keeps **Title**, **Doc #** and **Edit Date** at
 first, has a layout of its own too, whichever list it's showing; a column you choose there that a list doesn't have,
-such as **Last Used** beside a folder, is left out of that list.
+such as **Last Used** beside a folder, or a property that doesn't apply to the folder's Class, is left out of that list.
 They're kept in this browser, so another browser or computer starts from the defaults, and so does this one if you
 clear the browser's data.
 

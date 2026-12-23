@@ -5,7 +5,7 @@ Design, 2026-12-23. Stage three of list columns by Class, piece two, first part.
 Piece one (`2026-12-22-property-filters-design.md`, cited as "piece one") let a folder's list be filtered by its Class's
 custom properties. The owner chose on 2026-12-23 to start piece two with the same filters on search results. Two things
 stay for later designs of their own: the search box finding a property's value, and property columns in lists that mix
-Classes. Search-folder rules (Healdan-Project/healdan#308) are piece three.
+Classes (now `2026-12-24-property-columns-mixed-lists-design.md`). Search-folder rules (Healdan-Project/healdan#308) are piece three.
 
 ## 1. Why
 
@@ -28,7 +28,8 @@ which properties a search offers.
 **Non-goals**
 
 - The search box matching a property's value. Later, its own design.
-- Property columns, or a sort by a property, in search results, a matter's list, Recent or Checked Out. Later.
+- Property columns, or a sort by a property, in search results, a matter's list, Recent or Checked Out. Since designed in
+  `2026-12-24-property-columns-mixed-lists-design.md`.
 - A search folder's rows. Piece three.
 - The folders, matters and clients scopes, which take no filters today.
 
@@ -100,7 +101,8 @@ check an address before it searches:
 - **The limit of ten** counts offered properties only.
 
 The filters narrow the hits the way the built-in filters do, in the same query, before the page is cut and the total
-counted. The search's `sort` takes no `p.` id, as today.
+counted. The search's `sort` takes no `p.` id, as today. (It does since
+`2026-12-24-property-columns-mixed-lists-design.md` §5.3.)
 
 ### 5.3 The Counts
 

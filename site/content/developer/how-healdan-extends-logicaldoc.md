@@ -545,10 +545,15 @@ Source](../building-from-source/#running-the-war-outside-docker).
     - **A folder's list asks it for each document's own Class.** `PropertyScope.columnsFor` gives the properties a Class's
       lists can show, each a `PropertyColumn` (`id`, `name`, `label`, `type`, `list`), and `columnsForEach` those of many
       Classes in one read. `DocumentPropertyValues` (`listing`) reads a page's values, one query for each 500 documents,
-      and leaves out the hidden ones. `ListingQuery.sortedBy` sorts a folder's documents by a property, for
-      `FolderListing.page` of a folder alone: a list of ids takes it as no sort. That sort asks the rule in SQL, with the
-      condition `PropertyScope.condition` writes, so a hidden value sorts as none. It must agree with `covers`, which
-      answers in Java: change them together (`PropertyScopeTest#testTheConditionAgreesWithCovers`).
+      and leaves out the hidden ones. `ListingQuery.sortedBy` sorts by a property, in `FolderListing.page` of a folder and
+      over a list of ids alike. That sort asks the rule in SQL, with the condition `PropertyScope.condition` writes, so a
+      hidden value sorts as none. It must agree with `covers`, which answers in Java: change them together
+      (`PropertyScopeTest#testTheConditionAgreesWithCovers`).
+    - **A list that mixes Classes offers every property** that applies to at least one: `PropertyScope.allOffered`, an
+      `OfferedColumns` whose `limited` is always false. Search, Recent, the check-outs and a search folder read their rows'
+      values as a folder does. A search folder's `page` and a search's `sortedPage`, over ids, sort by one with the
+      folder's own SQL. `FolderListing` doesn't check that the list offers the property, so the caller drops one it
+      doesn't: sorted by, a property marked hidden would give away something of its values.
     - **A folder's filters ask it the same way.** `ListingQuery.withProperties` takes a `PropertyFilter` (`listing`) for
       each property filtered: ticks and none, a text, or a range of numbers or days, as its kind takes.
       `FolderListing` gives each a join of its own on the property's values, with the Class condition on the join, so a
