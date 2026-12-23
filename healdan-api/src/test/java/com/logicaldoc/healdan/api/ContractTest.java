@@ -58,6 +58,24 @@ public class ContractTest {
 				json(200, page.formatted(hit, "").replace(", \"total\": 1", ""))));
 	}
 
+	/** A property's Classes are left out when it applies to every Class, never null or empty */
+	@Test
+	public void testTheColumnsASearchOffers() {
+		String path = "/api/v1/properties/columns";
+		String answer = """
+				{"columns": [{"id": "p.supplier", "label": "Supplier", "type": "string", "list": true%s}],
+				 "limited": true}""";
+
+		Contract.check("GET", path, json(200, answer.formatted("")));
+		Contract.check("GET", path, json(200, answer.formatted(", \"classes\": [\"Invoices\"]")));
+		assertThrows(AssertionError.class,
+				() -> Contract.check("GET", path, json(200, answer.formatted(", \"classes\": null"))));
+		assertThrows(AssertionError.class,
+				() -> Contract.check("GET", path, json(200, answer.formatted(", \"classes\": []"))));
+		assertThrows(AssertionError.class, () -> Contract.check("GET", path, json(200, "{\"columns\": []}")));
+		assertThrows(AssertionError.class, () -> Contract.check("GET", path, json(200, "{\"limited\": false}")));
+	}
+
 	@Test
 	public void testProblemsOnDescribedRoutesMustAgreeWithTheirStatusAndCode() {
 		String problem = """

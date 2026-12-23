@@ -14764,6 +14764,16 @@ components:
         list:
           type: boolean
           description: Whether it is a List, whose value is one of its options, rather than a Text
+        classes:
+          type: array
+          minItems: 1
+          description: |
+            Never in the admin API's answers. In `openapi.yaml`'s
+            `listPropertyColumns`, only for a property
+            limited to Classes: the Classes it applies to. Left out for one
+            that applies to every Class
+          items:
+            type: string
     PropertyColumns:
       type: object
       description: A Class's list columns

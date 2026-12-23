@@ -3,6 +3,8 @@
 
 package com.logicaldoc.healdan.api;
 
+import static org.junit.Assert.assertEquals;
+
 import java.io.File;
 import java.io.IOException;
 import java.sql.SQLException;
@@ -20,6 +22,8 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockServletConfig;
 import org.springframework.mock.web.MockServletContext;
 
+import com.logicaldoc.core.document.Document;
+import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.core.security.Client;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
@@ -213,6 +217,17 @@ public abstract class ApiTestCase extends AbstractHealdanTestCase {
 			if (name.startsWith(UPLOAD_PREFIX) || name.startsWith("cos") && name.endsWith("tmp"))
 				files.add(name);
 		return files;
+	}
+
+	/** Sets one column of a property's row as it is stored, adding the row if the document has none */
+	protected void value(Document document, String name, Attribute.Type type, String column, Object value) {
+		jdbc().update("""
+				insert into ld_document_ext (ld_docid, ld_name, ld_mandatory, ld_type, ld_editor, ld_position,
+				                             ld_hidden, ld_readonly, ld_multiple)
+				values (?, ?, 0, ?, 0, 0, 0, 0, 0) on conflict (ld_docid, ld_name) do nothing
+				""", document.getId(), name, type.ordinal());
+		assertEquals(1, jdbc().update("update ld_document_ext set %s = ? where ld_docid = ? and ld_name = ?"
+				.formatted(column), value, document.getId(), name));
 	}
 
 	/**

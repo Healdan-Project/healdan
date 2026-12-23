@@ -234,9 +234,8 @@ public class FolderResource {
 	 */
 	private static List<PropertyColumn> offered(Filters filters, MultivaluedMap<String, String> query,
 			FolderView view) throws PersistenceException {
-		boolean asked = filters.propertySort() != null || !filters.propertyFacets().isEmpty()
-				|| query.keySet().stream().anyMatch(name -> name.startsWith(PropertyScope.COLUMN_PREFIX));
-		return asked && hasClass(view) ? PropertyScope.get().columnsFor(docClass(view)) : List.of();
+		return filters.namesAProperty(query) && hasClass(view) ? PropertyScope.get().columnsFor(docClass(view))
+				: List.of();
 	}
 
 	/**
@@ -536,7 +535,7 @@ public class FolderResource {
 	 * @return the counts as the API shows them, by column id in the same order,
 	 *         each person with the name people know them by, as an Author
 	 */
-	private static Map<String, PropertyFacetView> propertyFacets(Map<String, PropertyCounts> counts,
+	static Map<String, PropertyFacetView> propertyFacets(Map<String, PropertyCounts> counts,
 			List<PropertyColumn> properties) throws PersistenceException {
 		Map<Long, String> names = displayNames(
 				counts.values().stream().flatMap(count -> count.users().values().stream()).toList());

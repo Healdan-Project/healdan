@@ -43,6 +43,7 @@ import com.logicaldoc.healdan.api.model.HoldView;
 import com.logicaldoc.healdan.api.model.MatterRef;
 import com.logicaldoc.healdan.api.model.MatterView;
 import com.logicaldoc.healdan.api.model.PropertyColumnView;
+import com.logicaldoc.healdan.api.model.PropertyColumnsView;
 import com.logicaldoc.healdan.api.model.StoreRef;
 import com.logicaldoc.healdan.api.model.UserRef;
 import com.logicaldoc.healdan.api.model.UserView;
@@ -58,6 +59,7 @@ import com.logicaldoc.healdan.matter.FolderPosition;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.matter.MatterDisplay;
 import com.logicaldoc.healdan.matter.MatterLocator;
+import com.logicaldoc.healdan.profile.OfferedColumns;
 import com.logicaldoc.healdan.profile.PropertyColumn;
 import com.logicaldoc.healdan.security.AccessChecks;
 import com.logicaldoc.healdan.token.DeviceHolds;
@@ -247,8 +249,22 @@ public final class ApiViews {
 	 * @return them as the API shows them, each {@code type} the word a property's form field has
 	 */
 	public static List<PropertyColumnView> propertyColumns(List<PropertyColumn> columns) {
-		return columns.stream().map(column -> new PropertyColumnView(column.id(), column.label(),
-				PropertyValues.typeName(column.type()), column.list())).toList();
+		return columns.stream().map(column -> propertyColumn(column, null)).toList();
+	}
+
+	/**
+	 * @param offered the properties a search offers for some Classes
+	 * @return them as the API shows them, each with the Classes it's limited to
+	 */
+	static PropertyColumnsView offeredColumns(OfferedColumns offered) {
+		return new PropertyColumnsView(
+				offered.columns().stream().map(column -> propertyColumn(column.column(), column.classes())).toList(),
+				offered.limited());
+	}
+
+	private static PropertyColumnView propertyColumn(PropertyColumn column, List<String> classes) {
+		return new PropertyColumnView(column.id(), column.label(), PropertyValues.typeName(column.type()),
+				column.list(), classes);
 	}
 
 	/**
