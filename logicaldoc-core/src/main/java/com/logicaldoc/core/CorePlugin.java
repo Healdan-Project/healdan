@@ -68,11 +68,14 @@ public class CorePlugin extends LogicalDOCPlugin {
     @Override
     public void install() throws PluginException {
         try {
-            // Enable the aspects in the runlevels
+            // Enable the aspects in the runlevels. Healdan edit: only those context.properties doesn't set
             ContextProperties pbean = new ContextProperties();
             for (Aspect aspect : Aspect.values()) {
-                for (RunLevel level : RunLevel.values())
-                    pbean.setProperty("aspect.%s.%s".formatted(aspect.key(), level), "true");
+                for (RunLevel level : RunLevel.values()) {
+                    String key = "aspect.%s.%s".formatted(aspect.key(), level);
+                    if (!pbean.containsKey(key))
+                        pbean.setProperty(key, "true");
+                }
             }
 
             pbean.setProperty("threadpool.Email.type", DEFAULT);

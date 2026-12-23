@@ -375,16 +375,17 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
             user.setPasswordExpired(notify || requestorUserId == null || !requestorUserId.equals(userId));
 
             userDao.store(user, history);
-            if (notify)
-                notifyAccount(user, newPassword);
 
             // The password has been changed: invalidate all the other active
-            // sessions of that user
+            // sessions of that user. Healdan edit: before the email, which can fail
             List<String> activeSessions = SessionManager.get().getSessions().stream()
                     .filter(s -> s.getUserId() == userId && (session == null || !s.equals(session)))
                     .map(Session::getSid).toList();
             for (String activeSession : activeSessions)
                 SessionManager.get().kill(activeSession);
+
+            if (notify)
+                notifyAccount(user, newPassword);
 
             return new GUIValue("0", null);
         } catch (PasswordWeakException e) {
