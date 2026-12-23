@@ -1501,19 +1501,6 @@ public class SearchResourceTest extends ApiTestCase {
 		}
 	}
 
-	// A folder's list alone sorts by a property
-	@Test
-	public void testAPropertySortIsRefused() throws Exception {
-		CustomProperties.get().add("Invoice No", PropertyKind.TEXT, null, null, fx.admin());
-		String token = signIn(clerk);
-
-		for (String scope : new String[] { "documents", "emails", "all", "folders", "matters", "clients" }) {
-			ApiResponse response = get("/api/v1/search?q=x&sort=p.invoiceno&scope=" + scope).token(token).send();
-			assertEquals(scope + " " + response, 400, response.status());
-			assertEquals("bad-request", response.code());
-		}
-	}
-
 	@Test
 	public void testDocNumberCounts() throws Exception {
 		Document d = file("counted.docx", "Counted");

@@ -4,6 +4,7 @@
 package com.logicaldoc.healdan.api;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
@@ -93,6 +94,8 @@ public class FavoritesResourceTest extends ApiTestCase {
 		assertEquals(2, items.size());
 		assertEquals("folder", items.get(0).path("type").textValue());
 		assertEquals("document", items.get(1).path("type").textValue());
+		// Its custom properties' values are only on the lists with a Columns panel, and on the document's own answer
+		assertFalse(items.get(1).path("item").has("properties"));
 
 		// Adding again keeps one
 		assertEquals(addedFolder.json().path("id").asLong(),

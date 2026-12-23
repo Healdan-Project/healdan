@@ -49,8 +49,6 @@ import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.matter.MatterDAO;
 import com.logicaldoc.healdan.matter.MatterLocator;
 import com.logicaldoc.healdan.matter.MatterLocator.Located;
-import com.logicaldoc.healdan.profile.OfferedColumns;
-import com.logicaldoc.healdan.profile.PropertyColumn;
 import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.search.MatterSearch;
 import com.logicaldoc.healdan.security.AccessChecks;
@@ -113,10 +111,12 @@ public class SearchResource {
 	 * @param limit the most hits to return
 	 * @param within a folder to search inside, at any depth; only for the
 	 *        {@code folders} and {@code documents} scopes
-	 * @param sort what to sort the documents by, as a folder's are; in the
-	 *        folders, matters and clients scopes, one of their columns
-	 *        ({@link #SCOPE_SORTS}); none for the best hits first, or the
-	 *        search's own order
+	 * @param sort what to sort the documents by, as a folder's are: any
+	 *        property a column can show among them, whatever Classes are
+	 *        ticked ({@link Filters#sortedByAny}), and one that can't is as no
+	 *        sort and no order; in the folders, matters and clients scopes, one
+	 *        of their columns ({@link #SCOPE_SORTS}); none for the best hits
+	 *        first, or the search's own order
 	 * @param order {@code asc} or {@code desc}, with a sort
 	 * @param type the file kinds to keep ({@link Filters})
 	 * @param author the Authors to keep, by username
@@ -132,8 +132,9 @@ public class SearchResource {
 	 *        among them
 	 * @param uri the request's addresses, whose query names the property
 	 *        filters by column id ({@link Filters#properties}). The Classes
-	 *        {@code docClass} names decide which properties are offered
-	 *        ({@link PropertyScope#offeredFor}); the others are ignored
+	 *        {@code docClass} names decide which properties are offered to
+	 *        filter by and count ({@link PropertyScope#offeredFor}); the
+	 *        others are ignored
 	 * @return the hits as documents, folders or matters, best first; for the
 	 *         documents, emails and all scopes, how many there are, and the
 	 *         counts asked for
@@ -166,8 +167,8 @@ public class SearchResource {
 				zone, Clock.systemDefaultZone());
 		if (filters.foldersOnly())
 			throw ApiProblem.badRequest("A search's type is a file kind. Search the folders scope for folders.");
-		boolean namesAProperty = filters.namesAProperty(uri.getQueryParameters());
-		if (!documents && (filters.query().filtered() || !filters.facets().isEmpty() || namesAProperty))
+		boolean byProperty = filters.narrowsByAProperty(uri.getQueryParameters());
+		if (!documents && (filters.query().filtered() || !filters.facets().isEmpty() || byProperty))
 			throw ApiProblem.badRequest("Only the documents, emails and all scopes take filters and facets.");
 
 		Caller caller = Caller.current();
@@ -175,7 +176,7 @@ public class SearchResource {
 		String text = q.strip();
 		// Judged before anything is searched, by what the Classes ticked offer
 		Filters.OfProperties properties = filters.properties(uri.getQueryParameters(),
-				namesAProperty ? offered(filters) : List.of());
+				byProperty ? Filters.columns(PropertyScope.get().offeredFor(filters.query().classes())) : List.of());
 		try {
 			if (within != null && "store".equals(FolderResource.view(within, user).kind()))
 				throw ApiProblem.conflict("not-browsable",
@@ -206,12 +207,6 @@ public class SearchResource {
 		} catch (PersistenceException e) {
 			throw new IllegalStateException("Can't search", e);
 		}
-	}
-
-	/** @return the property columns a search with these filters offers, to filter by and count */
-	private static List<PropertyColumn> offered(Filters filters) {
-		return PropertyScope.get().offeredFor(filters.query().classes()).columns().stream()
-				.map(OfferedColumns.Offered::column).toList();
 	}
 
 	/**

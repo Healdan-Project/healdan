@@ -48,6 +48,7 @@ import com.logicaldoc.healdan.admin.properties.ClassColumns;
 import com.logicaldoc.healdan.admin.properties.ClassOptions;
 import com.logicaldoc.healdan.admin.properties.CustomProperties;
 import com.logicaldoc.healdan.profile.PropertyKind;
+import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRuleDAO;
 import com.logicaldoc.healdan.setting.HealdanSettings;
@@ -361,10 +362,9 @@ public class FolderResourceTest extends ApiTestCase {
 				String own = "folder".equals(item.path("type").textValue())
 						? "/api/v1/folders/" + item.path("id").asLong()
 						: "/api/v1/documents/" + item.path("docNumber").asLong();
-				// Only the folder's own answer carries its list columns, and only a list's row its properties' values
+				// Only the folder's own answer carries its list columns
 				JsonNode alone = get(own).token(token).send().json();
 				((ObjectNode) alone).remove(List.of("listColumns", "propertyColumns"));
-				((ObjectNode) item).remove("properties");
 				assertEquals(alone, item);
 			}
 		}
@@ -595,9 +595,6 @@ public class FolderResourceTest extends ApiTestCase {
 		assertEquals("{\"recipient\":\"Example Ltd\"}", rows.get("letter.docx").path("properties").toString());
 		// None is an empty map, not left out
 		assertEquals("{}", rows.get("bare.docx").path("properties").toString());
-		// The document's own answer has none
-		assertFalse(get("/api/v1/documents/" + invoice.getCustomId()).token(signIn(clerk)).send().json()
-				.has("properties"));
 	}
 
 	@Test
@@ -710,26 +707,58 @@ public class FolderResourceTest extends ApiTestCase {
 		assertEquals(names(base, token), names(base + "?sort=p." + number + "&order=desc", token));
 	}
 
-	@Test
-	public void testASearchFoldersRowsCarryNone() throws Exception {
-		String reference = property("Reference", PropertyKind.TEXT, null, null);
+	/** A search folder of every document of the last week */
+	private Folder searchFolder() throws Exception {
 		Folder search = fx.searchFolder(workspace, "Recent");
 		SearchFolderRuleDAO.get().save(new SearchFolderRule(search.getId(), 7, false, SearchFolderRule.Kind.ALL, null, null));
-		text(file("a.docx", "Docs"), reference, "2");
-		text(file("b.docx", "Docs"), reference, "1");
-		text(file("c.docx", "Docs"), reference, "3");
+		return search;
+	}
 
-		Map<String, JsonNode> rows = rows(search);
+	@Test
+	public void testASearchFoldersRowsCarryProperties() throws Exception {
+		String number = invoices();
+		String recipient = property("Recipient", PropertyKind.TEXT, null, List.of("Letters"));
+		for (Document document : List.of(file("invoice.docx", "Invoices"), file("letter.docx", "Letters"))) {
+			text(document, number, "INV-0042");
+			text(document, recipient, "Example Ltd");
+		}
+		file("bare.docx", "Invoices");
+
+		Map<String, JsonNode> rows = rows(searchFolder());
 
 		assertEquals(3, rows.size());
-		for (JsonNode row : rows.values())
-			assertFalse(row.has("properties"));
+		assertEquals("{\"invoiceno\":\"INV-0042\"}", rows.get("invoice.docx").path("properties").toString());
+		assertEquals("{\"recipient\":\"Example Ltd\"}", rows.get("letter.docx").path("properties").toString());
+		assertEquals("{}", rows.get("bare.docx").path("properties").toString());
+	}
 
-		// Nor does it sort by one: as with no sort and no order
+	@Test
+	public void testASearchFolderSortsByAProperty() throws Exception {
+		String number = invoices();
+		PropertyScope.get().set(property("Unused", PropertyKind.TEXT, null, List.of("Letters")), List.of());
+		text(file("a.docx", "Invoices"), number, "INV-2");
+		text(file("b.docx", "Invoices"), number, "inv-1");
+		text(file("c.docx", "Invoices"), number, "INV-3");
+		file("none.docx", "Invoices");
+		// Hidden, so it sorts as none
+		text(file("letter.docx", "Letters"), number, "INV-0");
 		String token = signIn(clerk);
-		String base = "/api/v1/folders/" + search.getId() + "/children";
-		for (String order : new String[] { "", "&order=desc" })
-			assertEquals(names(base, token), names(base + "?sort=p." + reference + order, token));
+		String base = "/api/v1/folders/" + searchFolder().getId() + "/children";
+		String sorted = base + "?sort=p." + number;
+
+		assertEquals(List.of("b.docx", "a.docx", "c.docx", "none.docx", "letter.docx"), names(sorted, token));
+		assertEquals(List.of("c.docx", "a.docx", "b.docx", "letter.docx", "none.docx"),
+				names(sorted + "&order=desc", token));
+		assertEquals(List.of("a.docx", "c.docx"), names(sorted + "&class=Invoices&offset=1&limit=2", token));
+		// It still ignores the property filters and counts
+		assertEquals(names(sorted, token), names(sorted + "&p." + number + "=inv-1", token));
+		assertFalse(get(sorted + "&facets=p." + number).token(token).send().json().has("facets"));
+
+		// One no list offers: as with no sort and no order
+		List<String> usual = names(base, token);
+		for (String stale : new String[] { "p.nosuch", "p.unused" })
+			for (String order : new String[] { "", "&order=desc" })
+				assertEquals(stale + order, usual, names(base + "?sort=" + stale + order, token));
 	}
 
 	/** Gives the document ACL rows of its own: Boss may read it, Clerk's group has a row without READ */

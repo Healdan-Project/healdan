@@ -27,6 +27,7 @@ import com.logicaldoc.healdan.listing.ListingQuery;
 import com.logicaldoc.healdan.listing.ListingQuery.Edited;
 import com.logicaldoc.healdan.listing.ListingQuery.Sort;
 import com.logicaldoc.healdan.listing.PropertyFilter;
+import com.logicaldoc.healdan.profile.OfferedColumns;
 import com.logicaldoc.healdan.profile.PropertyColumn;
 import com.logicaldoc.healdan.profile.PropertyScope;
 
@@ -44,8 +45,8 @@ import jakarta.ws.rs.core.MultivaluedMap;
  * @param facets the facets asked for, in {@link Facets#NAMES}' order
  * @param propertySort the id of the property column asked to sort by, such as
  *        {@code p.invoiceno}, or null. {@code query} then has the list's own
- *        order, neither sorted nor descending, as the list answers when the
- *        folder doesn't offer the property
+ *        order, neither sorted nor descending, as the list answers when it
+ *        doesn't offer the property
  * @param descending whether {@code order} is {@code desc}
  * @param propertyFacets the ids of the property columns whose counts are asked
  *        for, whether or not the folder or the search offers them
@@ -95,21 +96,13 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets, Stri
 	private static final Pattern DAY = Pattern.compile("(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}");
 
 	/**
-	 * As {@link #of(List, String, String, List, List, List, List, String, String, String, String, String, Clock, boolean)},
-	 * for a list that sorts by no property, as a search's
-	 */
-	static Filters of(List<String> type, String sort, String order, List<String> author, List<String> docClass,
-			List<String> client, List<String> matter, String edited, String from, String to, String facets,
-			String zone, Clock clock) {
-		return of(type, sort, order, author, docClass, client, matter, edited, from, to, facets, zone, clock, false);
-	}
-
-	/**
 	 * @param type {@code folder} for the subfolders alone, or the file kinds to
 	 *        keep
 	 * @param sort one of {@link #SORTS}, such as {@code title} or
-	 *        {@code matter}, or a property column's id where
-	 *        {@code propertySorts}; none for the list's own order
+	 *        {@code matter}, or a property column's id
+	 *        ({@link PropertyScope#isColumnId}), as {@code facets} may name;
+	 *        whether the list offers it is judged by {@link #sortedAmong} and
+	 *        {@link #sortedByAny}. None for the list's own order
 	 * @param order {@code asc} (the default) or {@code desc}
 	 * @param author the Authors' usernames
 	 * @param docClass the classes
@@ -127,15 +120,12 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets, Stri
 	 *        person's); none for the server's
 	 * @param clock what now is, for {@code edited}; its zone is the server's,
 	 *        which {@code zone} replaces
-	 * @param propertySorts whether {@code sort} may name a property column's id
-	 *        ({@link PropertyScope#isColumnId}), as {@code facets} may; whether
-	 *        there's such a property is the caller's to find out
 	 * @return the filters
 	 * @throws ApiProblem {@code 400 bad-request} for a value it doesn't take
 	 */
 	static Filters of(List<String> type, String sort, String order, List<String> author, List<String> docClass,
 			List<String> client, List<String> matter, String edited, String from, String to, String facets,
-			String zone, Clock clock, boolean propertySorts) {
+			String zone, Clock clock) {
 		Set<String> types = values(type, "type");
 		boolean foldersOnly = types.remove("folder");
 		for (String kind : types)
@@ -144,12 +134,12 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets, Stri
 						.formatted(String.join(", ", FileKinds.KINDS), kind));
 
 		Sort sorting = null;
-		String propertySort = propertySorts && PropertyScope.isColumnId(sort) ? sort : null;
+		String propertySort = PropertyScope.isColumnId(sort) ? sort : null;
 		if (StringUtils.isNotEmpty(sort) && propertySort == null) {
 			sorting = SORTS.get(sort);
 			if (sorting == null)
-				throw ApiProblem.badRequest("The sort can be %s%s, not %s.".formatted(String.join(", ", SORTS.keySet()),
-						propertySorts ? ", or a property column's id such as p.invoiceno" : "", sort));
+				throw ApiProblem.badRequest("The sort can be %s, or a property column's id such as p.invoiceno, not %s."
+						.formatted(String.join(", ", SORTS.keySet()), sort));
 		}
 		if (order != null && !"asc".equals(order) && !"desc".equals(order))
 			throw ApiProblem.badRequest("The order can be asc or desc, not %s.".formatted(order));
@@ -184,12 +174,37 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets, Stri
 
 	/**
 	 * @param query the request's query parameters
-	 * @return whether the request sorts by, filters by or counts a custom
-	 *         property, offered or not
+	 * @return whether the request filters by or counts a custom property,
+	 *         offered or not
 	 */
-	boolean namesAProperty(MultivaluedMap<String, String> query) {
-		return propertySort != null || !propertyFacets.isEmpty()
+	boolean narrowsByAProperty(MultivaluedMap<String, String> query) {
+		return !propertyFacets.isEmpty()
 				|| query.keySet().stream().anyMatch(name -> name.startsWith(PropertyScope.COLUMN_PREFIX));
+	}
+
+	/**
+	 * @param offered the columns the list offers
+	 * @return the query, sorted by the property asked for if it's among them.
+	 *         One that isn't, as from a bookmark made before its Class was
+	 *         unticked, sorts as if no sort and no order were given.
+	 */
+	ListingQuery sortedAmong(List<PropertyColumn> offered) {
+		return offered.stream().filter(column -> column.id().equals(propertySort)).findFirst()
+				.map(column -> query.sortedBy(column, descending)).orElse(query);
+	}
+
+	/**
+	 * As {@link #sortedAmong}, for a list whose documents come from anywhere,
+	 * which offers every property ({@link PropertyScope#allOffered}, asked
+	 * only when the sort is by one)
+	 */
+	ListingQuery sortedByAny() {
+		return propertySort == null ? query : sortedAmong(columns(PropertyScope.get().allOffered()));
+	}
+
+	/** @return the columns alone, without the Classes each is limited to */
+	static List<PropertyColumn> columns(OfferedColumns offered) {
+		return offered.columns().stream().map(OfferedColumns.Offered::column).toList();
 	}
 
 	/**

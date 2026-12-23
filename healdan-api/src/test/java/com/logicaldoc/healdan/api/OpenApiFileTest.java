@@ -311,18 +311,17 @@ public class OpenApiFileTest {
 	// A document list's sort takes exactly the names Filters takes, in its order
 	@Test
 	public void testListSortNamesEverySortTheListsTake() {
-		JsonNode names = tree(Contract.openApi()).at("/components/parameters/ListSort/schema/enum");
+		JsonNode names = tree(Contract.openApi()).at("/components/parameters/ListSort/schema/oneOf/0/enum");
 		assertTrue(names.isArray());
 		assertEquals(List.copyOf(Filters.SORTS.keySet()), texts(names));
 	}
 
-	// A folder's list takes those, or a property column's id
+	// Or a property column's id, in a folder's list and a search alike
 	@Test
-	public void testAFoldersSortIsThoseOrAPropertyColumn() {
+	public void testASortIsThoseOrAPropertyColumn() {
 		JsonNode components = tree(Contract.openApi()).path("components");
-		JsonNode either = components.at("/parameters/FolderListSort/schema/oneOf");
+		JsonNode either = components.at("/parameters/ListSort/schema/oneOf");
 		assertEquals(2, either.size());
-		assertEquals(components.at("/parameters/ListSort/schema"), either.get(0));
 		assertEquals(components.at("/schemas/PropertyColumn/properties/id/pattern"), either.get(1).path("pattern"));
 	}
 

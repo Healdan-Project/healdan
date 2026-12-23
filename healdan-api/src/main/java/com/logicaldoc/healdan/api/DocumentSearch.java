@@ -19,6 +19,7 @@ import com.logicaldoc.core.searchengine.SearchOptions;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.api.model.FacetsView;
 import com.logicaldoc.healdan.api.model.SearchPage;
+import com.logicaldoc.healdan.listing.DocumentPropertyValues;
 import com.logicaldoc.healdan.listing.Facets;
 import com.logicaldoc.healdan.listing.FolderListing;
 import com.logicaldoc.healdan.listing.ListedPage;
@@ -47,8 +48,9 @@ import com.logicaldoc.healdan.security.FolderReads;
  * ({@link ExtensionFilteredSearch#isWindowFull}), or the window is
  * {@code MAX_WINDOW}, which every page past it reads, the same each time.
  * <p>
- * <b>A column's order.</b> With a {@code sort}, the search reads one window of
- * {@code MAX_WINDOW}, and the readable hits that pass the filters are sorted
+ * <b>A column's order.</b> With a {@code sort}, a built-in column's or a
+ * custom property's ({@link Filters#sortedByAny}), the search reads one window
+ * of {@code MAX_WINDOW}, and the readable hits that pass the filters are sorted
  * and paged in SQL, as a folder's are ({@link FolderListing#sortedPage}).
  * <p>
  * <b>The counts</b> depend on the query alone: they are taken over the
@@ -69,13 +71,13 @@ final class DocumentSearch {
 	 */
 	static SearchPage run(Search search, SearchOptions options, User user, Filters filters,
 			Filters.OfProperties properties, Paging paging, Long within) throws SearchException, PersistenceException {
-		ListingQuery query = filters.query().withProperties(properties.filters());
+		ListingQuery query = filters.sortedByAny().withProperties(properties.filters());
 		ExtensionFilteredSearch fulltext = search instanceof ExtensionFilteredSearch f ? f : null;
 		// This widens the window itself
 		if (fulltext != null)
 			fulltext.setWidened(false);
 
-		boolean sorted = query.sort() != null;
+		boolean sorted = query.sort() != null || query.property() != null;
 		long pageEnd = (long) paging.offset() + paging.limit();
 		long window = sorted ? SearchResource.MAX_WINDOW
 				: Math.min(Math.max(pageEnd, SearchResource.FACET_WINDOW), SearchResource.MAX_WINDOW);
@@ -130,9 +132,10 @@ final class DocumentSearch {
 	private static List<Object> views(List<Long> ids, HitChecks checks, User user) throws PersistenceException {
 		List<Document> documents = checks.documents(ids);
 		ApiViews.RowReads rows = ApiViews.rows(documents);
+		Map<Long, Map<String, Object>> values = DocumentPropertyValues.get().of(ids);
 		List<Object> items = new ArrayList<>();
 		for (Document d : documents)
-			items.add(ApiViews.document(d, user, rows));
+			items.add(ApiViews.withProperties(ApiViews.document(d, user, rows), d, values));
 		return items;
 	}
 
