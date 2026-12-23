@@ -176,8 +176,13 @@ check "adds no column itself" test "$(quota_thresholds)" = 0
 echo "== 3c. Upgrading's SQL, and a column an older version left doesn't count"
 # Every PostgreSQL database was made by a version that had every change before it, so the quota thresholds go back
 # by this test's own SQL. Then each change the Install manual's Upgrading page lists under Changes to LogicalDOC's
-# Tables runs as the page gives it, the SQL it feeds psql, so the page's own change is what's tested. Until an
-# upstream sync adds one, the page lists none, and that part only says so.
+# Tables runs as the page gives it, the SQL it feeds psql, so the page's own change is what's tested: on a database
+# without ld_document_lock, which upstream sync #436 brought, and again on one that has it. What it makes must be what
+# LogicalDOC's script makes.
+lock_table() {
+  db_sql "select column_name, data_type, character_maximum_length, is_nullable, column_default from information_schema.columns where table_schema = current_schema() and table_name = 'ld_document_lock' order by ordinal_position"
+  db_sql "select pg_get_constraintdef(oid) from pg_constraint where conrelid = to_regclass('ld_document_lock') order by 1"
+}
 adds=
 for q in $QUOTA_THRESHOLDS; do adds="${adds:+$adds, }add column if not exists ld_${q}quotathr int"; done
 db_sql "alter table ld_tenant $adds"
@@ -186,11 +191,16 @@ upgrade_sql=$(awk '/^## / { on = ($0 == "## Changes to LogicalDOC'"'"'s Tables")
   on && /psql.*<< *'"'"'?SQL'"'"'?$/ { sql = 1; next }
   on && sql && /^SQL$/ { sql = 0; print ""; next }
   on && sql' site/content/install/upgrading.md)
-if [ -z "$upgrade_sql" ]; then
-  echo "skipped: Upgrading lists no change to LogicalDOC's tables for PostgreSQL, so there's no SQL of its to run"
-else
-  check "Upgrading's SQL runs, and leaves what the database has" db_script <<<"$upgrade_sql"
-fi
+check "Upgrading's SQL is found" test -n "$upgrade_sql"
+lock_before=$(lock_table)
+check "ld_document_lock is there on a fresh database" test -n "$lock_before"
+db_sql "drop table ld_document_lock"
+out=$(init 2>&1) && rc=0 || rc=$?
+check "without ld_document_lock, exits 1" test "$rc" = 1
+check "names ld_document_lock" grep -q 'table ld_document_lock is missing\.' <<<"$out"
+check "Upgrading's SQL runs" db_script <<<"$upgrade_sql"
+check "it makes ld_document_lock as LogicalDOC's script does" test "$(lock_table)" = "$lock_before"
+check "it runs again, on a database that has the change" db_script <<<"$upgrade_sql"
 db_sql "alter table ld_tenant add column ld_leftover int"
 out=$(init 2>&1) && rc=0 || rc=$?
 check "exits 0" test "$rc" = 0
