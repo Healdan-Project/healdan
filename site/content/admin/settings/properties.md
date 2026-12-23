@@ -257,9 +257,10 @@ folder will show them. Each change is made at once, with no **Save**.
   person's changes for that Class are kept apart from then on. **Use Standard** brings their earlier columns and widths
   back to that Class's folders. So a layout on the Default Class, which most folders count as, changes most folder
   lists for everyone.
-- **Folders only.** The layouts apply to a folder's own list. Search results, **Recent Documents** and **Checked Out to
-  Me** mix Classes, and each keeps a layout of its own. A search folder uses the one a person has for folders whose Class
-  is on **Standard**, and a list beside the docked reading pane keeps the narrow layout every such list shares.
+- **Folders only.** The layouts apply to a folder's own list. Search results, **Recent Documents**, **Recent Emails** and
+  **Checked Out to Me** mix Classes, and each keeps a layout of its own. A search folder uses the one a person has for
+  folders whose Class is on **Standard**, and a list beside the docked reading pane keeps the narrow layout every such
+  list shares.
 - **The Class decides, not what the folder holds.** A folder of a Class with email columns shows them for a document
   of another Class too, with those cells empty.
 - **A property's column holds each document's own value.** It's empty for a folder, for a document with no value, and
@@ -268,10 +269,10 @@ folder will show them. Each change is made at once, with no **Save**.
   or not you give the Class a layout, and lists that mix Classes offer
   [every property](#columns-in-every-list).
 - **A column goes when its property does.** Untick the Class in the property's **Applies To**, or remove the property,
-  and its column leaves the lists of the Class's folders, for everyone. Lists that mix Classes go on offering it while it
-  applies to any Class. Tick the Class again and the column comes back
+  and its column leaves the lists of the Class's folders, for everyone. Tick the Class again and the column comes back
   to the layout where it was, unless you changed the layout in between: a change saves the columns as they're shown,
-  without it. A removed property's column doesn't come back.
+  without it. A removed property's column doesn't come back. Lists that mix Classes go on offering it while it applies
+  to any Class.
 - **A rename keeps the layout and removing a Class removes it.** Renaming a Class moves its layout to the new name. A
   person's own changes for the old name stay in their browser under it, so they start from the firm's layout again.
 - **Widths aren't set here.** Each person sizes their own columns, and the usual columns themselves stay as they are.

@@ -78,6 +78,14 @@ describe('createApi', () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/v1/search?q=a+b&type=pdf&type=docx&max=5')
   })
 
+  it('writes a boolean in a query as true or false', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(json([])))
+    await createApi().get('/v1/properties/columns', { all: true })
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/v1/properties/columns?all=true')
+    await createApi().get('/v1/properties/columns', { all: false })
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/v1/properties/columns?all=false')
+  })
+
   it('throws ApiError from a problem+json answer', async () => {
     fetchMock.mockResolvedValue(
       json({ type: 'x', title: 'Gone', status: 404, detail: 'No such folder', code: 'not-found' }, 404, 'application/problem+json'),

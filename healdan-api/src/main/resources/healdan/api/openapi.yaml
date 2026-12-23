@@ -5309,7 +5309,10 @@ components:
       type: object
       description: |
         A custom property that applies to a Class, as a column a list of that
-        Class's folders can show, or as a filter `search` offers
+        Class's folders can show, or as a filter `search` offers. A list whose
+        documents come from anywhere (a search, Recent, Checked Out, a search
+        folder) takes its columns in the same shape, as
+        `GET /v1/properties/columns?all=true` gives them
       additionalProperties: false
       required: [id, label, type, list]
       properties:

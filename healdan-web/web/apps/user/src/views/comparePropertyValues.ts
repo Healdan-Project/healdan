@@ -24,6 +24,9 @@ export function propertyKey({ type }: PropertyColumn, value: unknown): SortKey {
       const { username, displayName } = value as { username?: string; displayName?: string }
       return textKey(displayName || username)
     }
+    // A type this app doesn't know, from a later server
+    default:
+      return null
   }
 }
 

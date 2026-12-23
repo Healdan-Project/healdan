@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { describe, expect, it } from 'vitest'
-import { comparePropertyValues } from './comparePropertyValues'
+import { comparePropertyValues, propertyKey } from './comparePropertyValues'
 import type { PropertyColumn } from './propertyColumns'
 
 const of = (type: PropertyColumn['type']): PropertyColumn => ({ id: 'p.one', label: 'One', type, list: false })
@@ -35,5 +35,9 @@ describe('comparePropertyValues', () => {
   it('takes text and people the same but for case as equal', () => {
     expect(comparePropertyValues(of('string'), 'North', 'NORTH')).toBe(0)
     expect(comparePropertyValues(of('user'), person('a', 'Ann'), person('b', 'ANN'))).toBe(0)
+  })
+
+  it('gives a value of a type the app does not know no key, so it sorts with the empty ones', () => {
+    expect(propertyKey(of('colour' as PropertyColumn['type']), 'red')).toBeNull()
   })
 })

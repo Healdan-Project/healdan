@@ -1,6 +1,6 @@
 # Property Columns in Mixed Lists: Design
 
-Date: 2026-12-24. Status: for the owner's approval.
+Date: 2026-12-24. Status: approved by the owner, 2026-12-24.
 
 Stage three of custom properties, piece two, second part. It follows the property columns of a folder's list
 (`2026-12-21-properties-by-class-design.md` §6, called "the folder design" here), the folder's property filters
