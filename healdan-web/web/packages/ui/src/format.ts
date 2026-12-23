@@ -64,6 +64,14 @@ export function formatCount(count: number): string {
   return counts.format(count)
 }
 
+const numbers = new Intl.NumberFormat('en-US', { maximumFractionDigits: 20 })
+
+/** A decimal number written as text, grouped as a count is ("1,250.5"). It keeps digits that a JavaScript number would lose, up to 20 decimal places, and rounds to those. */
+export function formatNumber(number: string): string {
+  // Intl reads a number's text exactly; its type takes only what the compiler can see is one
+  return numbers.format(number as `${number}`)
+}
+
 const sizeUnits = ['B', 'KB', 'MB', 'GB', 'TB']
 
 /** A file's size in the units people read: "512 B", "209 KB", "1.4 MB" (1,024-based: KB, MB and GB, in en-US like the app's counts). */

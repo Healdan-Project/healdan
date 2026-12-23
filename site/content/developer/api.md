@@ -560,7 +560,8 @@ database, so a folder of thousands of documents answers as fast as a small one.
   browser's, so the days match the dates it shows. Without `zone` they're the server's, and one the server doesn't
   know is `400 bad-request`.
   Repeat a parameter for more than one value, `type=pdf&type=word`: any value passes, and the filters all apply
-  together. With any filter set, the list holds documents alone, and `total` counts the documents that pass.
+  together. With any filter set, a property's (below) included, the list holds documents alone, and `total` counts the
+  documents that pass.
 - **How many.** `total` counts the subfolders and the documents, and `documents` the documents alone, so a client
   can say "7 documents" without asking twice. With a filter set, or in a search folder, the two are the same.
 - **`type=folder`** still lists the subfolders alone, for a folder tree. It takes no filters or `facets`.
@@ -584,6 +585,48 @@ client, the own folder of any of its matters, or when nothing has that number an
 a document's own `matter` names its matter to anyone who can read the document. A value the
 filters don't take, such as `sort=colour` or `type=docx`, is `400 bad-request`.
 
+**Filtering by a custom property.** The list also takes a filter on each of the folder's `propertyColumns` (below). Its
+parameters are named by the column's `id`, so OpenAPI can't list them, and what they hold follows the property's kind:
+
+| Parameter | Kinds | Value |
+|---|---|---|
+| `p.<name>`, repeatable | a List, a Person, a Yes or No | an option's word; a username; `yes` or `no`. Any of them passes |
+| `p.<name>`, once | a Text | the text to find anywhere in the value, ignoring case, 200 characters at most |
+| `p.<name>.none`, once | a List, a Person, a Yes or No | `true`: a document with no value passes, beside those with a value asked for |
+| `p.<name>.min`, `p.<name>.max`, once each | a Number | a decimal number such as `1250.5`, with no exponent, 30 characters at most; both ends are included |
+| `p.<name>.from`, `p.<name>.to`, once each | a Date | a day in UTC such as `2026-03-01`, in the years 0001 to 9999; both are included |
+
+So `?p.supplier=Northgate%20Paper&p.supplier=Calder%20Freight&p.amount.min=500` lists either supplier's documents of 500 or
+more. The property filters apply together with the built-in ones and any `sort`. A value hidden from a document, as the
+property doesn't apply to its own Class, counts as none. An option the List doesn't have, or a username nobody has,
+matches nothing and isn't refused.
+
+- **What is refused.** `400 bad-request`, whose `detail` names the parameter: a value of the wrong form for the kind, or a
+  blank one; a parameter given twice that is taken once; a suffix the kind doesn't take, such as `.min` on a List; a range
+  that ends before it starts; and more than 10 properties at once. `type=folder` takes no property filter either.
+- **What is ignored.** A `p.` parameter of a property the folder doesn't offer, whatever it holds: the property was
+  removed, no longer applies to the folder's Class, or never existed. The list answers as if it weren't given, and it
+  doesn't count towards the 10, so an old bookmark still works. A search folder ignores every `p.` parameter.
+- **Counts.** `facets` also takes the `id` of a List, a Person or a Yes or No, as in `facets=type,p.supplier`, and answers
+  it in `facets.properties`, by `id`. `options` holds the values with documents, most first, then by value; a Person's has
+  a `displayName` too, the username when the person is no longer a user. `none` counts the documents with no value, and is
+  left out at 0. Each property's counts apply every filter but its own. An `id` the folder doesn't offer, or of another
+  kind, is ignored, as any is in a search folder, and when nothing else was asked for the answer has no `facets`. Any
+  other name is refused.
+
+```json
+"facets": {
+  "properties": {
+    "p.supplier": {
+      "options": [{ "value": "Northgate Paper", "count": 18 }, { "value": "Calder Freight", "count": 12 }],
+      "none": 3
+    }
+  }
+}
+```
+
+`GET /search` has none of these: it ignores a `p.` parameter, as any it doesn't know, and refuses a `p.` id in `facets`.
+
 **The columns a folder's list starts with.** `GET /folders/{id}`, and no other answer that holds a folder, carries
 `listColumns`: `{ "docClass", "columns" }`, both always there. A folder inside a matter and a matter's own folder have
 the Class they hold, or the Default Class where theirs is blank; `columns` is that Class's list columns, as an
@@ -595,14 +638,16 @@ internal name (`^p\.[a-z0-9]+$`). One whose property is gone, or no longer appli
 **The custom properties a folder's list can show.** The same answer, and no other, carries `propertyColumns`: the
 custom properties that apply to the folder's Class, in the profile's order, whether or not the Class has list columns
 of its own, and `[]` where there are none, in a Store and in a search folder. `type` is `string` (a List's too),
-`integer`, `decimal`, `date`, `boolean` or `user`. A property whose internal name isn't small letters and digits alone,
+`integer`, `decimal`, `date`, `boolean` or `user`, and `list` is `true` for a List, so a client can tell it from a Text and
+offer its options to tick. A property whose internal name isn't small letters and digits alone,
 as LogicalDOC's editor could once make, isn't among them, and nor is one that editor marked hidden, whose values no
 document's `properties` have either.
 
 ```json
 "propertyColumns": [
-  { "id": "p.invoiceno", "label": "Invoice No", "type": "string" },
-  { "id": "p.amount", "label": "Amount", "type": "decimal" }
+  { "id": "p.invoiceno", "label": "Invoice No", "type": "string", "list": false },
+  { "id": "p.supplier", "label": "Supplier", "type": "string", "list": true },
+  { "id": "p.amount", "label": "Amount", "type": "decimal", "list": false }
 ]
 ```
 

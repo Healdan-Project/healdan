@@ -5,11 +5,16 @@ import { createMemoryHistory } from '@tanstack/react-router'
 import { describe, expect, it } from 'vitest'
 import { createAppRouter } from '../router'
 import { zone } from '../test/fakeApi'
+import type { PropertyColumn } from './propertyFilters'
 import { activeCount, filterParams, filterSearch, noFilters, readFilters } from './useFilters'
+
+const SUPPLIER: PropertyColumn = { id: 'p.supplier', label: 'Supplier', type: 'string', list: true }
+const AMOUNT: PropertyColumn = { id: 'p.amount', label: 'Amount', type: 'decimal', list: false }
 
 describe('readFilters', () => {
   it('reads each filter from the address, the repeated ones as lists', () => {
     expect(readFilters({ type: ['pdf', 'word'], author: ['pnair'], class: ['Docs'], client: ['998'], matter: ['998.1'], edited: '7d' })).toEqual({
+      ...noFilters,
       type: ['pdf', 'word'],
       author: ['pnair'],
       class: ['Docs'],
@@ -44,8 +49,19 @@ describe('readFilters', () => {
 
 describe('activeCount and filterParams', () => {
   it('counts each kind of filter once, however many values it has, and the edit date once', () => {
-    expect(activeCount(noFilters)).toBe(0)
-    expect(activeCount({ ...noFilters, type: ['pdf', 'word'], author: ['pnair'], from: '2026-11-01', to: '2026-11-09' })).toBe(3)
+    expect(activeCount(noFilters, [])).toBe(0)
+    expect(activeCount({ ...noFilters, type: ['pdf', 'word'], author: ['pnair'], from: '2026-11-01', to: '2026-11-09' }, [])).toBe(3)
+  })
+
+  it('counts each property the folder offers once, and none it does not', () => {
+    const properties = { 'p.supplier': { values: ['A', 'B'], none: true }, 'p.amount': { min: '1', max: '2' }, 'p.gone': { values: ['x'] } }
+    expect(activeCount({ ...noFilters, type: ['pdf'], properties }, [SUPPLIER, AMOUNT])).toBe(3)
+  })
+
+  it("sends the properties' filters, which are read only for a folder that offers them", () => {
+    const search = { 'p.supplier': ['A', 'B'], 'p.amount.min': '500', 'p.gone': ['x'] }
+    expect(filterParams(readFilters(search, [SUPPLIER, AMOUNT]))).toEqual({ 'p.supplier': ['A', 'B'], 'p.amount.min': '500', zone })
+    expect(readFilters(search).properties).toEqual({})
   })
 
   it("gives the API's query, with repeated values as lists and nothing for what is unset", () => {
@@ -68,5 +84,13 @@ describe('the address', () => {
     // As a filter changes it, where it is: the Trash's sorts aren't a folder's, so a search kept whole is typed for any route
     await router.navigate({ to: '.', search: (prev) => ({ ...prev, from: '2026-11-01' }) })
     expect(router.history.location.search).toBe('?type=pdf&type=word&author=pnair&sel=10388&sort=author&order=desc&from=2026-11-01')
+  })
+
+  it("keeps the properties' filters and a sort by a property together, and drops a p. key of no property's form", async () => {
+    const router = await at('/folders/7?p.supplier=A&p.supplier=B&p.amount.min=500&p.supplier.none=true&p.Not-One=x&p.amount.colour=red&sort=p.due&order=desc')
+    await router.navigate({ to: '.', search: (prev) => ({ ...prev, sel: '10388' }) })
+    expect([...new URLSearchParams(router.history.location.search)].sort()).toEqual(
+      [['p.supplier', 'A'], ['p.supplier', 'B'], ['p.amount.min', '500'], ['p.supplier.none', 'true'], ['sort', 'p.due'], ['order', 'desc'], ['sel', '10388']].sort(),
+    )
   })
 })

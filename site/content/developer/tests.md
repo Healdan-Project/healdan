@@ -639,7 +639,12 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   checks a Class's layout: a property's column taken, refused for another Class, dropped from a read once the property no
   longer applies, back when it does, and gone after a save. `DocumentPropertyValuesTest` checks a page's values, each
   kind, the hidden ones left out and the queries counted, and `FolderListingTest` the sort by each kind, both ways, empty
-  and hidden values last. In `healdan-api`, `FolderResourceTest` checks `propertyColumns`, the rows' `properties` and the
+  and hidden values last. `PropertyFilterTest` checks a filter by each kind, None, text with `%` and `_` in it, a value
+  read by its property's type, a hidden value never matching, and two properties limited to different Classes filtered
+  together, and `PropertyCountsTest` the options' counts: none and hidden values, a property's own filter left out, and
+  only documents the person can read. In `healdan-api`, `FolderPropertyFiltersTest` checks each form of the `p.`
+  parameters, each refusal and what it names, the ten at most, what is ignored, a search folder ignoring them all, and
+  `facets.properties`. `FolderResourceTest` checks `propertyColumns`, the rows' `properties` and the
   sort, a stale one among them, `SearchResourceTest` that a search refuses one, and `AdminPropertiesResourceTest` the
   Classes' `propertyColumns` and a layout that holds one.
 
@@ -1391,12 +1396,18 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     property under **Properties of** that Class, and not offered to the second, and ticks it; and `webuser` sees both
     values in the folder, sorts by the heading both ways, and, with the first document given the second Class in **Edit
     Properties**, finds its cell empty and last either way, then full again once the Class is changed back. That test
-    ends by clearing the layout, removing the second document and taking the folder's Class off. The admin then ticks
+    ends by clearing the layout, removing the second document and taking the folder's Class off. The next test is of the
+    filters (property filters spec §6): with a List property added for the first Class and four documents in the folder, one of
+    them given the second Class since, `webuser` opens **Filters**, reads the options' counts, the hidden value under
+    **None**, and ticks an option, which narrows the list, shows a chip and says "2 of 4 documents"; a reload keeps it, and
+    the row starts open; part of an invoice number typed in the Text row narrows the list further; with the List's chip
+    removed, the text alone still doesn't find the second Class's document, which holds the same number, hidden; and
+    **Clear All** brings all four back. It ends by removing the List property and the three documents. The admin then ticks
     the second Class in place of the first: **Edit…** says how many values that hides, the details show the value no
     more, **Edit…** offers no **Remove Property…**, and **Clear Hidden Values…** asks, removes the value and brings
     **Remove Property…** back, which removes the property. Last, the document is deleted and the Classes removed.
     `afterAll` does the same through the APIs, each step on its own whatever the run got to, the folder's Class first,
-    and deletes the run's folder. The property applies only to the run's Classes, so no other spec's form shows it.
+    and deletes the run's folder. Both properties apply only to the run's Classes, so no other spec's form shows them.
   - `admin-about.spec.ts` walks Stage 2's Indexing, About and Detail Levels (Admin app Stage 2 spec §6.1, §7.8, §7.9,
     §7.13). As `admin`, it finds **Indexing** and **About** under **Settings** after **Properties**; About shows the
     version the Dashboard's Server tile ends with, its two cards, read-only, and its three tabs, each in the address,

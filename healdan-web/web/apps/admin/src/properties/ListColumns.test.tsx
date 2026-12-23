@@ -88,8 +88,8 @@ async function openColumns(page = withLayout(), routes: Record<string, unknown> 
 }
 
 const invoiceColumns: A['PropertyColumn'][] = [
-  { id: 'p.invoiceno', label: 'Invoice No', type: 'string' },
-  { id: 'p.due', label: 'Due', type: 'date' },
+  { id: 'p.invoiceno', label: 'Invoice No', type: 'string', list: false },
+  { id: 'p.due', label: 'Due', type: 'date', list: false },
 ]
 
 /** The page with properties that apply to Pleadings alone, and the columns it has */

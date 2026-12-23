@@ -5,6 +5,8 @@ Date: 2026-12-21. Status: approved by the owner, 2026-12-21. The plan is
 Amended 2026-12-22 while building Part A: Clear Hidden Values (C5, §5.6), the write check's two cases (C4).
 Amended 2026-12-22 while building Part B: a search folder's rows and a property's sort (§5.5), what a layout's save stores
 (§5.5), `PropertyScope`'s questions for the columns (§5.2), a date's cell drawn as a day (§6).
+Stage three's first piece, filtering a folder's list by these properties, is
+`2026-12-22-property-filters-design.md`.
 
 This is stage two of list columns by Class (`2026-12-21-columns-by-class-design.md`, cited as "stage one"), designed
 with Healdan-Project/healdan#310.

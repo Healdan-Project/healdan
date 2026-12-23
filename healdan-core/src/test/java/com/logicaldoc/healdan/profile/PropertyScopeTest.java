@@ -214,11 +214,26 @@ public class PropertyScopeTest extends AbstractRulesTestCase {
 				for (String stored : Arrays.asList(null, "", "  ", " \t\n", "\u2003", "Invoice", "invoice", " Invoice",
 						"Letters", awkward)) {
 					MapSqlParameterSource params = new MapSqlParameterSource("stored", stored);
-					String condition = scope.condition(classes, "cast(:stored as text)", params);
+					String condition = scope.condition(classes, "cast(:stored as text)", params,
+							"classes");
 					assertEquals("%s in %s, %s by default".formatted(stored, classes, defaultClass),
 							scope.covers(classes, stored),
 							named.queryForObject("select " + condition, params, Boolean.class));
 				}
+		}
+	}
+
+	/** As two filters do, or a filter and the sort, in one query */
+	@Test
+	public void testTwoConditionsBindTheirOwnClasses() {
+		NamedParameterJdbcTemplate named = new NamedParameterJdbcTemplate(jdbc);
+		for (String stored : List.of("Invoice", "Letters", "Email")) {
+			MapSqlParameterSource params = new MapSqlParameterSource("stored", stored);
+			String first = scope.condition(List.of("Invoice"), "cast(:stored as text)", params, "first");
+			String second = scope.condition(List.of("Letters"), "cast(:stored as text)", params, "second");
+			assertEquals(stored, List.of("Invoice".equals(stored), "Letters".equals(stored)),
+					named.queryForObject("select %s, %s".formatted(first, second), params,
+							(rs, row) -> List.of(rs.getBoolean(1), rs.getBoolean(2))));
 		}
 	}
 

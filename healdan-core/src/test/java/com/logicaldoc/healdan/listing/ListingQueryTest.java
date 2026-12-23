@@ -9,10 +9,12 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Set;
 
 import org.junit.Test;
@@ -98,7 +100,31 @@ public class ListingQueryTest {
 		assertFalse(ListingQuery.of(null, false, 0, 10).sortedBy(amount, false).filtered());
 		assertNull(ListingQuery.of(Sort.TITLE, false, 0, 10).property());
 		// One order at a time
-		refused(() -> new ListingQuery(Sort.TITLE, false, null, null, null, null, null, null, 0, 10, amount));
+		refused(() -> new ListingQuery(Sort.TITLE, false, null, null, null, null, null, null, 0, 10, amount, null));
+	}
+
+	@Test
+	public void testPropertyFilters() {
+		PropertyColumn amount = new PropertyColumn("p.amount", "amount", "Amount", Attribute.Type.DOUBLE, false);
+		PropertyColumn reference = new PropertyColumn("p.reference", "reference", "Reference", Attribute.Type.STRING,
+				false);
+		PropertyFilter atLeast = PropertyFilter.numbers(amount, BigDecimal.TEN, null);
+		PropertyFilter contains = PropertyFilter.text(reference, "ref");
+		ListingQuery plain = ListingQuery.of(Sort.TITLE, false, 0, 10);
+		assertEquals(List.of(), plain.properties());
+		assertEquals(List.of(), plain.withProperties(null).properties());
+
+		ListingQuery filtered = plain.withProperties(List.of(atLeast, contains));
+		assertTrue(filtered.filtered());
+		assertEquals(List.of(contains), filtered.withoutProperty("p.amount").properties());
+		assertEquals(filtered, filtered.withoutProperty("p.other"));
+		assertFalse(filtered.withoutProperty("p.amount").withoutProperty("p.reference").filtered());
+
+		// Every other change keeps them
+		assertEquals(List.of(atLeast, contains),
+				filtered.withKinds(null).withAuthors(Set.of("abe")).withClasses(Set.of("Letters"))
+						.withClients(Set.of("998")).withMatters(Set.of("998.1")).withEdited(new Edited(TODAY, null))
+						.page(0, 1).sortedBy(amount, false).properties());
 	}
 
 	private static void refused(Runnable action) {

@@ -551,6 +551,14 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
       `FolderListing.page` of a folder alone: a list of ids takes it as no sort. That sort asks the rule in SQL, with the
       condition `PropertyScope.condition` writes, so a hidden value sorts as none. It must agree with `covers`, which
       answers in Java: change them together (`PropertyScopeTest#testTheConditionAgreesWithCovers`).
+    - **A folder's filters ask it the same way.** `ListingQuery.withProperties` takes a `PropertyFilter` (`listing`) for
+      each property filtered: ticks and none, a text, or a range of numbers or days, as its kind takes.
+      `FolderListing` gives each a join of its own on the property's values, with the Class condition on the join, so a
+      hidden value is no row, and so none. Each condition binds its Classes under a name of its own, which
+      `PropertyScope.condition` takes, so two filters and the sort, on properties limited to different Classes, don't share
+      a list. A value is read from the column of the type the profile gives the property, never the row's own.
+      `FolderListing.propertyCounts` groups the same join by value for the options' counts, with every filter but the
+      property's own. No table changes for it.
     - **Writing asks it in `PropertyInput.check`** (`healdan-api`), the one refusal (`not-for-class`), for the Class the
       object will have once the request is stored (`classAfter`). LogicalDOC's own routes and Healdan's listeners never
       refuse or remove a value for its Class.

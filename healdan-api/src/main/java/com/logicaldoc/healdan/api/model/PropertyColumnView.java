@@ -10,6 +10,7 @@ package com.logicaldoc.healdan.api.model;
  * @param label the name people see
  * @param type {@code string} (a List's too), {@code integer}, {@code decimal}, {@code date}, {@code boolean} or
  *        {@code user}, as {@link ProfileFieldView#type}
+ * @param list whether it's a List, whose {@code type} is a Text's
  */
-public record PropertyColumnView(String id, String label, String type) {
+public record PropertyColumnView(String id, String label, String type, boolean list) {
 }

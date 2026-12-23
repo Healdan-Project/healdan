@@ -19,11 +19,12 @@ interface Counted {
 
 /**
  * How many documents each option would leave, asked apart from the list (which pages and sorts) and only while Filters
- * are open. The last answer stays on screen while the next is asked for, so the options don't blank at each tick.
+ * are open. `openProperties` are the column ids of the open tick-list properties, counted in the same request. The last
+ * answer stays on screen while the next is asked for, so the options don't blank at each tick.
  */
-export function useFacets({ folderId, filters, enabled }: { folderId: number; filters: Filters; enabled: boolean }) {
+export function useFacets({ folderId, filters, openProperties, enabled }: { folderId: number; filters: Filters; openProperties: string[]; enabled: boolean }) {
   const api = useApi()
-  const params = { ...filterParams(filters), facets: folderFacets, limit: 1 }
+  const params = { ...filterParams(filters), facets: [folderFacets, ...openProperties].join(','), limit: 1 }
   return useQuery({
     queryKey: keys.facets(folderId, params),
     queryFn: () => api.get<Counted>(apiPath`/v1/folders/${folderId}/children`, params),

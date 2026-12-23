@@ -620,8 +620,8 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 				.json(property("Invoice No", "TEXT").with("classes", List.of("Letters"))).send());
 		JsonNode page = ok(post(CUSTOM).webSession(web).json(property("Amount", "NUMBER")).send()).json();
 
-		String amount = "{\"id\":\"p.amount\",\"label\":\"Amount\",\"type\":\"decimal\"}";
-		String number = "{\"id\":\"p.invoiceno\",\"label\":\"Invoice No\",\"type\":\"string\"}";
+		String amount = "{\"id\":\"p.amount\",\"label\":\"Amount\",\"type\":\"decimal\",\"list\":false}";
+		String number = "{\"id\":\"p.invoiceno\",\"label\":\"Invoice No\",\"type\":\"string\",\"list\":false}";
 		JsonNode classes = page.path("classes");
 		assertEquals(3, classes.size());
 		assertEquals("[" + amount + "]", classes.get(0).path("propertyColumns").toString());

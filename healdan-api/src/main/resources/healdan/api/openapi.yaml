@@ -3062,6 +3062,33 @@ paths:
         option would leave, over the documents the caller can read: each
         facet applies every filter but its own.
 
+        **Filtering by a custom property.** A property the folder offers
+        (`propertyColumns` in `getFolder`'s answer) is filtered by query
+        parameters named by its column id, `p.<name>`, which this document
+        can't list one by one. What it takes follows its kind, `type` and
+        `list` there:
+
+        | Parameter | Kinds | Value |
+        |---|---|---|
+        | `p.<name>`, repeatable | a List (`list` is true), `user`, `boolean` | An option's word; a username; `yes` or `no`. Any of them passes |
+        | `p.<name>`, once | a Text (`string`, `list` is false) | The text to find, ignoring case; 200 characters at most |
+        | `p.<name>.none`, once | a List, `user`, `boolean` | `true`: a document with no value passes too, or alone passes without `p.<name>` |
+        | `p.<name>.min`, `p.<name>.max`, once each | `integer`, `decimal` | A decimal number, such as `1250.5`, with no exponent; 30 characters at most. Both ends are included |
+        | `p.<name>.from`, `p.<name>.to`, once each | `date` | A day in UTC, such as `2026-03-01`, of the years 0001 to 9999. Both ends are included |
+
+        So `p.supplier=Northgate%20Paper&p.amount.min=500`. A value that is no
+        option, or a username nobody has, matches nothing. A value hidden
+        from a document, as the property doesn't apply to its Class, counts
+        as none. `400 bad-request`, naming the parameter: a value of the
+        wrong form or a blank one, one given twice that is taken once, a
+        suffix the kind doesn't take, a range that ends before it starts,
+        and more than 10 properties at once.
+
+        A `p.` parameter of a property the folder doesn't offer is ignored,
+        whatever it holds, and doesn't count towards the 10, so a bookmark
+        made before the property went still answers. A search folder ignores
+        them all.
+
         A Store gives `409 not-browsable` and lists nothing: find a matter by
         search, My Matters or Recent Matters.
       tags: [Folders]
@@ -3090,7 +3117,7 @@ paths:
         - $ref: '#/components/parameters/EditedFrom'
         - $ref: '#/components/parameters/EditedTo'
         - $ref: '#/components/parameters/EditedZone'
-        - $ref: '#/components/parameters/FacetsWanted'
+        - $ref: '#/components/parameters/FolderFacetsWanted'
         - $ref: '#/components/parameters/Offset'
         - $ref: '#/components/parameters/Limit'
       responses:
@@ -3912,6 +3939,21 @@ components:
       schema:
         type: string
         examples: ['type,author,class']
+    FolderFacetsWanted:
+      name: facets
+      in: query
+      required: false
+      description: |
+        The counts to add to the answer, as a comma list of `type`, `author`,
+        `class`, `client` and `matter`, and of the ids of the folder's
+        `propertyColumns` that are a List, a `user` or a `boolean`, such as
+        `p.supplier`. A `p.` id the folder doesn't offer, or of another kind,
+        is ignored, and so is any in a search folder; anything else is `400`.
+        Without it, or with only ids that are ignored, the answer has no
+        `facets`.
+      schema:
+        type: string
+        examples: ['type,author,p.supplier']
   securitySchemes:
     bearerAuth:
       type: http
@@ -5203,7 +5245,7 @@ components:
         A custom property that applies to a Class, as a column a list of that
         Class's folders can show
       additionalProperties: false
-      required: [id, label, type]
+      required: [id, label, type, list]
       properties:
         id:
           type: string
@@ -5218,6 +5260,9 @@ components:
           type: string
           enum: [string, integer, decimal, date, boolean, user]
           description: 'The type of its values, as `ProfileField.type`: a List is `string`'
+        list:
+          type: boolean
+          description: Whether it is a List, whose value is one of its options, rather than a Text
     ListColumns:
       type: object
       description: |
@@ -5769,6 +5814,13 @@ components:
           description: The matters, by client and matter number, such as `998.1`.
           items:
             $ref: '#/components/schemas/NamedFacetCount'
+        properties:
+          type: object
+          description: |
+            Only in `listFolderChildren`'s answer, when `facets` asked for
+            one: the custom properties, by column id, such as `p.supplier`.
+          additionalProperties:
+            $ref: '#/components/schemas/PropertyFacet'
         partial:
           type: boolean
           const: true
@@ -5778,6 +5830,42 @@ components:
             do, among the first 2,500 it read, when the engine has more than
             2,500. Left out when the counts cover every result, as a folder's
             always do.
+    PropertyFacet:
+      type: object
+      description: The counts of a custom property's options
+      additionalProperties: false
+      required: [options]
+      properties:
+        options:
+          type: array
+          description: Its values with documents, most first, then by value.
+          items:
+            $ref: '#/components/schemas/PropertyFacetOption'
+        none:
+          type: integer
+          minimum: 1
+          description: |
+            How many documents have no value, or one hidden from them, which
+            `p.<name>.none=true` finds. Left out when there are none.
+    PropertyFacetOption:
+      type: object
+      additionalProperties: false
+      required: [value, count]
+      properties:
+        value:
+          type: string
+          description: |
+            What `p.<name>` takes: a List's option, a username, or `yes` or
+            `no`.
+        displayName:
+          type: string
+          description: |
+            Only for a `user`: the person's name, to show; the username when
+            the person is no longer a user.
+        count:
+          type: integer
+          minimum: 1
+          description: How many documents it would leave.
     FacetCount:
       type: object
       additionalProperties: false
