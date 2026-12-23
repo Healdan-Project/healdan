@@ -26,9 +26,9 @@ public sealed class LoopbackReceiverTests : IAsyncLifetime
             await receiver.DisposeAsync();
     }
 
-    private LoopbackReceiver Start()
+    private LoopbackReceiver Start(TimeProvider? clock = null)
     {
-        var receiver = LoopbackReceiver.Start();
+        var receiver = LoopbackReceiver.Start(clock);
         _receivers.Add(receiver);
         return receiver;
     }
@@ -184,12 +184,18 @@ public sealed class LoopbackReceiverTests : IAsyncLifetime
     [Fact]
     public async Task TheWaitsTimeoutCoversTheRequestsThatArentTheAnswer()
     {
-        var receiver = Start();
+        // The wait's time passes only by hand, so it can't run out before a slow runner has answered the request.
+        var clock = new HandClock();
+        var receiver = Start(clock);
         var waiting = receiver.WaitAsync(Done, TimeSpan.FromMilliseconds(500), default);
+        clock.Advance(TimeSpan.FromMilliseconds(400));
 
         using (var other = await Get(new Uri(receiver.RedirectUri, "/favicon.ico")))
             Assert.Equal(HttpStatusCode.NotFound, other.StatusCode);
+        Assert.False(waiting.IsCompleted);
 
+        clock.Advance(TimeSpan.FromMilliseconds(100)); // what was left: the request didn't start the time again
+        Assert.Same(waiting, await Task.WhenAny(waiting, Task.Delay(Plenty)));
         await Assert.ThrowsAsync<TimeoutException>(() => waiting);
         await AssertRefused(receiver.RedirectUri);
     }
@@ -233,4 +239,64 @@ public sealed class LoopbackReceiverTests : IAsyncLifetime
 
     private static async Task AssertRefused(Uri address) =>
         await Assert.ThrowsAsync<HttpRequestException>(async () => (await Get(address)).Dispose());
+
+    /// <summary>A clock that stands still until <see cref="Advance"/>, whose one-shot timers fire only then.</summary>
+    private sealed class HandClock : TimeProvider
+    {
+        private readonly object _lock = new();
+        private readonly List<HandTimer> _timers = [];
+        private TimeSpan _now;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new HandTimer(this, () => callback(state));
+            timer.Change(dueTime, period);
+            return timer;
+        }
+
+        public void Advance(TimeSpan time)
+        {
+            List<HandTimer> due;
+            lock (_lock)
+            {
+                _now += time;
+                due = _timers.FindAll(t => t.Due <= _now);
+                _timers.RemoveAll(due.Contains);
+            }
+            foreach (var timer in due)
+                timer.Fire();
+        }
+
+        private sealed class HandTimer(HandClock clock, Action fire) : ITimer
+        {
+            public TimeSpan Due { get; private set; }
+
+            public void Fire() => fire();
+
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                lock (clock._lock)
+                {
+                    clock._timers.Remove(this);
+                    if (dueTime == Timeout.InfiniteTimeSpan)
+                        return true;
+                    Due = clock._now + dueTime;
+                    clock._timers.Add(this);
+                    return true;
+                }
+            }
+
+            public void Dispose()
+            {
+                lock (clock._lock)
+                    clock._timers.Remove(this);
+            }
+
+            public ValueTask DisposeAsync()
+            {
+                Dispose();
+                return ValueTask.CompletedTask;
+            }
+        }
+    }
 }
