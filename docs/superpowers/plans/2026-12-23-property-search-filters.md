@@ -26,7 +26,7 @@
 
 ## Review Focus
 
-1. A document with no Class stored: ticking the Default Class keeps it, counts it, and offers and matches the Default Class's limited properties, in a folder and in a search; with no Default Class set, nothing changes. (Task 1.)
+1. A document with no Class stored: ticking the Default Class keeps it, counts it, and offers and matches the Default Class's limited properties, in a folder and in a search; with the setting missing, the Default Class is `Docs`. (Task 1.)
 2. More hits than one chunk of ids (`FolderListing.MAX_IDS`): property counts add up across chunks, None and a Person's user included. (Task 2.)
 3. A filter left in the address after its Class is unticked, and a stale `p.gone=x`: the search answers 200, and ten valid filters beside it still do. (Task 3.)
 4. A sorted search (`sort=title`) with a property filter narrows as an unsorted one does. (Task 3.)
@@ -42,9 +42,9 @@
 
 **Interfaces:**
 - Consumes: `PropertyScope.isBlank(String sql)`, `PropertyScope.BLANK`, `BLANK_PARAM`; however `PropertyScope` reads the Default Class today (`classOf`).
-- Produces: no new signature. Behaviour (spec §4.1): with a Default Class set, the Class filter keeps a document whose stored Class is missing or blank when the Default Class is among the ticked Classes, and the Class counts add such documents to the Default Class's count.
+- Produces: no new signature. Behaviour (spec §4.1): the Class filter keeps a document whose stored Class is missing or blank when the Default Class is among the ticked Classes, and the Class counts add such documents to the Default Class's count.
 
-- [ ] **Step 1: Write the failing tests:** `testABlankClassIsFilteredAsTheDefaultClass` (ticking the Default Class keeps a blank and a missing one; ticking another Class doesn't), `testABlankClassIsCountedAsTheDefaultClass` (one count for the Default Class, the stored and the blank together), `testWithNoDefaultClassABlankClassIsSkipped` (both as before this change), each for a folder's page and for a list of ids.
+- [ ] **Step 1: Write the failing tests:** `testABlankClassIsFilteredAsTheDefaultClass` (ticking the Default Class keeps a blank and a missing one; ticking another Class doesn't), `testABlankClassIsCountedAsTheDefaultClass` (one count for the Default Class, the stored and the blank together), `testWithTheDefaultClassUnsetABlankClassIsDocs`, each for a folder's page and for a list of ids.
 - [ ] **Step 2: Run** `mvn -pl healdan-core test -Dtest='FolderListingTest,ClassFilterBlankTest'`. Expected: the new tests fail.
 - [ ] **Step 3: Implement.** The Class condition becomes "the stored word is ticked, or it is blank and the Default Class is ticked"; the Class count's blank group is added to the Default Class's.
 - [ ] **Step 4: Run** `mvn -pl healdan-core test -Dtest='FolderListingTest,ClassFilterBlankTest,PropertyFilterTest,PropertyCountsTest'`. Expected: all pass.

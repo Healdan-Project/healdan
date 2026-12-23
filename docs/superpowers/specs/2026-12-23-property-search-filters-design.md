@@ -69,7 +69,8 @@ its counts don't today: they skip such a document, so ticking the Default Class 
 very documents that hold their values. This design makes the two agree (the proposer's call, put to the owner with the
 design): in the Class filter and the Class counts, a document with no Class stored counts as the Default Class, by
 `PropertyScope`'s own blank test. This changes a folder's Class filter and counts as well as a search's, as they are one
-piece of code. Where no Default Class is set, nothing changes.
+piece of code. There is always a Default Class: where the setting is missing or blank it is `Docs`
+(`HealdanSettings.defaultClass()`), as `PropertyScope` already takes it (amended 2026-12-23 while building).
 
 ## 5. The API
 
@@ -164,7 +165,7 @@ would need before it is sent.
 
 - **Core:** the §4 lookup (no Class, one, several, a Class that's gone, a hidden attribute, an old-style name) and
   `limited`; counts over a list of ids, summed across chunks of ids, with hidden values under None; §4.1 in the Class
-  filter and counts, in a folder and over ids, with and without a Default Class.
+  filter and counts, in a folder and over ids, with the Default Class set and with the setting missing.
 - **API:** the new route; each parameter form on the search; a filter for an unticked Class's property ignored; the
   refusals; the other scopes' refusal; property counts with `partial`; the contract tests.
 - **Web:** the panel in Search with no Class, one and two ticked; the line; the Class names beside a limited property;
