@@ -703,6 +703,12 @@ test("a search shows a Class's property as a column, sorts by it, leaves another
   })
 
   const heading = grid(user).getByRole('columnheader', { name: names.property, exact: true })
+  /**
+   * Clicks the heading at the start of its name, not at the name's middle: this column is the list's last, whose 24-pixel
+   * edge, which resizes it, lies inside it before the Columns button, over the end of the name. The heading before has its
+   * edge over this one's first 12 pixels, so 14 is clear of both, even at a column's least width, 75.
+   */
+  const clickHeading = () => heading.click({ position: { x: 14, y: 17 } })
   const row = (name: string) => grid(user).getByRole('row', { name: escape(name) })
   const sortedBy = (order: 'asc' | 'desc') => (url: URL) => url.searchParams.get('sort') === column && url.searchParams.get('order') === order
   const panel = user.getByRole('dialog', { name: 'Columns' })
@@ -743,11 +749,11 @@ test("a search shows a Class's property as a column, sorts by it, leaves another
   })
 
   await test.step('a click on its heading sorts by it, and another the other way, the blank last in both', async () => {
-    await heading.getByText(names.property, { exact: true }).click()
+    await clickHeading()
     await expect(heading).toHaveAttribute('aria-sort', 'ascending')
     await expect(user).toHaveURL(sortedBy('asc'))
     await expect.poll(() => cellsOf(column)).toEqual([zinc, anvil, guide])
-    await heading.getByText(names.property, { exact: true }).click()
+    await clickHeading()
     await expect(heading).toHaveAttribute('aria-sort', 'descending')
     await expect(user).toHaveURL(sortedBy('desc'))
     await expect.poll(() => cellsOf(column)).toEqual([anvil, zinc, guide])
@@ -768,7 +774,7 @@ test("a search shows a Class's property as a column, sorts by it, leaves another
     await expect(row(anvil[0]!)).toBeVisible()
     await addColumn('Recent Documents')
     await expect.poll(async () => (await ours([zinc[0]!, anvil[0]!, guide[0]!])).sort()).toEqual([anvil, zinc, guide].sort())
-    await heading.getByText(names.property, { exact: true }).click()
+    await clickHeading()
     await expect(heading).toHaveAttribute('aria-sort', 'ascending')
     await expect(user).toHaveURL(sortedBy('asc'))
     // The guide's row is now below every value's, perhaps out of sight, where a long list draws no rows
