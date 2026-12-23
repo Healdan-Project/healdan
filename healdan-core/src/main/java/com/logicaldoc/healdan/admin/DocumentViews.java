@@ -139,6 +139,9 @@ public class DocumentViews {
 		history.setUser(user);
 		history.setSession(session);
 		history.setEvent(DocumentEvent.VIEWED);
+		// CE's EventCollector gives an announced row its document again before the row's transaction commits, which
+		// would write the current version over the one read. Nothing listens for it
+		history.setNotifyEvent(false);
 		if (fileVersion != null && !fileVersion.equals(document.getFileVersion())) {
 			// An earlier file: the version that made it, with the name it had then
 			history.setFileVersion(fileVersion);

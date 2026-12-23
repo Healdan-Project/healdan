@@ -375,6 +375,15 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
             user.setPasswordExpired(notify || requestorUserId == null || !requestorUserId.equals(userId));
 
             userDao.store(user, history);
+
+            // The password has been changed: invalidate all the other active
+            // sessions of that user. Healdan edit: before the email, which can fail
+            List<String> activeSessions = SessionManager.get().getSessions().stream()
+                    .filter(s -> s.getUserId() == userId && (session == null || !s.equals(session)))
+                    .map(Session::getSid).toList();
+            for (String activeSession : activeSessions)
+                SessionManager.get().kill(activeSession);
+
             if (notify)
                 notifyAccount(user, newPassword);
 
@@ -553,7 +562,7 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
                 guiUser.setDocuments(SequenceDAO.get().getCurrentValue("userdocs", user.getId(), user.getTenantId()));
                 guiUser.setQuotaThreshold(user.getQuotaThreshold());
                 guiUser.setTenant(getTenant(user.getTenantId()));
-                
+
                 ContextProperties config = Context.get().getConfig();
                 guiUser.setPasswordMinLenght(
                         config.getTenantInt(guiUser.getTenant().getName(), PasswordGenerator.PASSWORD_SIZE, 12));

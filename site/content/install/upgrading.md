@@ -280,12 +280,46 @@ Each change gives its SQL to `psql`, PostgreSQL's own client, in the `db` servic
 app's role, whose tables they are. If `DB_HOST` points at a PostgreSQL of your own (see
 [Supported Databases](../what-runs/#supported-databases)), run each change's SQL there instead, in Healdan's
 database, as that role. The stack's `db` then holds none of Healdan's tables, so a check there prints `0`, and a
-change fails with `relation "ld_tenant" does not exist`.
+change to one of its tables fails with `relation … does not exist`. The Document Locks change below would make its
+table there without a word, so check you're on the right server.
 
-**No change is listed yet.** Every PostgreSQL database was made by a version that already had every change before it:
-a new install's by its first start, and one moved from MariaDB by the move, which makes the tables as a new install of
-its version has them. An install still on MariaDB makes those it lacks before it moves: see
+Every change is listed here, the newest first. A database has the ones its first version already had: a new install's
+was made by its first start, and one moved from MariaDB by the move, which makes the tables as a new install of its
+version has them. An install still on MariaDB makes those it lacks before it moves: see
 [Changes to LogicalDOC's Tables Before That Version](../moving-from-mariadb/#changes-to-logicaldocs-tables-before-that-version).
+
+### Document Locks (December 2026)
+
+LogicalDOC adds a table, `ld_document_lock`, for locks that several servers can share. Healdan runs on one server and
+puts nothing in it, but the app checks for it as it starts. A database first made by an older version lacks it, and
+so does one moved from MariaDB. Without it, the app's log says
+`LogicalDOC's tables lack what this version needs: table ld_document_lock is missing`.
+
+Check whether the database has it:
+
+```bash
+docker compose exec -T db sh -c 'psql -At -U "$HEALDAN_DB_USER" -d "$HEALDAN_DB_NAME"' <<'CHECK'
+select count(*) from information_schema.tables where table_schema = current_schema() and table_name = 'ld_document_lock';
+CHECK
+```
+
+`1` means it's there, and there's nothing to do. `0` means it's missing, so make it:
+
+```bash
+docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$HEALDAN_DB_USER" -d "$HEALDAN_DB_NAME"' <<'SQL'
+create table if not exists ld_document_lock (
+  ld_docid bigint not null,
+  ld_owner varchar(100) not null,
+  ld_expires bigint default 0 not null,
+  ld_fence bigint default 0 not null,
+  primary key (ld_docid)
+);
+SQL
+```
+
+It prints `CREATE TABLE`. The check then prints `1`.
+
+### If the App Has Already Stopped
 
 If the new version has already tried to start without a change, it stopped, and its log says what the database
 lacks. Docker starts it again and again until it's there. Make the change the same way, the app stopped first, then

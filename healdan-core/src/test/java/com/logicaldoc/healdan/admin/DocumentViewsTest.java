@@ -27,6 +27,8 @@ import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.document.DocumentManager;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
+import com.logicaldoc.core.runtime.Aspect;
+import com.logicaldoc.core.runtime.RunLevel;
 import com.logicaldoc.core.security.Client;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
@@ -83,6 +85,8 @@ public class DocumentViewsTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void testAnOlderVersionIsRecordedAsTheVersionThatMadeItsFile() throws Exception {
+		// As on a server, where CE's EventCollector handles each row stored
+		RunLevel.current().setAspect(Aspect.EVENTSGATHERING, true);
 		Document d = file("brief.txt");
 		DocumentManager.get().checkout(d.getId(), fx.documentHistory(fx.admin()));
 		DocumentManager.get().checkin(d.getId(),
