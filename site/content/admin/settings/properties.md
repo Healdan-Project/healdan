@@ -271,8 +271,8 @@ folder will show them. Each change is made at once, with no **Save**.
 - **A column goes when its property does.** Untick the Class in the property's **Applies To**, or remove the property,
   and its column leaves the lists of the Class's folders, for everyone. Tick the Class again and the column comes back
   to the layout where it was, unless you changed the layout in between: a change saves the columns as they're shown,
-  without it. A removed property's column doesn't come back. Lists that mix Classes go on offering it while it applies
-  to any Class.
+  without it. A removed property's column doesn't come back. Lists that mix Classes go on offering a property
+  you unticked from one Class while it still applies to another.
 - **A rename keeps the layout and removing a Class removes it.** Renaming a Class moves its layout to the new name. A
   person's own changes for the old name stay in their browser under it, so they start from the firm's layout again.
 - **Widths aren't set here.** Each person sizes their own columns, and the usual columns themselves stay as they are.
