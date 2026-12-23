@@ -15,6 +15,7 @@ import { FilterChips } from '../filters/FilterChips'
 import { FiltersButton } from '../filters/FiltersButton'
 import { FiltersPanel } from '../filters/FiltersPanel'
 import { useAuthorNames } from '../filters/useAuthorNames'
+import { readPropertyFilters } from '../filters/propertyFilters'
 import { readFilters, useFilters } from '../filters/useFilters'
 import { useMatterNames } from '../filters/useMatterNames'
 import { usePeopleNames } from '../filters/usePeopleNames'
@@ -54,7 +55,8 @@ export function SearchView({ scope, q, sort, order }: SearchViewProps) {
   const navigate = useNavigate()
   // The properties a search offers go by the Classes ticked in the address. What takes the filters waits for them only while
   // the address holds a filter by a property (`waiting`); the panel and the chips draw the last ones until the next come.
-  const { class: classes } = readFilters(useSearch({ strict: false }))
+  const address: Record<string, unknown> = useSearch({ strict: false })
+  const { class: classes } = readFilters(address)
   const { offered, shown, limited, failed } = usePropertyColumns(classes, documents && text !== '')
   const { filters, drawn, active, waiting, change, remove, clear, clears } = useFilters(offered, { shown, failed, byClass: true })
   const asked = isScopeSort(scope, sort) ? { column: sort, direction: addressDirection(sort, order) } : undefined
@@ -109,9 +111,12 @@ export function SearchView({ scope, q, sort, order }: SearchViewProps) {
   const count: ListCount | undefined =
     results.isStale || !documents ? undefined : results.total !== undefined ? { documents: results.total } : results.totalAtLeast !== undefined ? { atLeast: results.totalAtLeast } : undefined
 
+  // The search runs without the address's filters by property when it can't be known which are offered. No chip shows them
+  // then, so the list says so, as the panel does.
+  const notApplied = failed && Object.keys(readPropertyFilters(address)).length > 0 ? t('filters.properties.notApplied') : undefined
   // The panel already says so at its end when there are no counts to show either; ones it had stay when asking again fails
   const unavailable = failed && !(facets.isError && !facets.data) ? t('filters.unavailable') : undefined
-  const note = limited && classes.length === 0 ? t('filters.properties.tickAClass') : unavailable
+  const note = limited && classes.length === 0 ? t('filters.properties.tickAClass') : (notApplied ?? unavailable)
 
   return (
     <section className={styles.withRegion} aria-labelledby={headingId}>
@@ -134,6 +139,11 @@ export function SearchView({ scope, q, sort, order }: SearchViewProps) {
               {documents && <SelectionActions document={selectedRow?.type === 'document' ? selectedRow : undefined} selected={organising.selected} />}
             </Toolbar>
             {documents && <FilterChips filters={drawn} authors={authors} clients={clients} matters={matters} columns={shown} people={people} onRemove={remove} onClear={clear} onEmpty={() => funnel.current?.focus()} />}
+            {notApplied && (
+              <p role="status" className={styles.notice}>
+                {notApplied}
+              </p>
+            )}
             <Table
               aria-labelledby={headingId}
               {...columns}

@@ -25,7 +25,8 @@ export interface OfferedProperties {
 
 /**
  * The custom properties a search offers with these Classes ticked (search property filters spec §5.1): those of every Class,
- * and the ticked ones' own. Each answer is kept for the session. Not `enabled`, as in a scope that takes no filters, it asks
+ * and the ticked ones' own. An answer stays fresh for the client's usual 30 seconds and no longer, as the server ignores a
+ * filter by a property an administrator has since taken away. Not `enabled`, as in a scope that takes no filters, it asks
  * nothing and offers none.
  */
 export function usePropertyColumns(classes: string[], enabled = true): OfferedProperties {
@@ -36,8 +37,6 @@ export function usePropertyColumns(classes: string[], enabled = true): OfferedPr
     queryKey: keys.propertyColumns(asked),
     queryFn: () => api.get<S['OfferedPropertyColumns']>('/v1/properties/columns', asked.length > 0 ? { class: asked } : {}),
     enabled,
-    staleTime: Infinity,
-    gcTime: Infinity,
     placeholderData: keepPreviousData,
   })
   if (!enabled) return { offered: NONE, shown: NONE, limited: false, failed: false }

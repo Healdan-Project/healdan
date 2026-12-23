@@ -115,13 +115,16 @@ that. Each property's counts apply every filter but its own.
   ticked and `limited` is true, a line under the rows says "Tick a Class to filter by its properties."; a firm with no
   property limited to a Class never sees it. When more than one Class is ticked, a row for a property
   limited to Classes names them beside its label, quietly, so a person sees why it narrows to those.
-- **Asking for the columns.** The app asks `GET /v1/properties/columns` with the address's `class` values, and keeps
-  each answer for the session as it keeps a folder's. The search itself doesn't wait for it unless the address holds a
+- **Asking for the columns.** The app asks `GET /v1/properties/columns` with the address's `class` values, and asks
+  again once an answer is 30 seconds old, on the next visit or a return to the window, as the server ignores a filter by a
+  property it no longer offers (amended 2026-12-23 in review; it was kept for the session). The search itself doesn't wait for it unless the address holds a
   `p.` key, in which case the search, its counts and the total wait, as a folder's list does (piece one §6.2).
 - **While the columns for a new set of Classes are asked for**, the rows of the last answer stay drawn, and the filters
   wait as they do before a folder has answered, so no `p.` key is dropped or sent on the strength of the old answer.
   **If the columns can't be had**, the search runs without the property filters, the panel says the properties are
-  unavailable in the words its counts use, and the address keeps its `p.` keys for the next try.
+  unavailable in the words its counts use, and the address keeps its `p.` keys for the next try. When the address holds
+  one, a line above the list and the panel both say instead that the filters by property aren't applied, as no chip shows
+  them then (amended 2026-12-23 in review).
 - **The Class list with a property filter set.** The Class counts apply every filter but Class, so with Invoice ticked
   and a filter on an Invoice-only property, the other Classes drop out of the list: they would leave no documents. That
   is the counts being right, and is left so. Two Classes' properties are reached by ticking both first.

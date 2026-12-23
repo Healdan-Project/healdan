@@ -1010,7 +1010,8 @@ A search's filters by property are the same rows, address and chips, in the Docu
 from, as the Classes ticked in the address decide them.
 
 - **The columns** come from `filters/usePropertyColumns.ts`, which asks `GET /v1/properties/columns` with those Classes,
-  sorted, and keeps each answer for the session. Its `offered` is the answer for exactly those Classes, undefined while
+  sorted. An answer is kept as any other is: once it's 30 seconds old it's asked for again, on the next visit or a return to
+  the window, as the server ignores a filter by a property it no longer offers. Its `offered` is the answer for exactly those Classes, undefined while
   it's asked for: `useFilters` reads and sends by it. Its `shown` is that or the last answer: the rows and chips are drawn
   by it, with `useFilters`' `drawn` filters, so what is open or being typed stays as a Class is ticked.
 - **The gate** is `waiting` again: while the address holds a `p.` key and `offered` is undefined, the results, their total
@@ -1018,7 +1019,8 @@ from, as the Classes ticked in the address decide them.
 - **A change of Class keeps every `p.` key** (`byClass`), as the properties the next Classes offer aren't known yet. One
   whose Class isn't ticked is neither sent nor shown. Any other change drops the unoffered ones from the address.
 - **When the columns can't be had** (`failed`), the search runs without the property filters, no rows are drawn, and the
-  panel says so in the words it uses for the counts. The `p.` keys stay in the address for the next try, and only
+  panel says so in the words it uses for the counts. If the address holds a `p.` key, a line above the list and the panel
+  both say instead that the filters by property aren't applied (`filters.properties.notApplied`). The `p.` keys stay in the address for the next try, and only
   **Clear All** takes them out.
 - **The page guard.** `useFilters` changes the address only while it's still the page the filters are of, as what was typed
   is sent when its panel closes, which may be because the page was left. Every search has one path, so the guard

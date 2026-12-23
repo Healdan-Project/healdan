@@ -17,6 +17,7 @@ type Query = Record<string, unknown> | undefined
 const COLUMNS = 'GET /v1/properties/columns'
 const SEARCH = 'GET /v1/search'
 const TICK = 'Tick a Class to filter by its properties.'
+const NOT_APPLIED = "The filters by property aren't applied, as the properties aren't available right now."
 const UNAVAILABLE = "The counts aren't available right now."
 
 const region: PropertyColumn = { id: 'p.region', label: 'Region', type: 'string', list: true }
@@ -225,8 +226,11 @@ describe("a search's property filters", () => {
     })
     expect(await main().findByText('1 document')).toBeTruthy()
     expect(Object.keys(lists()[0]!)).not.toContain('p.supplier')
+    // Said beside the results, with the panel closed
+    expect(main().getByText(NOT_APPLIED).getAttribute('role')).toBe('status')
     await openFilters()
-    expect(await section().findByText(UNAVAILABLE)).toBeTruthy()
+    expect(await section().findByText(NOT_APPLIED)).toBeTruthy()
+    expect(panel().queryByText(UNAVAILABLE)).toBeNull()
     expect(section().queryByRole('button')).toBeNull()
     await tick(/^PDF/)
     await waitFor(() => expect(address()).toBe('?q=paper&class=Invoice&p.supplier=A&type=pdf'))
@@ -236,7 +240,7 @@ describe("a search's property filters", () => {
     broken = false
     await act(() => queryClient.refetchQueries({ queryKey: ['propertyColumns'] }))
     await waitFor(() => expect(lists().at(-1)).toMatchObject({ type: ['pdf'], 'p.supplier': ['A'] }))
-    expect(section().queryByText(UNAVAILABLE)).toBeNull()
+    expect(screen.queryByText(NOT_APPLIED)).toBeNull()
   })
 
   it('say once that the counts and the properties are unavailable when neither can be had', async () => {
@@ -273,6 +277,8 @@ describe("a search's property filters", () => {
       expect(panel().getByRole('checkbox', { name: /^Invoice/ })).toBeTruthy()
     }
     await waitFor(() => expect(panel().queryAllByText(UNAVAILABLE)).toHaveLength(line ? 1 : 0))
+    // The address holds no filter by a property, so none is left out
+    expect(screen.queryByText(NOT_APPLIED)).toBeNull()
     const group = panel().queryByRole('group', { name: 'Properties' })
     expect(group ? within(group).queryAllByText(UNAVAILABLE) : []).toHaveLength(line === 'section' ? 1 : 0)
   })

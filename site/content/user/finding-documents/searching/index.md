@@ -203,3 +203,6 @@ everything that mentions "paper", search for `paper`, open **Filters**, tick **I
   Class without that property has no documents left to count, so it's no longer listed under **Class**.
 - **Untick a Class** and the filters on its own properties stop applying, and their chips go. Tick the Class again and
   they come back, unless you changed another filter in between, which drops them.
+- **If Healdan can't get the properties,** the search runs without your filters on them, and a line above the list says
+  "The filters by property aren't applied, as the properties aren't available right now." The filters stay in the
+  address, and apply again once Healdan can get the properties.

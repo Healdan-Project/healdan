@@ -115,6 +115,14 @@
   white-space: nowrap;
 }
 
+/* A line on the whole list, under its toolbar and chips */
+.notice {
+  flex: none;
+  margin: 0;
+  padding: var(--hd-space-3) 0;
+  border-bottom: 1px solid var(--hd-line);
+}
+
 /* The list beside the right region (Filters, details): the list column takes what the region leaves. */
 .withRegion {
   display: flex;

@@ -4,7 +4,7 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createQueryClient } from '../queryClient'
 import { ServicesProvider } from '../services'
 import { createSignedOut } from '../signedOut'
@@ -41,6 +41,25 @@ describe('usePropertyColumns', () => {
       await waitFor(() => expect(result.current.offered).toBeDefined())
     }
     expect(api.callsTo(COLUMNS).map((call) => call.query)).toEqual([{}, { class: ['Invoice', 'Letter'] }])
+  })
+
+  it('asks again for an answer older than 30 seconds, and offers what the server offers now', async () => {
+    let columns = [region, supplier]
+    const { api, result, tick } = hook(['Invoice'], () => ({ columns, limited: true }))
+    await waitFor(() => expect(result.current.offered).toEqual([region, supplier]))
+    tick([])
+    await waitFor(() => expect(api.callsTo(COLUMNS)).toHaveLength(2))
+    // An administrator takes Supplier off the Class
+    columns = [region]
+    const later = Date.now() + 31_000
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => later)
+    try {
+      tick(['Invoice'])
+      await waitFor(() => expect(result.current.offered).toEqual([region]))
+      expect(api.callsTo(COLUMNS)).toHaveLength(3)
+    } finally {
+      clock.mockRestore()
+    }
   })
 
   it('shows the last answer while the next is asked for, and offers nothing by it', async () => {
