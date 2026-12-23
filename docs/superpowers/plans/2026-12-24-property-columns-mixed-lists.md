@@ -39,8 +39,7 @@
 **Files:**
 - Modify: `healdan-core/src/main/java/com/logicaldoc/healdan/profile/PropertyScope.java`
 - Modify: `healdan-core/src/main/java/com/logicaldoc/healdan/listing/FolderListing.java`, `ListingQuery.java` (the `sortedBy` Javadoc)
-- Modify: `healdan-core/src/main/java/com/logicaldoc/healdan/search/` (the class holding the document search's `sorted` test, `query.sort() != null`)
-- Test: `healdan-core/src/test/java/com/logicaldoc/healdan/profile/PropertyScopeTest.java`, `listing/FolderListingTest.java` or a new `listing/PropertySortOverIdsTest.java`, the search package's test of sorted searches
+- Test: `healdan-core/src/test/java/com/logicaldoc/healdan/profile/PropertyScopeTest.java`, `listing/FolderListingTest.java` or a new `listing/PropertySortOverIdsTest.java`
 
 **Interfaces:**
 - Consumes: `OfferedColumns`, `OfferedColumns.Offered`, `PropertyScope.columnsForEach`'s column rules, `FolderListing`'s `propertyKey`/`joinProperty(…, "sortclasses")`.
@@ -48,16 +47,14 @@
   - `public OfferedColumns PropertyScope.allOffered()`: every property that is a column for at least one Class (spec §4), in the profile's order, a limited one with its Classes in stored order, one set to No Class left out; `limited` is always `false`. One read of `hd_property_classes`.
   - `FolderListing.sortedPage(List<Long>, FolderReads, ListingQuery)` accepts a query whose `property()` is set and `sort()` is null, and sorts by that property; it still throws with neither.
   - `FolderListing.page(List<Long> ids, ListingQuery)` (the form a search folder uses) sorts by `query.property()` when set, instead of keeping the given order.
-  - The document search treats a query with `property()` set as sorted.
 
 - [ ] **Step 1: Write the failing tests**
   - `PropertyScopeTest`: `testAllOfferedListsEveryColumnInProfileOrder`, `testAllOfferedLeavesOutNoClassHiddenAndBuiltIn`, `testAllOfferedCarriesALimitedPropertysClasses`, `testAllOfferedIsNeverLimited`.
   - Property sort over ids: `testIdsSortByAListProperty` (ascending and descending), `testIdsSortPutsOtherClassesHiddenValuesAndNoneLast` (both directions), `testIdsSortWithAPropertyFilterAndAClass`, `testIdsSortByAYesNoPropertyPutsNoFirst`, `testIdsPageOfASearchFolderSortsByAProperty`, `testSortedPageStillNeedsASortOrAProperty`.
-  - Search: `testASearchSortedByAPropertyIsASortedSearch` (the hits come in the property's order with a total, not in relevance order).
 - [ ] **Step 2: Run them and see them fail**
 
-  Run: `mvn -pl healdan-core test -Dtest='PropertyScopeTest,PropertySortOverIdsTest,FolderListingTest'` plus the search test class. Expected: the new tests fail (compile errors or wrong order).
-- [ ] **Step 3: Implement** `allOffered`, sharing the column rules with `columnsForEach` and `offeredFor`; the ids forms' property sort through the existing `pageOf`; the search's `sorted` test. Update `ListingQuery.sortedBy`'s Javadoc.
+  Run: `mvn -pl healdan-core test -Dtest='PropertyScopeTest,PropertySortOverIdsTest,FolderListingTest'` Expected: the new tests fail (compile errors or wrong order).
+- [ ] **Step 3: Implement** `allOffered`, sharing the column rules with `columnsForEach` and `offeredFor`; the ids forms' property sort through the existing `pageOf`. Update `ListingQuery.sortedBy`'s Javadoc.
 - [ ] **Step 4: Run the tests again** with `PropertyFilterTest,PropertyCountsTest,HitFacetsTest,ClassFilterBlankTest` added. Expected: 0 failures.
 - [ ] **Step 5: Install and commit**
 
@@ -67,7 +64,7 @@
 ### Task 2: API: `all`, Values on Mixed Lists' Rows, and the Sorts
 
 **Files:**
-- Modify: `healdan-api/src/main/java/com/logicaldoc/healdan/api/PropertyColumnsResource.java`, `SearchResource.java`, `FolderResource.java` (`searchFolderChildren`), `DocumentResource.java` (Recent, `GET /v1/documents/{n}`), `MeResource.java` (checkouts), `Filters.java` if the search needs its own call, `model/DocumentView.java` (Javadoc)
+- Modify: `healdan-api/src/main/java/com/logicaldoc/healdan/api/PropertyColumnsResource.java`, `SearchResource.java`, `DocumentSearch.java` (its `sorted` test, `query.sort() != null`, line 78: a query with `property()` set is sorted too), `FolderResource.java` (`searchFolderChildren`), `DocumentResource.java` (Recent, `GET /v1/documents/{n}`), `MeResource.java` (checkouts), `Filters.java` if the search needs its own call, `model/DocumentView.java` (Javadoc)
 - Modify: `healdan-api/src/main/resources/healdan/api/openapi.yaml`
 - Modify: `site/content/developer/api.md`, `healdan-api/CLAUDE.md`
 - Test: `PropertyColumnsResourceTest`, `SearchPropertyFiltersTest` or a new `SearchPropertyColumnsTest`, `FolderResourceTest` (search folder), `DocumentResourceTest`, `MeResourceTest`, `ContractTest`, `OpenApiFileTest`, `RouteCoverageTest`
@@ -82,7 +79,7 @@
 
 - [ ] **Step 1: Write the failing tests**
   - `PropertyColumnsResourceTest`: `testAllListsEveryProperty`, `testAllWithAClassIsRefused`, `testAllMustBeTrueOrFalse`, `testAllFalseIsAsWithout`.
-  - Search: `testHitsCarryTheirProperties` (a hidden value and another Class's property left out; `{}` with none), `testSortByAProperty` (both orders; other Class and none last), `testSortByAPropertyWithAFilterAndAClass`, `testSortByAnUnofferedPropertyIsByRelevance`, `testOtherScopesRefuseAPropertySort`, `testEmailsAndAllScopesCarryProperties`.
+  - Search: `testHitsCarryTheirProperties` (a hidden value and another Class's property left out; `{}` with none), `testSortByAProperty` (both orders; other Class and none last; the answer has a sorted search's shape, with `total`), `testSortByAPropertyWithAFilterAndAClass`, `testSortByAnUnofferedPropertyIsByRelevance`, `testOtherScopesRefuseAPropertySort`, `testEmailsAndAllScopesCarryProperties`.
   - `FolderResourceTest`: `testASearchFoldersRowsCarryProperties`, `testASearchFolderSortsByAProperty`.
   - `DocumentResourceTest`: `testRecentCarriesProperties`, `testADocumentCarriesItsProperties`; `MeResourceTest`: `testCheckoutsCarryProperties`.
   - A row of a route outside spec §5.2 (favourites) still has no `properties` key.
