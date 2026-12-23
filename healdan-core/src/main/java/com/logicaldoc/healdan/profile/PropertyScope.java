@@ -51,7 +51,7 @@ import com.logicaldoc.util.spring.Context;
  * rights nor words: that's the caller's.
  * <p>
  * It also says which of a Class's properties can be a list column ({@link #columnsFor}),
- * and which a list that mixes Classes offers ({@link #offeredFor}).
+ * and which a list that mixes Classes offers ({@link #offeredFor}, {@link #allOffered}).
  */
 @Component
 public class PropertyScope {
@@ -223,6 +223,22 @@ public class PropertyScope {
 				offered.add(new OfferedColumns.Offered(column, only));
 		}
 		return new OfferedColumns(offered, limited);
+	}
+
+	/**
+	 * The columns offered for at least one Class, where a list takes documents of any (the property columns in mixed
+	 * lists design, section 4): every property but those of No Class. One read of the profile and one of the
+	 * properties' Classes.
+	 *
+	 * @return the columns, by the rules of {@link #columnsFor} and in its order, each with its Classes; never
+	 *         {@code limited}, as naming a Class could add none
+	 */
+	public OfferedColumns allOffered() {
+		Map<String, List<String>> limits = all();
+		return new OfferedColumns(
+				columns().stream().map(column -> new OfferedColumns.Offered(column, limits.get(column.name())))
+						.filter(offered -> offered.classes() == null || !offered.classes().isEmpty()).toList(),
+				false);
 	}
 
 	/** @return every custom property that can be a list column, whatever its Classes, in the profile's order */

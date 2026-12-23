@@ -16,8 +16,9 @@ import com.logicaldoc.healdan.profile.PropertyColumn;
  * and the page. An empty filter doesn't filter; values within one filter are
  * alternatives, and the filters all apply together.
  *
- * @param sort what to sort by; null keeps the order of a list of ids given
- *        (reversed when descending), and lists a folder by title
+ * @param sort what to sort by; null, with no {@code property}, keeps the
+ *        order of a list of ids given (reversed when descending), and lists a
+ *        folder by title
  * @param descending whether the order is reversed; documents with no value
  *        to sort by come last either way, and ties go by id, the same way
  * @param kinds the {@link FileKinds} to keep
@@ -29,8 +30,8 @@ import com.logicaldoc.healdan.profile.PropertyColumn;
  * @param edited the edit dates to keep, or null for any
  * @param offset how many documents to skip
  * @param limit the most documents to return; 0 asks for the total alone
- * @param property the custom property to sort a folder's documents by, in
- *        place of {@code sort}, which is then null; null for none
+ * @param property the custom property to sort by, in place of {@code sort},
+ *        which is then null; null for none
  * @param properties the filters on custom properties, never null; a folder's
  *        list alone is given any
  */
@@ -223,9 +224,9 @@ public record ListingQuery(Sort sort, boolean descending, Set<String> kinds, Set
 	 * @param newProperty the custom property to sort by
 	 * @param newDescending whether the order is reversed
 	 * @return the same query, sorted by the property in place of any sort it
-	 *         had. {@link FolderListing#page(com.logicaldoc.core.folder.Folder,
-	 *         com.logicaldoc.core.security.user.User, ListingQuery)} alone
-	 *         sorts by it: a list of ids takes it as no sort.
+	 *         had. {@link FolderListing} sorts a folder and a list of ids by it
+	 *         alike, a hidden value as none, and doesn't check that a list
+	 *         offers the property: that's the caller's.
 	 */
 	public ListingQuery sortedBy(PropertyColumn newProperty, boolean newDescending) {
 		return new ListingQuery(null, newDescending, kinds, authors, classes, clients, matters, edited, offset,
