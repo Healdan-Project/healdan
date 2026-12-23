@@ -1000,7 +1000,8 @@ A folder's custom properties are filters too (`docs/superpowers/specs/2026-12-22
   counts, in the same request as the built-in ones.
 - **What's typed** goes through `useTypedFilter`: sent once the typing pauses (`TYPING_DELAY_MS`) or at Enter, and not at
   all while it's no number or a range that ends before it starts, which the field says. A number may be typed with its
-  thousands grouped, `2,000`, and is sent plain.
+  thousands grouped, `2,000`, and is sent plain. **Clear All** empties the fields too, by `useFilters`' `clears`, as what
+  wasn't sent isn't in the address.
 - **A closed row and the chip** say the filter in short, by `summaryOf`. A property counts once on the funnel's badge.
   With ten set, the other rows open to a note in place of a control.
 

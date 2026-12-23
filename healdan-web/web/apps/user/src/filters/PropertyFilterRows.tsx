@@ -59,6 +59,8 @@ export interface PropertyFilterRowsProps {
   busy?: boolean
   /** People's names by username, as far as known */
   people?: Names
+  /** How many times Clear All was pressed, which empties what was typed and not yet sent */
+  clears?: number
   /** The open rows' column ids, which the caller holds, as it asks for the open tick lists' counts */
   open: ReadonlySet<string>
   onOpenChange: (id: string, open: boolean) => void
@@ -67,7 +69,7 @@ export interface PropertyFilterRowsProps {
 }
 
 /** A folder's custom properties in the Filters panel: a row for each, which opens to the control of its kind (spec 6.1). */
-export function PropertyFilterRows({ columns, filters, facets, busy, people, open, onOpenChange, onChange }: PropertyFilterRowsProps) {
+export function PropertyFilterRows({ columns, filters, facets, busy, people, clears = 0, open, onOpenChange, onChange }: PropertyFilterRowsProps) {
   const headingId = useId()
   // The API takes ten properties at once. With ten set, the others' rows open to a word on why they offer nothing.
   const full = Object.keys(filters).length >= MOST_PROPERTIES
@@ -93,7 +95,7 @@ export function PropertyFilterRows({ columns, filters, facets, busy, people, ope
             return <TicksRow key={id} {...props} facets={facets} busy={busy} />
           case 'text':
           case 'number':
-            return <TypedRow key={id} {...props} />
+            return <TypedRow key={id} {...props} clears={clears} />
           case 'date':
             return (
               <Row key={id} {...props}>
@@ -161,9 +163,9 @@ function TicksRow({ facets, busy, ...row }: RowProps & { facets?: S['Facets']; b
 const problemText = (problem: TypedProblems['max']) => problem && t(`filters.number.${problem}`)
 
 // The draft is the row's, not the control's, so what was typed just before the row closed is still sent
-function TypedRow(row: RowProps) {
+function TypedRow({ clears, ...row }: RowProps & { clears: number }) {
   const { column, value, locked, onChange } = row
-  const { draft, type, apply, problems } = useTypedFilter(column, value, locked, onChange)
+  const { draft, type, apply, problems } = useTypedFilter(column, value, locked, clears, onChange)
   return (
     <Row {...row}>
       {filterKind(column) === 'text' ? (

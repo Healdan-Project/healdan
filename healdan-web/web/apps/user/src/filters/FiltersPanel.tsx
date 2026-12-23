@@ -27,8 +27,8 @@ export interface FiltersPanelProps {
   clients?: ReadonlyMap<string, string>
   /** Matters' names by number, as far as known, for a ticked one the counts don't offer */
   matters?: ReadonlyMap<string, string>
-  /** In a folder: the custom properties it offers, which of their rows are open, and people's names by username, as far as known */
-  properties?: { columns: PropertyColumn[]; open: ReadonlySet<string>; onOpenChange: (id: string, open: boolean) => void; people?: ReadonlyMap<string, string> }
+  /** In a folder: the custom properties it offers, which of their rows are open, people's names by username, as far as known, and how many times Clear All was pressed */
+  properties?: { columns: PropertyColumn[]; open: ReadonlySet<string>; onOpenChange: (id: string, open: boolean) => void; people?: ReadonlyMap<string, string>; clears?: number }
   onChange: (patch: Partial<Filters>) => void
   onClose: () => void
 }

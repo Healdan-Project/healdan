@@ -65,7 +65,7 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
   // The folder and its list are asked for at once: the list doesn't wait for the folder. But while the address holds a filter
   // by a property, everything that takes the filters waits (`waiting`), as only the folder says which it offers.
   const offered = view && (view.propertyColumns ?? NO_PROPERTIES)
-  const { filters, active, waiting, change, remove, clear } = useFilters(offered)
+  const { filters, active, waiting, change, remove, clear, clears } = useFilters(offered)
   const listing = useListing({ folderId, sort: asked, filters, enabled: !store && !waiting, searchFolder: view?.kind === 'searchFolder' })
   const region = useRightRegion()
   const funnel = useRef<HTMLButtonElement>(null)
@@ -239,7 +239,7 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
               unavailable={facets.isError}
               busy={facets.isPlaceholderData}
               context="folder"
-              properties={offered && { columns: offered, open: propertyRows.open, onOpenChange: propertyRows.change, people }}
+              properties={offered && { columns: offered, open: propertyRows.open, onOpenChange: propertyRows.change, people, clears }}
               onChange={change}
               onClose={() => {
                 region.close()

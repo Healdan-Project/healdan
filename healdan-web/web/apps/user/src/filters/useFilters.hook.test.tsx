@@ -87,6 +87,15 @@ describe('useFilters with properties', () => {
     await waitFor(() => expect(address()).toBe('?p.notes=late'))
   })
 
+  it('never puts one past the tenth in the place of one that goes', async () => {
+    const eleven = Array.from({ length: 11 }, (_, i): PropertyColumn => ({ id: `p.n${i}`, label: `N${i}`, type: 'string', list: true }))
+    const { now, address } = await at(`?${eleven.map(({ id }) => `${id}=x`).join('&')}`, eleven)
+    expect(now().active).toBe(10)
+    act(() => now().remove('p.n0'))
+    await waitFor(() => expect(address()).toBe(`?${eleven.slice(1, 10).map(({ id }) => `${id}=x`).join('&')}`))
+    expect(now().active).toBe(9)
+  })
+
   it('clears them all', async () => {
     const { now, address } = await at('?sort=title&type=pdf&p.supplier=A&p.amount.min=1&p.gone=x')
     act(() => now().clear())

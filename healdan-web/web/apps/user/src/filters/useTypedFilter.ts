@@ -37,9 +37,10 @@ function problemsOf(draft: TypedDraft): TypedProblems {
  * A property's filter that is typed. What is typed shows as typed, and is sent once the typing pauses or at `apply`
  * (Enter), or as the panel closes, as the API takes it; a number that is none, or a range that ends before it starts,
  * isn't sent, and is a problem once the typing has paused on it. When the filter changes from outside (a chip's ×, Clear
- * All) the fields follow it, and what was waiting to be sent goes. While `locked` nothing is sent.
+ * All) the fields follow it, and what was waiting to be sent goes. What was never sent isn't in the address to go from it,
+ * so Clear All says so itself: `clears` is how many times it was pressed. While `locked` nothing is sent.
  */
-export function useTypedFilter(column: PropertyColumn, value: PropertyFilterValue | undefined, locked: boolean, send: (value: PropertyFilterValue) => void) {
+export function useTypedFilter(column: PropertyColumn, value: PropertyFilterValue | undefined, locked: boolean, clears: number, send: (value: PropertyFilterValue) => void) {
   const [draft, setDraft] = useState<TypedDraft>(value ?? {})
   // The draft when the typing last paused
   const [judged, setJudged] = useState(draft)
@@ -54,6 +55,14 @@ export function useTypedFilter(column: PropertyColumn, value: PropertyFilterValu
       setDraft(value ?? {})
       setJudged(value ?? {})
     }
+  }
+  const [cleared, setCleared] = useState(clears)
+  if (clears !== cleared) {
+    const none: TypedDraft = {}
+    setCleared(clears)
+    setSent(keyOf(none))
+    setDraft(none)
+    setJudged(none)
   }
 
   function apply() {

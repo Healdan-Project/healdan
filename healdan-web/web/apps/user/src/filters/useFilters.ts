@@ -150,6 +150,8 @@ export interface UseFilters {
   /** Drops one filter: a built-in one by its kind, a property's by its column id */
   remove: (kind: string) => void
   clear: () => void
+  /** How many times `clear` was called, for the fields that hold what was typed and not yet sent */
+  clears: number
 }
 
 /**
@@ -165,6 +167,7 @@ export function useFilters(columns?: PropertyColumn[]): UseFilters {
   const [page] = useState(() => pageOf(router.latestLocation.pathname))
   const filters = useMemo(() => readFilters(search, columns), [search, columns])
   const waiting = columns === undefined && Object.keys(readPropertyFilters(search)).length > 0
+  const [clears, setClears] = useState(0)
 
   function change({ properties, ...patch }: Partial<Filters>) {
     // Another page's address never takes this one's filters
@@ -179,13 +182,16 @@ export function useFilters(columns?: PropertyColumn[]): UseFilters {
       to: '.',
       replace: true,
       search: (prev) => {
-        const patched = { ...readPropertyFilters(prev), ...properties }
-        return { ...prev, ...next, ...replaceProperties(prev, columns ? offeredFilters(patched, columns) : patched) }
+        const read = readPropertyFilters(prev)
+        if (!columns) return { ...prev, ...next, ...replaceProperties(prev, { ...read, ...properties }) }
+        // Cut to those in use before the change too, so one past the tenth doesn't take the place of one that goes
+        return { ...prev, ...next, ...replaceProperties(prev, offeredFilters({ ...offeredFilters(read, columns), ...properties }, columns)) }
       },
     })
   }
 
   function clear() {
+    setClears((count) => count + 1)
     const none: Record<string, undefined> = Object.assign({}, ...Object.values(cleared))
     void navigate({ to: '.', replace: true, search: (prev) => ({ ...prev, ...none, ...replaceProperties(prev, {}) }) })
   }
@@ -197,5 +203,6 @@ export function useFilters(columns?: PropertyColumn[]): UseFilters {
     change,
     remove: (kind) => change(isFilterKind(kind) ? cleared[kind] : { properties: { [kind]: {} } }),
     clear,
+    clears,
   }
 }

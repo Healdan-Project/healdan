@@ -40,6 +40,7 @@ type Given = Partial<Omit<FiltersPanelProps, 'filters'>> & { initial?: Record<st
 /** The panel as a folder's view holds it, its filters kept as the address would keep them */
 function Panel({ initial = {}, offered = columns, onChange = () => {}, ...rest }: Given) {
   const [filters, setFilters] = useState<Filters>({ ...noFilters, properties: initial })
+  const [clears, setClears] = useState(0)
   const rows = useOpenRows(filters.properties, true)
   return (
     <>
@@ -47,7 +48,7 @@ function Panel({ initial = {}, offered = columns, onChange = () => {}, ...rest }
         filters={filters}
         facets={facets}
         context="folder"
-        properties={{ columns: offered, open: rows.open, onOpenChange: rows.change }}
+        properties={{ columns: offered, open: rows.open, onOpenChange: rows.change, clears }}
         onClose={() => {}}
         onChange={(patch) => {
           setFilters((prev) => ({ ...prev, ...patch, properties: offeredFilters({ ...prev.properties, ...patch.properties }, offered) }))
@@ -56,6 +57,14 @@ function Panel({ initial = {}, offered = columns, onChange = () => {}, ...rest }
         {...rest}
       />
       <button onClick={() => setFilters(noFilters)}>Clear</button>
+      <button
+        onClick={() => {
+          setFilters(noFilters)
+          setClears((count) => count + 1)
+        }}
+      >
+        Clear All
+      </button>
     </>
   )
 }
@@ -294,6 +303,29 @@ describe('typed filters', () => {
     wait()
     expect(onChange).not.toHaveBeenCalled()
   })
+
+  it('go at Clear All with no filter set, a problem and what was waiting to be sent too', () => {
+    const onChange = vi.fn()
+    const { unmount } = render(<Panel onChange={onChange} />)
+    fireEvent.click(row('Amount'))
+    type('At Least', 'abc')
+    wait()
+    expect(screen.getByText('Enter a number.')).toBeTruthy()
+    fireEvent.click(row('Notes'))
+    type('Notes', 'late')
+    fireEvent.click(screen.getByRole('button', { name: 'Clear All' }))
+    expect(field('At Least').value).toBe('')
+    expect(screen.queryByText('Enter a number.')).toBeNull()
+    expect(field('Notes').value).toBe('')
+    wait()
+    expect(onChange).not.toHaveBeenCalled()
+    // The same text again is a new filter
+    type('Notes', 'late')
+    wait()
+    expect(onChange.mock.calls).toEqual([[{ properties: { 'p.notes': { text: 'late' } } }]])
+    unmount()
+    expect(onChange).toHaveBeenCalledOnce()
+  })
 })
 
 describe('summaryOf', () => {
@@ -365,6 +397,17 @@ describe("a folder's properties", () => {
     await userEvent.click(main().getByRole('button', { name: 'Clear All' }))
     await waitFor(() => expect(router.history.location.search).toBe(''))
     expect(main().getByRole('button', { name: 'Filters' })).toBeTruthy()
+  })
+
+  it("empty a number's field that was never sent at Clear All", async () => {
+    const { router } = await open('/folders/7?type=pdf')
+    await userEvent.click(row('Amount'))
+    await userEvent.type(screen.getByRole('textbox', { name: 'At Least' }), 'abc')
+    expect(await screen.findByText('Enter a number.')).toBeTruthy()
+    await userEvent.click(main().getByRole('button', { name: 'Clear All' }))
+    await waitFor(() => expect(router.history.location.search).toBe(''))
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'At Least' }).value).toBe('')
+    expect(screen.queryByText('Enter a number.')).toBeNull()
   })
 
   it('put a text typed just before the panel closed in the address', async () => {
