@@ -8,7 +8,7 @@ import type { Hit } from '../views/useListing'
 type S = components['schemas']
 
 /**
- * The names, by username, of the people a folder's properties hold, from the list's rows and the open tick lists' options.
+ * The names, by username, of the people the custom properties hold, from the list's rows and the open tick lists' options.
  * A name once seen is kept: a closed row's options are no longer asked for, and the rows shown may not hold the person.
  */
 export function usePeopleNames(rows: Hit[], facets: S['Facets'] | null | undefined): ReadonlyMap<string, string> {

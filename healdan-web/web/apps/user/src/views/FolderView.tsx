@@ -10,11 +10,11 @@ import { FiltersButton } from '../filters/FiltersButton'
 import { FiltersPanel } from '../filters/FiltersPanel'
 import { useAuthorNames } from '../filters/useAuthorNames'
 import { useFacets, useUnfilteredDocuments } from '../filters/useFacets'
-import { filterKind, type PropertyColumn } from '../filters/propertyFilters'
+import type { PropertyColumn } from '../filters/propertyFilters'
 import { useFilters } from '../filters/useFilters'
 import { useMatterNames } from '../filters/useMatterNames'
-import { useOpenRows } from '../filters/useOpenRows'
 import { usePeopleNames } from '../filters/usePeopleNames'
+import { usePropertyRows } from '../filters/usePropertyRows'
 import { ErrorPanel } from '../frame/ErrorPanel'
 import { RightRegionView, useRegionKind, useRightRegion } from '../frame/RightRegion'
 import { useFolder } from '../queries'
@@ -70,9 +70,7 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
   const region = useRightRegion()
   const funnel = useRef<HTMLButtonElement>(null)
   const filtersOpen = region.show === 'filters'
-  // The panel's rows for the folder's properties are held here, as the open tick lists are what is counted
-  const propertyRows = useOpenRows(filters.properties, filtersOpen && offered !== undefined && (!region.narrow || region.narrowOpen))
-  const openProperties = (offered ?? NO_PROPERTIES).filter((column) => filterKind(column) === 'ticks' && propertyRows.open.has(column.id)).map(({ id }) => id)
+  const { rows: propertyRows, openProperties } = usePropertyRows({ columns: offered ?? NO_PROPERTIES, known: offered !== undefined, filters, region })
   // The options' counts only while the panel shows them; "of 7" only while a filter leaves some out
   const facets = useFacets({ folderId, filters, openProperties, enabled: filtersOpen && !store && !waiting })
   const unfiltered = useUnfilteredDocuments({ folderId, enabled: active > 0 && !store && !waiting })
@@ -239,7 +237,7 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
               unavailable={facets.isError}
               busy={facets.isPlaceholderData}
               context="folder"
-              properties={offered && { columns: offered, open: propertyRows.open, onOpenChange: propertyRows.change, people, clears }}
+              properties={{ ...propertyRows, people, clears }}
               onChange={change}
               onClose={() => {
                 region.close()

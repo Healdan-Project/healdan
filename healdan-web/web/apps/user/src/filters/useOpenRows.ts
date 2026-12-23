@@ -6,7 +6,7 @@ import { useState } from 'react'
 const NONE: ReadonlySet<string> = new Set()
 
 /**
- * Which rows of a folder's properties are open, by column id: those with a filter each time the panel comes to `showing`,
+ * Which rows of the custom properties are open, by column id: those with a filter each time the panel comes to `showing`,
  * then as they are opened and closed. A filter set or dropped meanwhile opens and closes none.
  */
 export function useOpenRows(filters: Record<string, unknown>, showing: boolean) {

@@ -26,6 +26,8 @@ export interface SearchOptions {
   /** One the scope's search takes (`scopeSorts`), as any other is left out; none keeps the search's own order */
   sort?: { column: SortColumn; direction: TableSort['direction'] }
   filters?: Filters
+  /** The filters aren't all known yet (`useFilters`), so nothing is asked: the last rows stay, as an answer on its way */
+  waiting?: boolean
 }
 
 /**
@@ -71,13 +73,14 @@ export interface SearchResults {
 export function useSearchResults(options: SearchOptions): SearchResults {
   const api = useApi()
   const params = paramsOf(options)
+  const { waiting = false } = options
   const enabled = options.q !== ''
   const query = useInfiniteQuery({
     queryKey: keys.search(params),
     queryFn: ({ pageParam }) => api.get<SearchPage>('/v1/search', { ...params, offset: pageParam, limit: PAGE_SIZE }),
     initialPageParam: 0,
     getNextPageParam: (last, all) => nextOffset(last, all.reduce((n, page) => n + page.items.length, 0)),
-    enabled,
+    enabled: enabled && !waiting,
     placeholderData: keepPreviousData,
     // Coming back to the window would ask every loaded page again, one after another, and each page runs the whole
     // search on the server: a search is asked again when it's run again, not on focus
@@ -86,16 +89,21 @@ export function useSearchResults(options: SearchOptions): SearchResults {
   const pages = query.data?.pages
   const rows = useMemo(() => distinct(pages?.flatMap((page) => page.items) ?? []), [pages])
   const last = pages?.at(-1)
-  return { rows, total: last?.total ?? undefined, totalAtLeast: last?.totalAtLeast, ...pagedState(query, enabled) }
+  const state = pagedState(query, enabled)
+  // While it waits, rows it already had for the filters known so far are no answer either
+  const held = waiting && rows.length > 0 ? { isStale: true, loadMore: undefined } : {}
+  return { rows, total: last?.total ?? undefined, totalAtLeast: last?.totalAtLeast, ...state, ...held }
 }
 
 /**
  * The options' counts for a search's Filters, asked apart from the list and only while the panel shows them. The last
- * answer stays on screen while the next is asked for. `partial` says the counts cover only the most relevant matches.
+ * answer stays on screen while the next is asked for. `openProperties` are the column ids of the open tick-list properties,
+ * counted in the same request, of which the API ignores one the ticked Classes don't offer. `partial`
+ * says the counts cover only the most relevant matches.
  */
-export function useSearchFacets({ scope, q, filters, enabled }: { scope: SearchScope; q: string; filters: Filters; enabled: boolean }) {
+export function useSearchFacets({ scope, q, filters, openProperties, enabled }: { scope: SearchScope; q: string; filters: Filters; openProperties: string[]; enabled: boolean }) {
   const api = useApi()
-  const params = { ...paramsOf({ scope, q, filters }), facets: searchFacets, limit: 1 }
+  const params = { ...paramsOf({ scope, q, filters }), facets: [searchFacets, ...openProperties].join(','), limit: 1 }
   return useQuery({
     queryKey: keys.searchFacets(params),
     queryFn: () => api.get<SearchPage>('/v1/search', params),

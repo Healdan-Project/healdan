@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useNavigate } from '@tanstack/react-router'
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useId, useMemo, useRef } from 'react'
 import { t, Table, type TableSort } from '@healdan/ui'
 import { DetailsPanel } from '../details/DetailsPanel'
@@ -15,8 +15,11 @@ import { FilterChips } from '../filters/FilterChips'
 import { FiltersButton } from '../filters/FiltersButton'
 import { FiltersPanel } from '../filters/FiltersPanel'
 import { useAuthorNames } from '../filters/useAuthorNames'
-import { useFilters } from '../filters/useFilters'
+import { readFilters, useFilters } from '../filters/useFilters'
 import { useMatterNames } from '../filters/useMatterNames'
+import { usePeopleNames } from '../filters/usePeopleNames'
+import { usePropertyColumns } from '../filters/usePropertyColumns'
+import { usePropertyRows } from '../filters/usePropertyRows'
 import { ErrorPanel } from '../frame/ErrorPanel'
 import { RightRegionView, useRegionKind, useRightRegion } from '../frame/RightRegion'
 import { isScopeSort, searchesDocuments, type SearchScope } from '../search/scopes'
@@ -49,13 +52,18 @@ export function SearchView({ scope, q, sort, order }: SearchViewProps) {
   const documents = searchesDocuments(scope)
   const headingId = useId()
   const navigate = useNavigate()
-  const { filters, active, change, remove, clear } = useFilters()
+  // The properties a search offers go by the Classes ticked in the address. What takes the filters waits for them only while
+  // the address holds a filter by a property (`waiting`); the panel and the chips draw the last ones until the next come.
+  const { class: classes } = readFilters(useSearch({ strict: false }))
+  const { offered, shown, limited, failed } = usePropertyColumns(classes, documents && text !== '')
+  const { filters, drawn, active, waiting, change, remove, clear, clears } = useFilters(offered, { shown, failed, byClass: true })
   const asked = isScopeSort(scope, sort) ? { column: sort, direction: addressDirection(sort, order) } : undefined
-  const results = useSearchResults({ scope, q: text, sort: asked, filters })
+  const results = useSearchResults({ scope, q: text, sort: asked, filters, waiting })
   const region = useRightRegion()
   const funnel = useRef<HTMLButtonElement>(null)
   const filtersOpen = region.show === 'filters'
-  const facets = useSearchFacets({ scope, q: text, filters, enabled: filtersOpen })
+  const { rows: propertyRows, openProperties } = usePropertyRows({ columns: shown, known: !failed && (offered !== undefined || shown.length > 0), filters: drawn, region })
+  const facets = useSearchFacets({ scope, q: text, filters, openProperties, enabled: filtersOpen && !waiting })
   const { selected, selection, change: changeSelection } = useRowSelection(results.rows)
   const rows = useMemo(() => results.rows.map(rowOf), [results.rows])
   const organising = useOrganisingTable(results.rows, selection, changeSelection)
@@ -66,6 +74,7 @@ export function SearchView({ scope, q, sort, order }: SearchViewProps) {
   const openDocument = useOpenKey(hitDocuments, changeSelection)
   const authors = useAuthorNames(results.rows, facets.data)
   const { clients, matters } = useMatterNames(results.rows, facets.data)
+  const people = usePeopleNames(results.rows, facets.data)
 
   if (text === '') {
     return (
@@ -100,6 +109,10 @@ export function SearchView({ scope, q, sort, order }: SearchViewProps) {
   const count: ListCount | undefined =
     results.isStale || !documents ? undefined : results.total !== undefined ? { documents: results.total } : results.totalAtLeast !== undefined ? { atLeast: results.totalAtLeast } : undefined
 
+  // The panel already says so at its end when the counts can't be had either
+  const unavailable = failed && !facets.isError ? t('filters.unavailable') : undefined
+  const note = limited && classes.length === 0 ? t('filters.properties.tickAClass') : unavailable
+
   return (
     <section className={styles.withRegion} aria-labelledby={headingId}>
       <div className={`${styles.view} ${styles.folder}`}>
@@ -120,7 +133,7 @@ export function SearchView({ scope, q, sort, order }: SearchViewProps) {
             >
               {documents && <SelectionActions document={selectedRow?.type === 'document' ? selectedRow : undefined} selected={organising.selected} />}
             </Toolbar>
-            {documents && <FilterChips filters={filters} authors={authors} clients={clients} matters={matters} onRemove={remove} onClear={clear} onEmpty={() => funnel.current?.focus()} />}
+            {documents && <FilterChips filters={drawn} authors={authors} clients={clients} matters={matters} columns={shown} people={people} onRemove={remove} onClear={clear} onEmpty={() => funnel.current?.focus()} />}
             <Table
               aria-labelledby={headingId}
               {...columns}
@@ -149,13 +162,14 @@ export function SearchView({ scope, q, sort, order }: SearchViewProps) {
         filters={
           documents && (
             <FiltersPanel
-              filters={filters}
+              filters={drawn}
               facets={facets.data}
               unavailable={facets.isError}
-              busy={facets.isPlaceholderData}
+              busy={facets.isPlaceholderData || waiting}
               context="search"
               clients={clients}
               matters={matters}
+              properties={{ ...propertyRows, people, clears, note }}
               onChange={change}
               onClose={() => {
                 region.close()

@@ -51,6 +51,13 @@
   max-width: 50%;
 }
 
+/* Inside the name, so that the two are cut short together and leave what is set its half */
+.filterRowLabelNote {
+  margin-inline-start: var(--hd-space-1);
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
 .filterRowSummary {
   flex: 1 1 0;
   color: var(--hd-accent-text);

@@ -3,11 +3,11 @@
 
 import type { components } from '@healdan/api'
 
-// A folder's filters by custom property (property filters spec §5 and §6.2). The address holds the API's own parameters,
+// The filters by custom property of a folder and of a search (property filters spec §5 and §6.2, search's §6). The address holds the API's own parameters,
 // by column id: ?p.supplier=A&p.supplier=B&p.amount.min=500. What an address holds is read by its form alone, as only the
-// folder's answer says which properties it offers and of what kind; `offeredFilters` then keeps what the API takes.
+// server's answer says which properties are offered and of what kind; `offeredFilters` then keeps what the API takes.
 
-/** A custom property the folder offers, as its answer describes it */
+/** A custom property the folder or the search offers, as the API describes it */
 export type PropertyColumn = components['schemas']['PropertyColumn']
 
 /** One property's filter; which members it has depends on the property's kind. One with none is no filter. */

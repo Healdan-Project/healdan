@@ -3,7 +3,7 @@
 
 import { useId, type ReactNode } from 'react'
 import type { components } from '@healdan/api'
-import { CheckGroup, FilterRow, formatDay, formatNumber, NumberRange, t, TextField } from '@healdan/ui'
+import { CheckGroup, FilterRow, formatDay, formatList, formatNumber, NumberRange, t, TextField } from '@healdan/ui'
 import { choicesFor } from './choices'
 import { DayRange, useDayRange } from './DayRange'
 import { filterKind, LONGEST_TEXT, MOST_PROPERTIES, type PropertyColumn, type PropertyFilterValue } from './propertyFilters'
@@ -51,8 +51,12 @@ export function summaryOf(column: PropertyColumn, value: PropertyFilterValue | u
 }
 
 export interface PropertyFilterRowsProps {
-  /** The folder's properties, in the profile's order */
+  /** The properties offered, in the profile's order */
   columns: PropertyColumn[]
+  /** Names the Classes of a property limited to some beside its label */
+  showClasses?: boolean
+  /** A line under the rows */
+  note?: string
   filters: Record<string, PropertyFilterValue>
   facets?: S['Facets']
   /** The counts shown are the last ones, while new ones are asked for */
@@ -68,8 +72,8 @@ export interface PropertyFilterRowsProps {
   onChange: (patch: Record<string, PropertyFilterValue>) => void
 }
 
-/** A folder's custom properties in the Filters panel: a row for each, which opens to the control of its kind (spec 6.1). */
-export function PropertyFilterRows({ columns, filters, facets, busy, people, clears = 0, open, onOpenChange, onChange }: PropertyFilterRowsProps) {
+/** The custom properties in the Filters panel, a folder's or a search's: a row for each, which opens to the control of its kind (spec 6.1). */
+export function PropertyFilterRows({ columns, showClasses = false, note, filters, facets, busy, people, clears = 0, open, onOpenChange, onChange }: PropertyFilterRowsProps) {
   const headingId = useId()
   // The API takes ten properties at once. With ten set, the others' rows open to a word on why they offer nothing.
   const full = Object.keys(filters).length >= MOST_PROPERTIES
@@ -85,6 +89,7 @@ export function PropertyFilterRows({ columns, filters, facets, busy, people, cle
           column,
           value: filters[id],
           people,
+          showClasses,
           locked: full && !filters[id],
           open: open.has(id),
           onOpenChange: (next) => onOpenChange(id, next),
@@ -104,6 +109,7 @@ export function PropertyFilterRows({ columns, filters, facets, busy, people, cle
             )
         }
       })}
+      {note !== undefined && <p className={styles.rowNote}>{note}</p>}
     </div>
   )
 }
@@ -112,6 +118,7 @@ interface RowProps {
   column: PropertyColumn
   value: PropertyFilterValue | undefined
   people?: Names
+  showClasses: boolean
   /** Ten other properties are filtered already */
   locked: boolean
   open: boolean
@@ -119,10 +126,10 @@ interface RowProps {
   onChange: (value: PropertyFilterValue) => void
 }
 
-function Row({ column, value, people, locked, open, onOpenChange, children }: RowProps & { children: ReactNode }) {
+function Row({ column, value, people, showClasses, locked, open, onOpenChange, children }: RowProps & { children: ReactNode }) {
   const short = shortOf(column, value, people)
   return (
-    <FilterRow label={column.label} summary={short?.text} summaryMore={short?.more} open={open} onOpenChange={onOpenChange}>
+    <FilterRow label={column.label} labelNote={showClasses && column.classes ? formatList(column.classes) : undefined} summary={short?.text} summaryMore={short?.more} open={open} onOpenChange={onOpenChange}>
       {locked ? <p className={styles.rowNote}>{t('filters.propertyLocked')}</p> : children}
     </FilterRow>
   )
@@ -131,14 +138,15 @@ function Row({ column, value, people, locked, open, onOpenChange, children }: Ro
 function TicksRow({ facets, busy, ...row }: RowProps & { facets?: S['Facets']; busy?: boolean }) {
   const { column, value, people, onChange } = row
   const counts = facets?.properties?.[column.id]
+  const partial = facets?.partial === true
   const offered = counts?.options.map((option) => ({ value: option.value, label: option.displayName ?? valueName(column, option.value, people), count: option.count }))
   const none = counts && (counts.none ? [{ value: NONE, label: t('filters.none'), count: counts.none }] : [])
-  const values = choicesFor(offered, value?.values ?? [], (one) => valueName(column, one, people), false)
+  const values = choicesFor(offered, value?.values ?? [], (one) => valueName(column, one, people), partial)
   // The API's order is by count, in which Yes and No would swap places as the counts change
   if (column.type === 'boolean') values.sort((a, b) => Number(b.value === 'yes') - Number(a.value === 'yes'))
   const choices = [
     ...values,
-    ...choicesFor(none, value?.none ? [NONE] : [], () => t('filters.none'), false),
+    ...choicesFor(none, value?.none ? [NONE] : [], () => t('filters.none'), partial),
   ]
 
   function tick(ticked: string[]) {
