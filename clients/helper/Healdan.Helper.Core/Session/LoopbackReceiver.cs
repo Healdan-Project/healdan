@@ -24,12 +24,14 @@ public sealed class LoopbackReceiver : IAsyncDisposable
     private const int Attempts = 3;
 
     private readonly HttpListener _listener;
+    private readonly TimeProvider _clock;
     private int _waited;
     private int _stopped;
 
-    private LoopbackReceiver(HttpListener listener, Uri redirectUri)
+    private LoopbackReceiver(HttpListener listener, Uri redirectUri, TimeProvider clock)
     {
         _listener = listener;
+        _clock = clock;
         RedirectUri = redirectUri;
     }
 
@@ -40,8 +42,9 @@ public sealed class LoopbackReceiver : IAsyncDisposable
     /// Starts listening on a free port. The system's free port is found by binding port 0 and letting it go, so
     /// another program may take it before the listener does; that is tried again, up to three times.
     /// </summary>
+    /// <param name="clock">What the wait's time is measured on; a test gives its own.</param>
     /// <exception cref="IOException">No port could be listened on.</exception>
-    public static LoopbackReceiver Start()
+    public static LoopbackReceiver Start(TimeProvider? clock = null)
     {
         Exception? last = null;
         for (var attempt = 0; attempt < Attempts; attempt++)
@@ -52,7 +55,7 @@ public sealed class LoopbackReceiver : IAsyncDisposable
             try
             {
                 listener.Start();
-                return new LoopbackReceiver(listener, new Uri(prefix));
+                return new LoopbackReceiver(listener, new Uri(prefix), clock ?? TimeProvider.System);
             }
             catch (Exception e) when (e is HttpListenerException or SocketException)
             {
@@ -96,8 +99,8 @@ public sealed class LoopbackReceiver : IAsyncDisposable
         if (Interlocked.Exchange(ref _waited, 1) == 1)
             throw new InvalidOperationException("The listener takes one request, and has been asked for it already.");
 
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(timeout);
+        using var time = new CancellationTokenSource(timeout, _clock);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct, time.Token);
         try
         {
             while (true)

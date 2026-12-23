@@ -1137,8 +1137,9 @@ disk for the helper under `~/Library/WebKit/` and `~/Library/Caches/` after the 
 - **`ContractTests`** fail when the client calls a route `openapi.yaml` doesn't have, or a record (`[Schema]`) reads
   a field its schema lacks. A server change that would break the helper changes it in the same pull request.
 - **`LoopbackReceiverTests` and `ProviderSignInTests`** run the receiver on real sockets, at ports the system gives, so
-  parallel tests and the Ubuntu runner never meet. `SessionServer` plays Healdan's two ends: `/api/signin/<id>`
-  sends the browser back with a one-time code (or with `error`), and the exchange checks the verifier against the
+  parallel tests and the Ubuntu runner never meet. Where a request must be answered before the wait's time runs out,
+  the test gives `LoopbackReceiver.Start` a clock that moves only by hand. `SessionServer` plays Healdan's two ends:
+  `/api/signin/<id>` sends the browser back with a one-time code (or with `error`), and the exchange checks the verifier against the
   challenge and the address, and works once. A fake `IBrowser` plays the person: it asks `SessionServer` to sign in,
   then follows its redirect to the helper's real listener, and records where the listener sent it on. `PkceTests`
   hold the challenge to RFC 7636's appendix B.
