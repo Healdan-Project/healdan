@@ -250,6 +250,33 @@ describe("a search's property filters", () => {
     expect(panel().getAllByText(UNAVAILABLE)).toHaveLength(1)
   })
 
+  it.each([
+    { properties: 'failed', counts: 'had', line: 'section' },
+    { properties: 'failed', counts: 'had, then failed', line: 'section' },
+    { properties: 'failed', counts: 'failed', line: 'panel' },
+    { properties: 'had', counts: 'had', line: undefined },
+    { properties: 'had', counts: 'failed', line: 'panel' },
+  ])('say what is unavailable once at most: properties $properties, counts $counts', async ({ properties, counts, line }) => {
+    let broken = counts === 'failed'
+    const { queryClient } = await at('?q=paper', {
+      ...(properties === 'failed' && { [COLUMNS]: problem(500, 'internal') }),
+      [SEARCH]: ({ query }: { query: Query }) => (!query?.facets ? { items: [], offset: 0, limit: 100, total: 0 } : broken ? problem(500, 'internal') : { items: [], offset: 0, limit: 1, total: 0, facets }),
+    })
+    await openFilters()
+    await waitFor(() => expect(panel().queryByText('Loading…')).toBeNull())
+    if (counts === 'had, then failed') {
+      broken = true
+      await act(() => queryClient.refetchQueries({ queryKey: ['search', 'facets'] }))
+      expect(queryClient.getQueriesData({ queryKey: ['search', 'facets'] })).toHaveLength(1)
+      expect(queryClient.getQueryCache().find({ queryKey: ['search', 'facets'], exact: false })?.state.status).toBe('error')
+      // The counts already had stay
+      expect(panel().getByRole('checkbox', { name: /^Invoice/ })).toBeTruthy()
+    }
+    await waitFor(() => expect(panel().queryAllByText(UNAVAILABLE)).toHaveLength(line ? 1 : 0))
+    const group = panel().queryByRole('group', { name: 'Properties' })
+    expect(group ? within(group).queryAllByText(UNAVAILABLE) : []).toHaveLength(line === 'section' ? 1 : 0)
+  })
+
   it('stay in the address unsent as their Class is unticked, and go at the next change', async () => {
     const { address, lists } = await at('?q=paper&class=Invoice&p.supplier=A')
     await openFilters()
@@ -285,6 +312,18 @@ describe("a search's property filters", () => {
     await act(() => router.navigate({ to: '/search', search: { scope: 'documents', q: 'paper' } }))
     await tick(/^PDF/)
     await waitFor(() => expect(address()).toBe('?scope=documents&q=paper&type=pdf'))
+  })
+
+  it.each(['emails', 'all'])('are offered and sent in the %s scope as among documents', async (scope) => {
+    const { lists } = await at(`?scope=${scope}&q=paper&class=Invoice&p.supplier=A`)
+    await waitFor(() => expect(lists()).toHaveLength(1))
+    expect(lists()[0]).toMatchObject({ class: ['Invoice'], 'p.supplier': ['A'] })
+    await openFilters()
+    await waitFor(() => expect(names()).toEqual(expect.arrayContaining(['Region', 'Notes', 'Sent To'])))
+    expect(row('Supplier')).toBeTruthy()
+    await userEvent.click(row('Region'))
+    await userEvent.click(await section().findByRole('checkbox', { name: /^North/ }))
+    await waitFor(() => expect(lists().at(-1)).toMatchObject({ class: ['Invoice'], 'p.supplier': ['A'], 'p.region': ['North'] }))
   })
 
   it.each(['folders', 'matters', 'clients'])('are in the address alone in the %s scope: never sent, waited for or offered', async (scope) => {

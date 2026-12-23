@@ -32,7 +32,7 @@ export function usePropertyColumns(classes: string[], enabled = true): OfferedPr
   const api = useApi()
   // In one order, as the order they were ticked in changes nothing
   const asked = [...new Set(classes)].sort()
-  const { data, isPlaceholderData, isError } = useQuery({
+  const { data, isPlaceholderData, errorUpdateCount } = useQuery({
     queryKey: keys.propertyColumns(asked),
     queryFn: () => api.get<S['OfferedPropertyColumns']>('/v1/properties/columns', asked.length > 0 ? { class: asked } : {}),
     enabled,
@@ -41,9 +41,12 @@ export function usePropertyColumns(classes: string[], enabled = true): OfferedPr
     placeholderData: keepPreviousData,
   })
   if (!enabled) return { offered: NONE, shown: NONE, limited: false, failed: false }
-  const failed = isError && data === undefined
+  // Asked for again after a failure, the query is pending once more, with the last Classes' answer in its place: it has still
+  // failed until an answer of its own comes
+  const failed = (data === undefined || isPlaceholderData) && errorUpdateCount > 0
+  if (failed) return { offered: NONE, shown: NONE, limited: false, failed }
   return {
-    offered: failed ? NONE : isPlaceholderData ? undefined : data?.columns,
+    offered: isPlaceholderData ? undefined : data?.columns,
     shown: data?.columns ?? NONE,
     limited: data?.limited ?? false,
     failed,

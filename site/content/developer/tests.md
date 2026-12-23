@@ -645,10 +645,11 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   together, and `PropertyCountsTest` the options' counts: none and hidden values, a property's own filter left out, and
   only documents the person can read, over a folder and over a list of ids, more than one chunk of them included.
   `ClassFilterBlankTest` checks that a document with no Class stored filters and counts as the Default Class, in a folder
-  and over ids, with the setting blank (Docs) too, and that the Class filter agrees with a limited property's. In `healdan-api`, `FolderPropertyFiltersTest` checks each form of the `p.`
-  parameters, each refusal and what it names, the ten at most, what is ignored, a search folder ignoring them all, and
-  `facets.properties`. `SearchPropertyFiltersTest` checks the same of a search: each form, the Classes ticked deciding
-  what filters, the refusals, the ten at most, the scopes that take none, no sort by one, and the counts.
+  and over ids, with the setting blank (Docs) too, and that the Class filter agrees with a limited property's. In
+  `healdan-api`, `FolderPropertyFiltersTest` checks each form of the `p.` parameters, each refusal and what it names, the
+  ten at most, what is ignored, a search folder ignoring them all, and `facets.properties`. `SearchPropertyFiltersTest`
+  checks the same of a search: each form, the Classes ticked deciding what filters, the refusals, the ten at most, the
+  scopes that take none, no sort by one, and the counts.
   `PropertyColumnsResourceTest` checks what `GET /v1/properties/columns` offers for no, one and more Classes, `limited`,
   the refusals, and that a folder's answer names no Classes. `FolderResourceTest` checks `propertyColumns`, the rows' `properties` and the
   sort, a stale one among them, `SearchResourceTest` that a search refuses one, and `AdminPropertiesResourceTest` the

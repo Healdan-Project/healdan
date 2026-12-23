@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { QueryClientProvider } from '@tanstack/react-query'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
 import { createQueryClient } from '../queryClient'
@@ -28,7 +28,7 @@ function hook(initial: string[], answer: unknown, enabled = true) {
     </QueryClientProvider>
   )
   const { result, rerender } = renderHook(({ classes }) => usePropertyColumns(classes, enabled), { wrapper, initialProps: { classes: initial } })
-  return { api, result, tick: (classes: string[]) => rerender({ classes }) }
+  return { api, client, result, tick: (classes: string[]) => rerender({ classes }) }
 }
 
 describe('usePropertyColumns', () => {
@@ -64,6 +64,37 @@ describe('usePropertyColumns', () => {
     await waitFor(() => expect(result.current.offered).toEqual([region]))
     tick(['Invoice'])
     await waitFor(() => expect(result.current).toEqual({ offered: [], shown: [], limited: false, failed: true }))
+  })
+
+  it('still says so while it is asked for again, until an answer comes', async () => {
+    let release: () => void = () => {}
+    let gate = Promise.resolve()
+    let broken = true
+    const hold = () => (gate = new Promise<void>((resolve) => (release = resolve)))
+    const { api, client, result, tick } = hook([], async ({ query }: { query?: Record<string, unknown> }) => {
+      if (!query?.class) return { columns: [region], limited: true }
+      await gate
+      if (broken) throw problem(500, 'internal')
+      return { columns: [region, supplier], limited: true }
+    })
+    const none = { offered: [], shown: [], limited: false, failed: true }
+    const again = () => act(() => void client.refetchQueries({ queryKey: ['propertyColumns', ['Invoice']] }))
+    await waitFor(() => expect(result.current.offered).toEqual([region]))
+    tick(['Invoice'])
+    await waitFor(() => expect(result.current).toEqual(none))
+
+    for (const next of [true, false]) {
+      hold()
+      const asked = api.callsTo(COLUMNS).length
+      again()
+      await waitFor(() => expect(api.callsTo(COLUMNS)).toHaveLength(asked + 1))
+      await waitFor(() => expect(client.isFetching()).toBe(1))
+      expect(result.current).toEqual(none)
+      broken = next
+      await act(async () => release())
+      await waitFor(() => expect(client.isFetching()).toBe(0))
+    }
+    await waitFor(() => expect(result.current).toEqual({ offered: [region, supplier], shown: [region, supplier], limited: true, failed: false }))
   })
 
   it('asks nothing, and waits for nothing, where a search takes no filters', () => {

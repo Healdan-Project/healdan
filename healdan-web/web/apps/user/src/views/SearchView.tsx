@@ -109,8 +109,8 @@ export function SearchView({ scope, q, sort, order }: SearchViewProps) {
   const count: ListCount | undefined =
     results.isStale || !documents ? undefined : results.total !== undefined ? { documents: results.total } : results.totalAtLeast !== undefined ? { atLeast: results.totalAtLeast } : undefined
 
-  // The panel already says so at its end when the counts can't be had either
-  const unavailable = failed && !facets.isError ? t('filters.unavailable') : undefined
+  // The panel already says so at its end when there are no counts to show either; ones it had stay when asking again fails
+  const unavailable = failed && !(facets.isError && !facets.data) ? t('filters.unavailable') : undefined
   const note = limited && classes.length === 0 ? t('filters.properties.tickAClass') : unavailable
 
   return (

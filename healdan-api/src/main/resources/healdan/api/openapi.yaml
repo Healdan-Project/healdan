@@ -1309,11 +1309,12 @@ paths:
         values, refusals and limit of 10, for the properties the search
         offers: those that apply to every Class, and those limited to Classes
         with one of the `class` values among them (`listPropertyColumns`
-        answers which). With two Classes given, a filter on one's property
-        keeps that Class's documents alone, as a value hidden from a document
-        counts as none. A `p.` parameter of a property the search doesn't
-        offer is ignored, whatever it holds, and doesn't count towards the 10.
-        `sort` takes no property.
+        answers which). With two Classes given, a filter on a value of a
+        property only one of them has keeps that Class's documents alone, as a
+        value hidden from a document counts as none; so `.none` keeps the
+        other Class's documents too. A `p.` parameter of a property the search
+        doesn't offer is ignored, whatever it holds, and doesn't count towards
+        the 10. `sort` takes no property.
 
         The `folders`, `matters` and `clients` scopes look at the first 10,000
         hits. They take no filters or `facets`: any is `400`, as is any `p.`

@@ -198,7 +198,7 @@ everything that mentions "paper", search for `paper`, open **Filters**, tick **I
   property to some Classes, a line there says "Tick a Class to filter by its properties."
 - **With two or more Classes ticked,** it offers the properties of them all, and a property kept to some Classes has their
   names beside its own. A filter on a value of a property that only one of the ticked Classes has keeps that Class's documents
-  alone; **None** keeps the other Classes' documents, which have no value of it.
+  alone; **None** keeps the other Classes' documents as well, as they have no value of it.
 - **Tick both Classes first** if you want the properties of two. Once you filter by a value of an Invoices property, a
   Class without that property has no documents left to count, so it's no longer listed under **Class**.
 - **Untick a Class** and the filters on its own properties stop applying, and their chips go. Tick the Class again and

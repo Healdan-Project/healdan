@@ -128,6 +128,9 @@ that. Each property's counts apply every filter but its own.
 - **The router** keeps `p.` keys on the search route, as it does on a folder's; today it strips them there.
 - **Unticking a Class** leaves its properties' filters in the address unsent and unseen, and the next change to the
   filters drops them (piece one §6.2's rule for an unoffered filter). Ticking it again before that brings them back.
+  A change of Class isn't that next change: every `p.` key is kept through changes of Class, so ticking the Class again
+  brings its filter back, and any other change to the filters drops the unoffered ones. A kept filter can therefore come
+  back later, after other Classes were ticked and unticked, as the user manual says (amended 2026-12-23 while building).
 - **Everything else is piece one's**: the address parameters, the chips, the Filters button's count, Clear All, the
   ten-filter note, typed fields applying at a pause or Enter.
 - **The Partial note** the panel shows today for counts over the best-ranked hits covers the property counts with no new
