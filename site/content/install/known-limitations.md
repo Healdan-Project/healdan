@@ -17,7 +17,7 @@ weight: 13
   checks as it starts, and stops if a table or column is missing.
 - **PostgreSQL only.** Healdan runs on PostgreSQL 18. MariaDB, MySQL, Oracle and SQL Server aren't supported. See
   [Supported Databases](../what-runs/#supported-databases). An install made on MariaDB, before November 2026, moves
-  its data across once: see [Moving from MariaDB to PostgreSQL](../moving-from-mariadb/).
+  its data across once, with an older version: see [Moving from MariaDB to PostgreSQL](../moving-from-mariadb/).
 - **No HTTPS on its own.** The app speaks plain HTTP, so anything beyond the machine running Docker goes through a
   [reverse proxy](../reverse-proxy/).
 - **Signed-in Devices lists device sign-ins only.** The app's **Signed-in Devices** shows a person the sign-ins of their

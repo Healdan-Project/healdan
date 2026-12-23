@@ -50,8 +50,8 @@ import com.logicaldoc.util.spring.Context;
  * </ul>
  * A document's latest index event is chosen once, by one look through its own rows (CE's {@code ld_history} index on
  * the document): the latest time first, an event with no time before any with one, and rows written at the same
- * moment, as MariaDB's whole seconds give, by the order they were written in, their ids. {@link #counts()} works the
- * three out in one pass over the documents, and looks for the latest event only of those that wait to be indexed.
+ * moment, as rows moved from MariaDB, which kept whole seconds, can be, by the order they were written in, their ids.
+ * {@link #counts()} works the three out in one pass over the documents, and looks for the latest event only of those that wait to be indexed.
  * <p>
  * {@link #changes()} moves on when an administrator's action changes them in a way a person waits to see (Try Again,
  * Skip, a reindex job's end), which the Dashboard's index source follows, so its next read is fresh (ruling P6-R15).

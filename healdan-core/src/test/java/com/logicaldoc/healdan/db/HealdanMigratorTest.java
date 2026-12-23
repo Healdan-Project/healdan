@@ -98,7 +98,7 @@ public class HealdanMigratorTest extends AbstractHealdanTestCase {
 	}
 
 	/**
-	 * migrateTo stops at its version, as the move from MariaDB needs: a later
+	 * migrateTo stops at its version: a later
 	 * script is left for the next migrate, and isn't run or recorded
 	 */
 	@Test

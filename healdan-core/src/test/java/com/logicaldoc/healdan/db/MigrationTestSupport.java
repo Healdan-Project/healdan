@@ -19,7 +19,7 @@ public final class MigrationTestSupport {
 
 	/**
 	 * Applies Healdan's migrations up to, and including, a version, through
-	 * {@link HealdanMigrator#migrateTo}, which the move from MariaDB uses too.
+	 * {@link HealdanMigrator#migrateTo}.
 	 *
 	 * @param dataSource the database to migrate, which has LogicalDOC's schema
 	 * @param version the last version to apply, e.g. {@code "1"}

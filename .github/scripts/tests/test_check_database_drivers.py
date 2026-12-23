@@ -55,19 +55,20 @@ class CheckDatabaseDriversTest(unittest.TestCase):
     def problems(self):
         return checker.find_problems(self.repo)
 
-    def test_open_source_drivers_pass(self):
+    def test_other_drivers_pass(self):
         self.write("logicaldoc-webapp/pom.xml", POM.format(body=dependencies(
             ("org.postgresql", "postgresql"), ("com.mysql", "mysql-connector-j"),
-            ("org.mariadb.jdbc", "mariadb-java-client"), ("org.hsqldb", "hsqldb"))))
+            ("org.hsqldb", "hsqldb"))))
         self.assertEqual([], self.problems())
 
-    def test_sql_server_and_oracle_drivers_reported_with_file_and_line(self):
+    def test_mariadb_sql_server_and_oracle_drivers_reported_with_file_and_line(self):
         self.write("logicaldoc-webapp/pom.xml", POM.format(body=dependencies(
             ("org.mariadb.jdbc", "mariadb-java-client"), ("com.microsoft.sqlserver", "mssql-jdbc"),
             ("net.sourceforge.jtds", "jtds"), ("com.oracle.jdbc", "ojdbc8"),
             ("com.oracle.database.jdbc", "ojdbc11"))))
         name = "logicaldoc-webapp/pom.xml"
-        self.assertEqual([dependency_problem(name, 9, "com.microsoft.sqlserver", "mssql-jdbc", "SQL Server"),
+        self.assertEqual([dependency_problem(name, 5, "org.mariadb.jdbc", "mariadb-java-client", "MariaDB"),
+                          dependency_problem(name, 9, "com.microsoft.sqlserver", "mssql-jdbc", "SQL Server"),
                           dependency_problem(name, 13, "net.sourceforge.jtds", "jtds", "SQL Server"),
                           dependency_problem(name, 17, "com.oracle.jdbc", "ojdbc8", "Oracle"),
                           dependency_problem(name, 21, "com.oracle.database.jdbc", "ojdbc11", "Oracle")],
@@ -100,14 +101,23 @@ class CheckDatabaseDriversTest(unittest.TestCase):
                    '  String d = "net.sourceforge.jtds.jdbc.Driver";\n  String e = "org.mariadb.jdbc.Driver";\n}\n')
         name = "logicaldoc-webapp/src/main/java/Setup.java"
         self.assertEqual([class_problem(name, 2, "SQL Server"), class_problem(name, 3, "Oracle"),
-                          class_problem(name, 4, "Oracle"), class_problem(name, 5, "SQL Server")], self.problems())
+                          class_problem(name, 4, "Oracle"), class_problem(name, 5, "SQL Server"),
+                          class_problem(name, 6, "MariaDB")], self.problems())
         self.write("context.properties", "jdbc.driver=com.microsoft.sqlserver.jdbc.SQLServerDriver\n")
         self.assertIn(class_problem("context.properties", 1, "SQL Server"), self.problems())
+
+    def test_allowed_line_passes_only_in_its_file(self):
+        (name, line), = checker.ALLOWED
+        self.write(name, f"a = b\n{line}\n")
+        self.assertEqual([], self.problems())
+        self.write("other.properties", f"{line}\n")
+        self.assertEqual([class_problem("other.properties", 1, "MariaDB")], self.problems())
 
     def test_prose_tests_site_and_gui_skipped(self):
         driver = "com.microsoft.sqlserver.jdbc.SQLServerDriver\n"
         for name in ("docs/plan.txt", "NOTES.md", "site/content/a.html", "logicaldoc-core/src/test/java/T.java",
-                     ".github/scripts/tests/x.py", "logicaldoc-gui/src/main/java/com/logicaldoc/gui/setup/Setup.java"):
+                     ".github/scripts/tests/x.py", "docker/tests/test-x.sh", "docker/tools/test/XTest.java",
+                     "logicaldoc-gui/src/main/java/com/logicaldoc/gui/setup/Setup.java"):
             self.write(name, driver)
         self.write("logicaldoc-core/src/test/pom.xml", POM.format(body=dependencies(("com.oracle.jdbc", "ojdbc8"))))
         self.assertEqual([], self.problems())
@@ -124,7 +134,7 @@ class CheckDatabaseDriversTest(unittest.TestCase):
         self.assertTrue(problems[0].startswith("pom.xml: can't be parsed: "), problems[0])
 
     def test_main_exit_codes(self):
-        self.write("pom.xml", POM.format(body=dependencies(("org.mariadb.jdbc", "mariadb-java-client"))))
+        self.write("pom.xml", POM.format(body=dependencies(("org.postgresql", "postgresql"))))
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(0, checker.main([str(self.repo)]))
         self.write("a/pom.xml", POM.format(body=dependencies(("com.microsoft.sqlserver", "mssql-jdbc"))))

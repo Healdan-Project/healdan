@@ -3,9 +3,17 @@ title: Moving from MariaDB to PostgreSQL
 weight: 10
 ---
 
-Healdan runs on PostgreSQL. An install that keeps its data in MariaDB moves it across once, with a command that
-Healdan's image brings. The move copies every row and keeps every id, so the documents' files, the search index, the
-encryption keys and the storage backends stay as they are, and need nothing doing.
+Healdan runs on PostgreSQL. An install that keeps its data in MariaDB moves it across once, with a command that an
+older version of Healdan has. The move copies every row and keeps every id, so the documents' files, the search index,
+the encryption keys and the storage backends stay as they are, and need nothing doing.
+
+The newest version no longer has the command, so the way there goes through two older ones, which Git knows by their
+tags:
+
+1. **`mariadb-final`,** the last version that runs on MariaDB, brings your data to the state the move reads.
+2. **`move-from-mariadb-final`,** the last version with the command, moves it to PostgreSQL, and runs on it. This page
+   calls it the new version.
+3. **The newest version** is then an ordinary upgrade.
 
 ## Who Needs This
 
@@ -180,10 +188,12 @@ name, `mariadb`, on the same data.
 ### Fetch the New Version and Build It
 
 ```bash
-git checkout master
-git pull
+git fetch --tags
+git checkout move-from-mariadb-final
 docker compose build
 ```
+
+Not `master`: the newest version doesn't have the command.
 
 The build takes 5 to 30 minutes, as on the first install.
 
@@ -358,6 +368,19 @@ Its first start on PostgreSQL:
 
 When the log shows `Server startup`, sign in, open a few documents, and file one.
 
+## Upgrade to the Newest Version
+
+`move-from-mariadb-final` gets no more fixes. When you're content with Healdan on PostgreSQL,
+[take a backup](../backup-and-restore/), then go back to `master`:
+
+```bash
+git checkout master
+```
+
+Then follow [Upgrading](../upgrading/) from its `git pull`. Don't skip its
+[Changes to LogicalDOC's Tables](../upgrading/#changes-to-logicaldocs-tables): your database has none of the changes
+listed there, as the move made its tables as `move-from-mariadb-final` has them.
+
 ## Going Back
 
 The move only read MariaDB, so the old version and its volume are as they were. To go back to them, take the new
@@ -365,6 +388,8 @@ version down, check out the old one, put the configuration's database settings b
 
 Before you do:
 
+- **From the newest version,** run `git checkout move-from-mariadb-final` first: the newest has no
+  `compose.move.yaml`, which the first command below names.
 - **With host folders,** the `sed` below has to run on the configuration's folder, and the override has to keep
   MariaDB's folder on the `db` service: use [Going Back with Host Folders](#going-back-with-host-folders)' `sed`
   instead. Without MariaDB's folder, the old version would start an empty MariaDB, and make a new, empty install on it
@@ -395,9 +420,9 @@ After going back:
 - **Never run both at once.** They have the same install id, keys and buckets, so each would move, hold and remove
   files the other relies on.
 - **To move again later,** start from an empty PostgreSQL database. That deletes everything filed or changed on
-  PostgreSQL before you went back, and the doc #s it handed out are handed out again. With the new version checked
-  out and the stack down, remove its volume, `docker volume rm logicaldoc_pg-data`, or with host folders empty its
-  folder, as [Starting the Move Over](#starting-the-move-over) says, and follow [Move](#move) again.
+  PostgreSQL before you went back, and the doc #s it handed out are handed out again. With
+  `move-from-mariadb-final` checked out and the stack down, remove its volume,
+  `docker volume rm logicaldoc_pg-data`, or with host folders empty its folder, as [Starting the Move Over](#starting-the-move-over) says, and follow [Move](#move) again.
 
 ## Change Your Backups
 

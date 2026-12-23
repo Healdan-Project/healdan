@@ -62,7 +62,7 @@ jobs:
       matrix:
         include:
           # browsers: the smoke test's step 9 on a pull request (SMOKE_BROWSERS below). amd64 does more besides step 9
-          # (the Move test, and freeing disk space on a runner short of it) and arm64 runs the browsers more slowly, so
+          # (freeing disk space on a runner short of it) and arm64 runs the browsers more slowly, so
           # the slower browser, WebKit, goes to arm64, without the accessibility specs unless the pull request changes
           # the web apps (SMOKE_SKIP_A11Y below).
           - arch: amd64
@@ -261,17 +261,6 @@ jobs:
           # A run that failed before its stack was up kept nothing
           if-no-files-found: ignore
           retention-days: 14
-
-      # The move from MariaDB (PostgreSQL spec section 10.2): moves the frozen fixture in docker/tests/move-fixture
-      # with the move-from-mariadb command, and starts the app on the result, with the image the smoke test ran. On
-      # one architecture: the command is Java, and its fixture the same on both. It stays while the command does.
-      - name: Move test (amd64)
-        if: steps.changes.outputs.code == 'true' && matrix.arch == 'amd64'
-        # About a minute; a stack that never comes up stops it here, not at the job's limit
-        timeout-minutes: 15
-        env:
-          LOGICALDOC_IMAGE: logicaldoc-community:ci
-        run: bash docker/tests/test-move.sh
 
   publish:
     name: Publish (${{ matrix.arch }})

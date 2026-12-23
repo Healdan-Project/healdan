@@ -28,7 +28,7 @@ import com.logicaldoc.healdan.HealdanStartupException;
  * LogicalDOC's tables are never touched, but for the widening of eight text
  * columns (V13). Only PostgreSQL is supported; any other database, MySQL and
  * HSQLDB included, is refused before Flyway runs, and a MariaDB install is
- * pointed to the page that moves it across.
+ * pointed to the page that says which older version moves it across.
  */
 @Component
 public class HealdanMigrator {
@@ -38,7 +38,7 @@ public class HealdanMigrator {
 		MIGRATED, SKIPPED_NO_CE_SCHEMA
 	}
 
-	/** The page of the Install manual that moves a MariaDB install to PostgreSQL */
+	/** The page of the Install manual on moving a MariaDB install to PostgreSQL, with the older version that can */
 	public static final String MOVE_PAGE = "https://docs.healdan.com/install/moving-from-mariadb/";
 
 	private static final String DEFAULT_LOCATION = "classpath:healdan/db/migration/{vendor}";
@@ -88,10 +88,8 @@ public class HealdanMigrator {
 
 	/**
 	 * Applies the pending migrations up to, and including, a version, and none
-	 * after it (Flyway's target): the move from MariaDB makes its target's
-	 * tables at the one version that pairs with its source, and the app's
-	 * first start applies the later ones to the moved rows. Tests use it to
-	 * reach an earlier version before an upgrade.
+	 * after it (Flyway's target). Tests use it to reach an earlier version
+	 * before an upgrade.
 	 *
 	 * @param version the last version to apply, e.g. {@code "13"}; one that no
 	 *        script has fails the migration

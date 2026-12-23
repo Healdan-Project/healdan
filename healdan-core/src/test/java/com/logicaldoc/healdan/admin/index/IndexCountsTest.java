@@ -150,7 +150,7 @@ public class IndexCountsTest extends AbstractHealdanTestCase {
 		assertEquals(base.plusSeconds(199), page.get(0).when());
 	}
 
-	// Events at the same moment, as MariaDB's whole seconds give, go by the order they were written in
+	// Events at the same moment, as rows moved from MariaDB can be, go by the order they were written in
 	@Test
 	public void testSameMomentGoesByOrder() throws Exception {
 		Document errorLast = document("error-last.txt", IndexingStatus.TO_INDEX);

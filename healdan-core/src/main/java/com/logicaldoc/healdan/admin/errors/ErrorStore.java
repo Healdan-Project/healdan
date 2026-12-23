@@ -50,10 +50,9 @@ import com.logicaldoc.util.spring.Context;
  * <p>
  * Only {@link ErrorWriter}'s thread adds, so no two adds of one fault run at
  * once: an add updates first and inserts when no row changed, and no
- * statement is expected to fail (the PostgreSQL spec's section 7.3). The SQL
- * is the same on MariaDB and PostgreSQL. Times keep their milliseconds and are
- * written as every time is, through {@link Timestamp}. An hour is the error's
- * time cut to the hour in UTC, and written as UTC's own date and time (a
+ * statement is expected to fail (the PostgreSQL spec's section 7.3). Times
+ * keep their milliseconds and are written as every time is, through
+ * {@link Timestamp}. An hour is the error's time cut to the hour in UTC, and written as UTC's own date and time (a
  * {@link LocalDateTime}), not the server's: when the server's clocks go back,
  * two hours of the server's would be one, and the hours' key would join them.
  */
@@ -80,10 +79,8 @@ public class ErrorStore {
 	static final String URL_USER_PART = "([A-Za-z][A-Za-z0-9+.-]*://)[^/?#[:space:]\"'<>]*@";
 
 	/*
-	 * MariaDB assigns from left to right, each assignment seeing the ones
-	 * before it, and PostgreSQL all at once from the row as it was: each column
-	 * is assigned after every assignment that reads it, so the two agree. An
-	 * error older than the fault's last one (written late) only counts; one
+	 * PostgreSQL makes every assignment from the row as it was, so their order
+	 * doesn't matter. An error older than the fault's last one (written late) only counts; one
 	 * older than its resolution doesn't make it unresolved.
 	 */
 	private static final String SEEN_AGAIN = "update hd_error set hd_total = hd_total + 1,"

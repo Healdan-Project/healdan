@@ -73,7 +73,7 @@ public class DbInitPlanTest {
         if (real == null) {
             ClassLoader cl = DbInitPlanTest.class.getClassLoader();
             try {
-                real = DockerInit.createdColumns(cl, DockerInit.plannedScripts(cl, true, DockerInit.DBMS));
+                real = DockerInit.createdColumns(cl, DockerInit.plannedScripts(cl, true));
             } catch (Exception e) {
                 throw new IllegalStateException("can't read the WAR's DbInit scripts", e);
             }
@@ -284,7 +284,7 @@ public class DbInitPlanTest {
         var core = new DbInitPlan.Entry("logicaldoc-core", 1, "sql/logicaldoc-core.sql");
         Set<String> present = Set.of("sql/logicaldoc-core.sql", "sql/logicaldoc-core.sql.mariadb");
         Check.eq("sql/logicaldoc-core.sql.mariadb", DbInitPlan.resolve(core, "MariaDB", present::contains),
-                "variant preferred, dbms lower-cased, as for a move's source");
+                "variant preferred, dbms lower-cased");
     }
 
     private static void fallsBackToGenericScript() {

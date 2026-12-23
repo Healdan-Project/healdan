@@ -767,9 +767,8 @@ build out (see [Building from Source](../building-from-source/#commands)).
 |---|---|
 | `docker build --target tools .` | the init tool's unit tests, among them `DbInitPlanTest`, which reads the tables and columns of the WAR's own DbInit scripts, `ld_tenant`'s 14 quota thresholds among them, and `PluginInstallTest`, which installs LogicalDOC's plugins as the init tool does, checks that each one started, that none of the removed ones (LogicalDOC's webservice, WebDAV, CMIS, Android, iOS and Dropbox plugins, and the Classic Interface's `logicaldoc-gui`) is among them, and that the installs edited a copy of `web.xml`, which the image then ships, then starts them again as Tomcat does after it, which must find them all installed and ask for no restart. `WarGoneServicesTest` checks that copy puts `GoneServicesFilter` first; that the WAR has nothing of the removed services or of the Classic Interface (no class of the GUI, SmartGWT or GWT's servlet, none of their jars, none of its pages or folders, and nothing at the WAR's top but `WEB-INF`, `META-INF` and `error.jsp`, the test's short list of kept entries, each with its reason), naming the jar or file it finds; and that every address the WAR maps, each servlet mapping in that `web.xml` and each JSP it serves, is one the filter answers (its `GONE` and `MOVED` lists, read from the filter's class in the WAR) or on the test's short list of kept ones (`/download`, `/display`, each with `/*`, and `/error.jsp`), so an address an upstream sync adds fails the build, naming it, until it joins one list or the other. Then three checks on the WAR's own libraries, which Maven's tests can't do: a module's tests have every library's dependencies but only that module's libraries, and the WAR has only what the plugin zips ship, from every plugin. `WarParsersTest` parses a `.pptx`, an `.xlsx` in Excel's Accounting format and an `.xls` with the server's parsers. `WarStorageTest` sends one request to a closed loopback port with the S3 client, and puts 3 MiB through Tink's streaming AEAD. `WarHibernateTest` checks that the libraries hold one `hibernate.properties`, `healdan-core`'s, with `hibernate.type.preferred_boolean_jdbc_type=INTEGER`: Hibernate reads the first it finds, so a jar that brought its own would drop the setting |
 | `docker/tests/test-init.sh` | run by hand: the init tool against a throwaway PostgreSQL, started as `compose.yaml`'s `db` service is, its role script included. The checks of the server and the database, the role's 50-second `lock_timeout` set and read back on a new connection, LogicalDOC's plugins installed on the first run and not again, and a start refused while LogicalDOC's tables lack what the scripts create: `ld_tenant` without the 14 quota thresholds upstream sync #215 brought, then with them put back and the SQL of each change Upgrading's [Changes to LogicalDOC's Tables](../../install/upgrading/#changes-to-logicaldocs-tables) lists run as the page gives it (none yet, so it says it skipped that), and `ld_bookmark` renamed away. Section 7 refuses a database that isn't UTF-8 and a role that can't create tables, making nothing in either, and starts one that doesn't sort by code point, with a warning. Section 8 is the guard against starting an install empty: a conf volume that names MariaDB, with PostgreSQL not answering (it gives up after 15 seconds, whatever `DB_WAIT_SECONDS` says) or answering with no move; a move that didn't finish; a finished one, where the start goes on and puts the conf volume's database settings right; and an empty database beside a repository that holds an install's files. Each refusal leaves the conf file as it was, byte for byte, and the database's tables and the role's settings too. `TEST_INIT_TOOLS` names the tools image it builds, and `TEST_INIT_PREFIX` its network, container and volumes, so two runs can share a machine |
-| `docker/tests/test-image.sh` | run by hand: the image. `move-from-mariadb` runs before the entrypoint touches a volume, and leaves all three empty; then a prompt stop during init, file ownership, `/setup` and `/setup.jsp` answering `404`, settings that persist. `TEST_IMAGE` names the image it builds, and `TEST_IMAGE_PREFIX` its network, containers and volumes |
+| `docker/tests/test-image.sh` | run by hand: the image: a prompt stop during init, file ownership, `/setup` and `/setup.jsp` answering `404`, settings that persist. `TEST_IMAGE` names the image it builds, and `TEST_IMAGE_PREFIX` its network, containers and volumes |
 | `docker/tests/test-overlays.sh` | run by hand: the dev and proxy overlays, the dev overlay's PostgreSQL port answering as PostgreSQL does before any sign-in. `OVERLAYS_PROJECT`, `OVERLAYS_NETWORK`, `OVERLAYS_PORT` and `OVERLAYS_DB_PORT` name its project, the proxy's network and the two ports, and `LOGICALDOC_IMAGE` the image it builds |
-| `docker/tests/test-move.sh` | the move from MariaDB (see [The Move's Test](#the-moves-test)): the frozen fixture moved with `move-from-mariadb` in each way that matters, then the app started on the result. CI runs it on amd64 after the smoke test: `docker/tests/test-move.sh`, with `LOGICALDOC_IMAGE` naming a built image |
 | `docker/tests/test-fulltext.sh` | full-text search: a `.docx` and an `.eml` are filed in a matter, reindexed through the Admin API and found by their words |
 | `docker/tests/test-previews.sh` | Office and drawing previews, read through the API (`GET /api/v1/documents/{docNumber}/preview` and `/thumbnail`): converted ahead of time, text, markup and thumbnails, no fetching or macros while converting, a broken file failing cleanly, its preview answering `202` while its job waits for another try and `404 no-preview` once the worker has given up on it (the script gives up for it, as the worker would an hour later), leftover processes cleaned up |
 | `docker/tests/test-proxies.sh` | which forwarded addresses Tomcat believes with `LOGICALDOC_TRUSTED_PROXIES` unset: a header from the Docker host, but not a private address in the chain or a header sent from inside the app's container. It reads the sign-in throttle's per-address counters, so it needs a running stack: `BASE=http://127.0.0.1:8080 APP_CONTAINER=<id> DB_CONTAINER=<id> docker/tests/test-proxies.sh` |
@@ -794,8 +793,7 @@ session in a cookie jar and gives them `api_sign_in`, `api_get`, `api_post_json`
 `POST /api/v1/documents`, its doc # back), `api_search` and `api_sign_out`. The same jar opens the one LogicalDOC
 servlet the scripts still read: `/download`. What the API doesn't give, such as LogicalDOC's id of a document or a
 folder outside the Stores, or a history date's milliseconds, which the API's dates leave out, the scripts read from
-the database. Only `docker/tests/move-fixture/make.sh` calls REST, as it drives the last MariaDB release, which has it:
-Healdan's own image answers every address under `/services` `404`, which `test-api.sh` checks.
+the database. Healdan's image answers every address under `/services` `404`, which `test-api.sh` checks.
 
 ### Building Behind a Proxy That Re-Signs HTTPS
 
@@ -811,8 +809,8 @@ HEALDAN_BUILD_CA=/root/.ccr/ca-bundle.crt docker/smoke-test.sh
 
 - **The scripts that build** are `docker/smoke-test.sh`, `test-image.sh`, `test-init.sh` and `test-overlays.sh`, and
   `test-web.sh` gives the file to `npm ci` in the browsers' container, so the smoke test's step 9 gets its packages
-  too. Each refuses a path that isn't absolute, or a file it can't read, before it starts anything. `test-move.sh` and
-  the scripts that test a running stack build nothing, and need no file.
+  too. Each refuses a path that isn't absolute, or a file it can't read, before it starts anything. The
+  scripts that test a running stack build nothing, and need no file.
 - **The file is the build's secret `build_ca`.** `docker build` takes it as `--secret id=build_ca,src=<file>`, and
   Compose from the overlay `docker/tests/compose.build-ca.yaml`, which the scripts add to the command that builds.
   A stack of your own takes the overlay after its other files:
@@ -955,7 +953,7 @@ PostgreSQL's log, steps 1 to 7: 62 lines read, 0 ERROR lines, 0 expected and 0 u
   system is ready to accept connections`), and when the list can't be read, so a clean log is one it read.
 
 The start-up tool asks whether a table exists with `to_regclass`, never by reading it, so a start leaves no `ERROR`
-line, and `test-move.sh` checks the moves left none either.
+line.
 
 ### When a Smoke Check Fails
 
@@ -1070,51 +1068,6 @@ SMOKE_RESULTS=/tmp/smoke-results docker/smoke-test.sh
   [The Smoke Test's Results in the Image CI](../continuous-integration/#the-smoke-tests-results-in-the-image-ci)).
 - **Everything in it is the smoke stack's:** invented documents, and accounts whose passwords are in this
   repository. The access log has each request's query, which on this stack is test data too.
-
-### The Move's Test
-
-`docker/tests/test-move.sh` tests `move-from-mariadb`, the command in the image that carries an install's data from
-MariaDB to PostgreSQL, as the Install manual's [Moving from MariaDB to
-PostgreSQL](../../install/moving-from-mariadb/) gives it: `docker compose run` with `compose.move.yaml`'s MariaDB. It
-moves a frozen install, the fixture in `docker/tests/move-fixture/`.
-
-- **The fixture** is a MariaDB-era install: its database's dump (`mariadb.sql.gz`), its conf and repository volumes
-  (`volumes.tgz`) and what the test expects of them (`expected.env`), about 55 KB in all. `make.sh` made it from
-  `3390247e0`, `master`'s tip then, which runs on MariaDB at schema version 12, with that commit's own image, and
-  added rows that try the move: an avatar of 6,000 characters, dates at fractions of a second, an accented matter in
-  a Store on an encrypted local storage backend with a file on it, a sealed sign-in secret, a Trash item, an error in
-  the Admin app's tables beside the app's own rows there, and counters past their first values. Its `README.md` says
-  what's in it and when it's made again. It holds only invented data and the smoke
-  stack's published test passwords, and `make.sh` checks it names no address but loopback's and LogicalDOC's own
-  multicast default, `228.8.8.8`.
-- **The cases,** in the order a move would meet them: the app started on the fixture before any move, which the
-  start-up tool refuses, as its conf volume names MariaDB, changing neither the conf file nor the empty database; a
-  source at an older schema version, refused before anything is written; a zero date, which stops the move part-way,
-  and the app refusing to start on what it left; a NUL, which stops it unless `--replace-nul` is given; a value a
-  test-only trigger changes on the target, which only the move's own comparison sees, so it refuses and leaves the
-  target unfinished; and a run with `--replace-nul`, which starts over and finishes. Each run's output must hold the
-  command's own lines and nothing else, so a stack trace fails it.
-- **Then the result:** the report; every table's rows counted on both sides, by one query a side made from each
-  database's catalogue, and the two lists compared; the rows read back with `psql` (the avatar whole, the dates to the
-  millisecond, the NUL a space, the accented name, the Admin app's error with its counts for each hour, the documents'
-  sequence going on from MariaDB's and the Admin app's identity columns past the ids moved); MariaDB untouched
-  by every run, its sequences included; PostgreSQL's log with no `ERROR` line; and the app on the moved database,
-  where `apiuser` and `admin` sign in, a file reads back from Original's folder and one through the encrypted backend's
-  key and marker, the sign-in provider's sealed secret opens, a document's history dates keep their milliseconds, a new document takes the next doc # and ids after the fixture's,
-  and its delete makes a Trash item after the fixture's.
-- **Its settings:** `LOGICALDOC_IMAGE` names the image (`logicaldoc-community:local`, which `docker compose build`
-  tags), `MOVE_PROJECT` the Compose project (`healdan-move`) and `MOVE_PORT` the app's port on `127.0.0.1` (18090). It
-  claims its project as the smoke test does, refuses one that's in use, and removes everything it made. A run takes
-  about a minute. CI runs it on amd64 only, after the smoke test (see
-  [Continuous Integration](../continuous-integration/#the-moves-test-in-the-image-ci)).
-
-The command and its test are kept for a while after the switch to PostgreSQL, and then removed. While they're here,
-an upstream sync that adds, drops or renames a table or a column in LogicalDOC's scripts fails this test: the move
-makes LogicalDOC's tables with the new scripts and refuses a table or column that its MariaDB source lacks, and the
-report's last lines, which the test checks, list one only the source has. Hold such a sync, and ask the owner.
-Healdan's own migrations don't trip it: the move takes Healdan's tables to version 13, the one that goes with its
-source's 12, and no further, and the app's first start applies any later one to the moved rows, as on every upgrade,
-which this test's start of the app checks.
 
 ## The Web Apps' Tests
 

@@ -83,11 +83,13 @@ public class StartGuardTest {
 
     private static void saysWhatToDoAndWhere() {
         String moveFirst = StartGuard.message(StartGuard.Verdict.MOVE_FIRST);
-        Check.isTrue(moveFirst.contains("MariaDB") && moveFirst.contains(StartGuard.MOVE_PAGE),
-                "MOVE_FIRST says the data is in MariaDB, and where the move is described: " + moveFirst);
+        Check.isTrue(moveFirst.contains("MariaDB") && moveFirst.contains(StartGuard.MOVE_TAG)
+                && moveFirst.contains(StartGuard.MOVE_PAGE),
+                "MOVE_FIRST says the data is in MariaDB, the version that moves it, and where that's described: "
+                        + moveFirst);
         String moveAgain = StartGuard.message(StartGuard.Verdict.MOVE_AGAIN);
-        Check.isTrue(moveAgain.contains("move-from-mariadb") && moveAgain.contains(StartGuard.MOVE_PAGE),
-                "MOVE_AGAIN names the command to run again, and the page: " + moveAgain);
+        Check.isTrue(moveAgain.contains(StartGuard.MOVE_TAG) && moveAgain.contains(StartGuard.MOVE_PAGE),
+                "MOVE_AGAIN names the version that runs the move again, and the page: " + moveAgain);
         String restoreFirst = StartGuard.message(StartGuard.Verdict.RESTORE_FIRST);
         Check.isTrue(restoreFirst.contains("restore") && restoreFirst.contains(StartGuard.RESTORE_PAGE),
                 "RESTORE_FIRST says to restore the database first, and where: " + restoreFirst);
