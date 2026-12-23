@@ -74,14 +74,14 @@ const row = (name: string) => section().getByRole('button', { name: new RegExp(`
 const checks = (name: string) => within(screen.getByRole('group', { name })).getAllByRole('checkbox').map((one) => one.getAttribute('aria-label'))
 
 describe("the panel's properties", () => {
-  it('are a heading and a row for each, in order, only in a folder with some', () => {
+  it('are a heading and a row for each, in order, only where there are some', () => {
     const { rerender } = render(<Panel />)
     expect(screen.getByRole('heading', { name: 'Properties' })).toBeTruthy()
     expect(section().getAllByRole('button').map((one) => one.textContent?.trim())).toEqual(['Supplier', 'Approver', 'Paid', 'Notes', 'Amount', 'Due'])
     rerender(<Panel offered={[]} />)
     expect(screen.queryByRole('heading', { name: 'Properties' })).toBeNull()
     rerender(<Panel context="search" />)
-    expect(screen.queryByRole('heading', { name: 'Properties' })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Properties' })).toBeTruthy()
     rerender(<Panel properties={undefined} />)
     expect(screen.queryByRole('heading', { name: 'Properties' })).toBeNull()
   })
@@ -143,6 +143,17 @@ describe("the panel's properties", () => {
     render(<Panel initial={{ 'p.supplier': { values: ['Gone Ltd'] }, 'p.approver': { none: true } }} />)
     expect(checks('Supplier')).toEqual(['Northgate Paper, 18', 'Calder Freight, 12', 'Gone Ltd, 0', 'None, 3'])
     expect(checks('Approver')).toEqual(['Priya Nair, 5', 'None, 0'])
+  })
+
+  it("show a ticked value, and None, with no count when partial counts don't offer them, rather than an untrue 0", () => {
+    const partial: S['Facets'] = { ...facets, partial: true }
+    render(<Panel facets={partial} initial={{ 'p.supplier': { values: ['Gone Ltd'] }, 'p.approver': { none: true } }} />)
+    // Named by its label alone, with no count in its name or beside it
+    for (const [group, name] of [['Supplier', 'Gone Ltd'], ['Approver', 'None']] as const) {
+      const choice = within(screen.getByRole('group', { name: group })).getByRole<HTMLInputElement>('checkbox', { name })
+      expect(choice.checked).toBe(true)
+    }
+    expect(checks('Supplier')).toContain('None, 3')
   })
 
   it('say Loading… in a row whose counts are being asked for, and that there is nothing to tick when there is not', async () => {

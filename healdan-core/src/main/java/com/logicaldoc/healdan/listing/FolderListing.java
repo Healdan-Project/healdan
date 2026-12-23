@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -59,7 +60,8 @@ import com.logicaldoc.util.spring.Context;
  * Author, Typist, Class, Subclass, Client, Matter, From, To and Sent are the
  * document's own properties ({@code ld_document_ext}); Client sorts by the
  * name of the client whose number it holds. File Type is the document's
- * extension, and Location its folder's name. A folder also sorts by a custom
+ * extension, and Location its folder's name. A document with no Class stored
+ * is filtered and counted as one of the Default Class. A folder also sorts by a custom
  * property, and filters and counts by any number of them, whose hidden values
  * ({@link PropertyScope}) count as none.
  */
@@ -390,9 +392,18 @@ public class FolderListing {
 						if (StringUtils.isNotBlank(client) && StringUtils.isNotBlank(matter))
 							counts.merge(client + "." + matter, rs.getLong(3), Long::sum);
 					});
+		} else if (Facets.CLASS.equals(facet)) {
+			// Read before the query, so that the two never hold a connection each
+			String defaultClass = PropertyScope.get().classOf(null);
+			select.join(CLASS, HealdanConstants.ATTR_DOCCLASS);
+			jdbc.query("select %1$s.ld_stringvalue, count(*)%2$s group by %1$s.ld_stringvalue".formatted(CLASS,
+					select.from()), select.params, rs -> {
+						// None stored is the Default Class, as the filter takes it
+						counts.merge(StringUtils.defaultIfBlank(rs.getString(1), defaultClass), rs.getLong(2),
+								Long::sum);
+					});
 		} else {
-			String alias = Facets.CLASS.equals(facet) ? select.join(CLASS, HealdanConstants.ATTR_DOCCLASS)
-					: select.join(CLIENT, HealdanConstants.ATTR_CLIENT);
+			String alias = select.join(CLIENT, HealdanConstants.ATTR_CLIENT);
 			select.where.add(alias + ".ld_stringvalue is not null");
 			jdbc.query("select %1$s.ld_stringvalue, count(*)%2$s group by %1$s.ld_stringvalue".formatted(alias,
 					select.from()), select.params, rs -> {
@@ -419,6 +430,55 @@ public class FolderListing {
 	 */
 	public Map<String, PropertyCounts> propertyCounts(Folder folder, User user, ListingQuery query,
 			List<PropertyColumn> properties) throws PersistenceException {
+		checkOptions(properties);
+		if (properties.isEmpty())
+			return new LinkedHashMap<>();
+		return propertyCounts(List.of(readable(folder, user)), query, properties);
+	}
+
+	/**
+	 * As {@link #propertyCounts(Folder, User, ListingQuery, List)}, for
+	 * documents anywhere, such as a search's hits, applying the read rule as
+	 * {@link #facets(List, FolderReads, ListingQuery, Set)} does. They are
+	 * counted {@link #MAX_IDS} at a time and added up.
+	 *
+	 * @param docIds the documents, any number of them; repeats count once
+	 * @param reads who looks, and the folders' READ known so far
+	 * @param query the filters
+	 * @param properties the custom properties to count
+	 * @return by column id, in the order given, the counts over the documents
+	 *         the user may read
+	 * @throws PersistenceException error at data layer
+	 * @throws IllegalArgumentException for a property of another kind
+	 */
+	public Map<String, PropertyCounts> propertyCounts(List<Long> docIds, FolderReads reads, ListingQuery query,
+			List<PropertyColumn> properties) throws PersistenceException {
+		checkOptions(properties);
+		if (properties.isEmpty())
+			return new LinkedHashMap<>();
+		List<Long> ids = new ArrayList<>(new LinkedHashSet<>(docIds));
+		List<Scope> chunks = new ArrayList<>();
+		for (int from = 0; from < ids.size(); from += MAX_IDS)
+			chunks.add(readable(ids.subList(from, Math.min(from + MAX_IDS, ids.size())), reads, MAX_IDS));
+		return propertyCounts(chunks, query, properties);
+	}
+
+	/** @param scopes the documents, none of them in two scopes */
+	private Map<String, PropertyCounts> propertyCounts(List<Scope> scopes, ListingQuery query,
+			List<PropertyColumn> properties) {
+		Map<String, PropertyCounts> counts = new LinkedHashMap<>();
+		for (PropertyColumn property : properties) {
+			ListingQuery others = query.withoutProperty(property.id());
+			PropertyCounts sum = new PropertyCounts(Map.of(), 0, Map.of());
+			for (Scope scope : scopes)
+				sum = sum.plus(count(scope, others, property));
+			counts.put(property.id(), sum);
+		}
+		return counts;
+	}
+
+	/** Refuses a property that has no options to count */
+	private static void checkOptions(List<PropertyColumn> properties) {
 		for (PropertyColumn property : properties) {
 			boolean ticks = switch (property.type()) {
 			case STRING -> property.list();
@@ -428,13 +488,6 @@ public class FolderListing {
 			if (!ticks)
 				throw new IllegalArgumentException("%s has no options to count".formatted(property.id()));
 		}
-		Map<String, PropertyCounts> counts = new LinkedHashMap<>();
-		if (properties.isEmpty())
-			return counts;
-		Scope scope = readable(folder, user);
-		for (PropertyColumn property : properties)
-			counts.put(property.id(), count(scope, query.withoutProperty(property.id()), property));
-		return counts;
 	}
 
 	/**
@@ -601,7 +654,7 @@ public class FolderListing {
 			select.where.add("(" + String.join(" or ", any) + ")");
 		}
 		values(select, AUTHOR, HealdanConstants.ATTR_AUTHOR, "authors", query.authors());
-		values(select, CLASS, HealdanConstants.ATTR_DOCCLASS, "classes", query.classes());
+		classes(select, query.classes());
 		values(select, CLIENT, HealdanConstants.ATTR_CLIENT, "clients", query.clients());
 		matters(select, query.matters());
 		edited(select, query.edited());
@@ -682,6 +735,22 @@ public class FolderListing {
 
 	private static Double number(BigDecimal value) {
 		return value == null ? null : value.doubleValue();
+	}
+
+	/**
+	 * A document with no Class stored is of the Default Class, as
+	 * {@link PropertyScope} takes it
+	 */
+	private static void classes(Select select, Set<String> classes) {
+		// The Default Class is read only for a filter that needs it
+		if (classes.isEmpty() || !classes.contains(PropertyScope.get().classOf(null))) {
+			values(select, CLASS, HealdanConstants.ATTR_DOCCLASS, "classes", classes);
+			return;
+		}
+		String docClass = select.join(CLASS, HealdanConstants.ATTR_DOCCLASS) + ".ld_stringvalue";
+		select.where.add("(%s in (:classes) or %s)".formatted(docClass, PropertyScope.isBlank(docClass)));
+		select.params.addValue("classes", new TreeSet<>(classes)).addValue(PropertyScope.BLANK_PARAM,
+				PropertyScope.BLANK);
 	}
 
 	private static void values(Select select, String alias, String attribute, String param, Set<String> values) {

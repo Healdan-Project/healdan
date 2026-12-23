@@ -635,16 +635,23 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   empty set refused, the fields' `422`s and the body's `400`s, the refusals' order, the list, a reindex and its cancel,
   and administrators on the web session only.
 - **The property columns' tests.** In `healdan-core`, `PropertyScopeTest` checks which Classes a property applies to,
-  the columns a Class's properties make, and that the rule asked in SQL agrees with the one in Java. `ClassColumnsTest`
+  the columns a Class's properties make, what a set of Classes offers a search (none, one, two, one that's gone) and when
+  `limited` is true, and that the rule asked in SQL agrees with the one in Java. `ClassColumnsTest`
   checks a Class's layout: a property's column taken, refused for another Class, dropped from a read once the property no
   longer applies, back when it does, and gone after a save. `DocumentPropertyValuesTest` checks a page's values, each
   kind, the hidden ones left out and the queries counted, and `FolderListingTest` the sort by each kind, both ways, empty
   and hidden values last. `PropertyFilterTest` checks a filter by each kind, None, text with `%` and `_` in it, a value
   read by its property's type, a hidden value never matching, and two properties limited to different Classes filtered
   together, and `PropertyCountsTest` the options' counts: none and hidden values, a property's own filter left out, and
-  only documents the person can read. In `healdan-api`, `FolderPropertyFiltersTest` checks each form of the `p.`
-  parameters, each refusal and what it names, the ten at most, what is ignored, a search folder ignoring them all, and
-  `facets.properties`. `FolderResourceTest` checks `propertyColumns`, the rows' `properties` and the
+  only documents the person can read, over a folder and over a list of ids, more than one chunk of them included.
+  `ClassFilterBlankTest` checks that a document with no Class stored filters and counts as the Default Class, in a folder
+  and over ids, with the setting blank (Docs) too, and that the Class filter agrees with a limited property's. In
+  `healdan-api`, `FolderPropertyFiltersTest` checks each form of the `p.` parameters, each refusal and what it names, the
+  ten at most, what is ignored, a search folder ignoring them all, and `facets.properties`. `SearchPropertyFiltersTest`
+  checks the same of a search: each form, the Classes ticked deciding what filters, the refusals, the ten at most, the
+  scopes that take none, no sort by one, and the counts.
+  `PropertyColumnsResourceTest` checks what `GET /v1/properties/columns` offers for no, one and more Classes, `limited`,
+  the refusals, and that a folder's answer names no Classes. `FolderResourceTest` checks `propertyColumns`, the rows' `properties` and the
   sort, a stale one among them, `SearchResourceTest` that a search refuses one, and `AdminPropertiesResourceTest` the
   Classes' `propertyColumns` and a layout that holds one.
 
@@ -1355,7 +1362,14 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     **None**, and ticks an option, which narrows the list, shows a chip and says "2 of 4 documents"; a reload keeps it, and
     the row starts open; part of an invoice number typed in the Text row narrows the list further; with the List's chip
     removed, the text alone still doesn't find the second Class's document, which holds the same number, hidden; and
-    **Clear All** brings all four back. It ends by removing the List property and the three documents. The admin then ticks
+    **Clear All** brings all four back. It ends by removing the List property and the three documents. The next is of a search's
+    filters (property search filters spec §6): with the List property added again, and two documents of the first Class and
+    one of the second filed with a word of the run's own in their names, it waits until the API's search finds all three.
+    `webuser` searches for the word, finds the property missing from **Filters** and the line that says to tick a Class,
+    ticks the first Class, which leaves its two documents and offers the property, and ticks an option, which leaves one
+    document and shows a chip. A reload keeps both ticks, and the row starts open. With the Class's chip removed, the
+    property's filter stops applying and all three are back. It ends by removing the three documents and the List
+    property. The admin then ticks
     the second Class in place of the first: **Edit…** says how many values that hides, the details show the value no
     more, **Edit…** offers no **Remove Property…**, and **Clear Hidden Values…** asks, removes the value and brings
     **Remove Property…** back, which removes the property. Last, the document is deleted and the Classes removed.

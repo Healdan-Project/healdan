@@ -20,7 +20,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * @param matter the matters, by client and matter number, such as
  *        {@code 998.1}
  * @param properties the custom properties, by column id, such as
- *        {@code p.supplier}; a folder's list alone has them
+ *        {@code p.supplier}
  * @param partial true when the counts were taken over the first results
  *        only, as a search's past its counting window are; left out when
  *        they cover every result

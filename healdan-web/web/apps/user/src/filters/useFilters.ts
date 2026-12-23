@@ -3,6 +3,7 @@
 
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
+import { scopeOf } from '../search/scopes'
 import { isDay, offeredFilters, propertyParams, readPropertyFilters, replaceProperties, type PropertyColumn, type PropertyFilterValue } from './propertyFilters'
 
 /** The file kinds the API's `type` takes (not `folder`, which lists subfolders alone). */
@@ -27,7 +28,7 @@ export interface Filters {
   /** A range of days, as 2026-11-02; the API reads them, and Today, in the zone `filterParams` sends */
   from?: string
   to?: string
-  /** A folder's filters by custom property, by column id (`p.supplier`): only those the folder offers, as they are sent */
+  /** The filters by custom property, by column id (`p.supplier`): only those the folder or the search offers, as they are sent */
   properties: Record<string, PropertyFilterValue>
 }
 
@@ -54,7 +55,7 @@ const accepts: Record<MultiFilter, (value: string) => boolean> = {
 
 /**
  * The filters an address holds; whatever is no filter, or no value the API takes, is left out, as is a filter by a
- * property that isn't one of `columns`, the folder's. A search, and a folder that hasn't answered yet, have none.
+ * property that isn't one of `columns`, those the folder or the search offers; there are none until it's known which.
  */
 export function readFilters(search: Record<string, unknown>, columns: PropertyColumn[] = []): Filters {
   const filters: Filters = { ...noFilters, properties: offeredFilters(readPropertyFilters(search), columns) }
@@ -106,8 +107,8 @@ export function filterParams(filters: Filters): Record<string, string | string[]
 }
 
 /**
- * The address's built-in filters, for what the route validates; empty ones are left out so the address stays short. A
- * folder's route keeps its properties' with `propertySearch`.
+ * The address's built-in filters, for what the route validates; empty ones are left out so the address stays short. The
+ * properties' are kept with `propertySearch`.
  */
 export function filterSearch(search: Record<string, unknown>): Partial<BuiltInFilters> {
   const filters = readFilters(search)
@@ -130,21 +131,40 @@ const cleared: Record<FilterKind, Partial<Record<keyof BuiltInFilters, undefined
 
 const isFilterKind = (kind: string): kind is FilterKind => Object.hasOwn(cleared, kind)
 
-// The first change takes a slash off an address's end, and it's the same page still
-const pageOf = (pathname: string) => pathname.replace(/\/+$/, '')
+// What tells one page from another: the path (the first change takes a slash off its end, and it's the same page still), and
+// a search's words and scope, as the search route tells one search's view from the next by them
+function pageOf({ pathname, search }: { pathname: string; search: Record<string, unknown> }): string {
+  return JSON.stringify([pathname.replace(/\/+$/, ''), scopeOf(search.scope), search.q || undefined])
+}
+
+// One array for every render, so what is made from it is made once
+const NO_COLUMNS: PropertyColumn[] = []
+
+export interface UseFiltersOptions {
+  /** While `columns` are asked for: the last ones, which are drawn until then */
+  shown?: PropertyColumn[]
+  /** `columns` couldn't be had, and are none: the address keeps its filters by property, whatever changes, for the next try */
+  failed?: boolean
+  /** The ticked Classes decide `columns`, as in a search: a change of Class can't tell which filters the next ones offer */
+  byClass?: boolean
+}
 
 export interface UseFilters {
+  /** The filters to send */
   filters: Filters
+  /** The filters to draw: `filters`, but while the columns are asked for with those of the last ones (`shown`) too */
+  drawn: Filters
+  /** How many of `drawn` are in use */
   active: number
   /**
-   * The address holds a filter by a property, and the folder hasn't yet said which it offers: nothing that takes the
-   * filters is asked for until it has, as the filters are not all known
+   * The address holds a filter by a property, and it isn't known yet which are offered: nothing that takes the filters is
+   * asked for until it is, as the filters are not all known
    */
   waiting: boolean
   /**
    * Sets some of the filters (an empty list or undefined drops one) and keeps the rest of the address. `properties` is a
    * patch too: each property in it gets the whole filter given ({} drops it), and the others keep theirs. A value the API
-   * would refuse, and a property the folder doesn't offer, leave the address.
+   * would refuse, and a property that isn't offered, leave the address, once it's known what is offered.
    */
   change: (patch: Partial<Filters>) => void
   /** Drops one filter: a built-in one by its kind, a property's by its column id */
@@ -156,22 +176,24 @@ export interface UseFilters {
 
 /**
  * The filters in the address (?type=pdf&author=pnair&edited=7d), which Back, bookmarks and pasted links keep (spec section
- * 10.1). A folder's view gives `columns`, the properties the folder offers, and undefined until it has answered; a
- * search gives none, as it has no filters by property.
+ * 10.1). `columns` are the properties the folder, or a search with its ticked Classes, offers, and undefined until that is
+ * known.
  */
-export function useFilters(columns?: PropertyColumn[]): UseFilters {
+export function useFilters(columns: PropertyColumn[] | undefined, { shown = NO_COLUMNS, failed = false, byClass = false }: UseFiltersOptions = {}): UseFilters {
   const search: Record<string, unknown> = useSearch({ strict: false })
   const navigate = useNavigate()
   const router = useRouter()
   // The page the filters are of. What was typed is sent as its panel closes, which may be because the page was left.
-  const [page] = useState(() => pageOf(router.latestLocation.pathname))
+  const [page] = useState(() => pageOf(router.latestLocation))
   const filters = useMemo(() => readFilters(search, columns), [search, columns])
+  const drawnColumns = columns ?? shown
+  const drawn = useMemo(() => (columns ? filters : readFilters(search, drawnColumns)), [filters, search, columns, drawnColumns])
   const waiting = columns === undefined && Object.keys(readPropertyFilters(search)).length > 0
   const [clears, setClears] = useState(0)
 
   function change({ properties, ...patch }: Partial<Filters>) {
     // Another page's address never takes this one's filters
-    if (pageOf(router.latestLocation.pathname) !== page) return
+    if (pageOf(router.latestLocation) !== page) return
     const next: Record<string, unknown> = {}
     for (const [name, value] of Object.entries(patch)) next[name] = Array.isArray(value) && value.length === 0 ? undefined : value
     // A preset and a range are alternatives
@@ -183,7 +205,7 @@ export function useFilters(columns?: PropertyColumn[]): UseFilters {
       replace: true,
       search: (prev) => {
         const read = readPropertyFilters(prev)
-        if (!columns) return { ...prev, ...next, ...replaceProperties(prev, { ...read, ...properties }) }
+        if (!columns || failed || (byClass && 'class' in patch)) return { ...prev, ...next, ...replaceProperties(prev, { ...read, ...properties }) }
         // Cut to those in use before the change too, so one past the tenth doesn't take the place of one that goes
         return { ...prev, ...next, ...replaceProperties(prev, offeredFilters({ ...offeredFilters(read, columns), ...properties }, columns)) }
       },
@@ -198,7 +220,8 @@ export function useFilters(columns?: PropertyColumn[]): UseFilters {
 
   return {
     filters,
-    active: activeCount(filters, columns ?? []),
+    drawn,
+    active: activeCount(drawn, drawnColumns),
     waiting,
     change,
     remove: (kind) => change(isFilterKind(kind) ? cleared[kind] : { properties: { [kind]: {} } }),

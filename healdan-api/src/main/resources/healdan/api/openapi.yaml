@@ -1304,8 +1304,21 @@ paths:
         the search read instead, and can then differ slightly from page to
         page. No count includes a document the caller can't read.
 
+        **Filtering by a custom property.** Those three scopes also take the
+        `p.<name>` parameters `listFolderChildren` describes, with the same
+        values, refusals and limit of 10, for the properties the search
+        offers: those that apply to every Class, and those limited to Classes
+        with one of the `class` values among them (`listPropertyColumns`
+        answers which). With two Classes given, a filter on a value of a
+        property only one of them has keeps that Class's documents alone, as a
+        value hidden from a document counts as none; so `.none` keeps the
+        other Class's documents too. A `p.` parameter of a property the search
+        doesn't offer is ignored, whatever it holds, and doesn't count towards
+        the 10. `sort` takes no property.
+
         The `folders`, `matters` and `clients` scopes look at the first 10,000
-        hits. They take no filters or `facets`: any is `400`. Without `sort`,
+        hits. They take no filters or `facets`: any is `400`, as is any `p.`
+        parameter. Without `sort`,
         they keep the search's own order, their `total` is always `null`, a
         page with fewer than `limit` items is the last one, and pages are
         filled from the hits that follow the ones skipped. Their `sort` is one
@@ -1389,6 +1402,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SearchPage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/properties/columns:
+    get:
+      operationId: listPropertyColumns
+      summary: The custom properties a search offers
+      description: |
+        The custom properties `search` filters by and counts when its `class`
+        filter holds these Classes: each that applies to every Class, and each
+        limited to Classes with one of these among them. So a client can draw
+        its filters, and check an address, before it searches. A property
+        whose old-style name can't be a column id isn't among them. Anyone
+        signed in may ask.
+      tags: [Search]
+      parameters:
+        - name: class
+          in: query
+          required: false
+          description: |
+            The Classes, as `search` takes them; without any, only the
+            properties that apply to every Class. One that doesn't exist adds
+            nothing, and a blank one is `400`.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+      responses:
+        '200':
+          description: The properties
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferedPropertyColumns'
         default:
           $ref: '#/components/responses/Problem'
   /v1/lookup:
@@ -3839,7 +3887,9 @@ components:
       name: class
       in: query
       required: false
-      description: The classes to keep.
+      description: |
+        The classes to keep. A document with no Class stored counts as one of
+        the Default Class, here and in the `class` facet.
       style: form
       explode: true
       schema:
@@ -3934,11 +3984,15 @@ components:
       required: false
       description: |
         The counts to add to the answer, as a comma list of `type`, `author`,
-        `class`, `client` and `matter`. Without it the answer has no
-        `facets`.
+        `class`, `client` and `matter`, and of the ids of the properties the
+        search offers for its `class` values (`listPropertyColumns`) that are
+        a List, a `user` or a `boolean`, such as `p.supplier`. A `p.` id the
+        search doesn't offer, or of another kind, is ignored; anything else is
+        `400`. Without it, or with only ids that are ignored, the answer has
+        no `facets`.
       schema:
         type: string
-        examples: ['type,author,class']
+        examples: ['type,author,p.supplier']
     FolderFacetsWanted:
       name: facets
       in: query
@@ -5243,7 +5297,7 @@ components:
       type: object
       description: |
         A custom property that applies to a Class, as a column a list of that
-        Class's folders can show
+        Class's folders can show, or as a filter `search` offers
       additionalProperties: false
       required: [id, label, type, list]
       properties:
@@ -5263,6 +5317,32 @@ components:
         list:
           type: boolean
           description: Whether it is a List, whose value is one of its options, rather than a Text
+        classes:
+          type: array
+          minItems: 1
+          description: |
+            Only in `listPropertyColumns`' answer, and only for a property
+            limited to Classes: the Classes it applies to. Left out for one
+            that applies to every Class
+          items:
+            type: string
+    OfferedPropertyColumns:
+      type: object
+      description: The custom properties a search offers for some Classes
+      additionalProperties: false
+      required: [columns, limited]
+      properties:
+        columns:
+          type: array
+          description: The properties, in the profile's order; empty for none
+          items:
+            $ref: '#/components/schemas/PropertyColumn'
+        limited:
+          type: boolean
+          description: |
+            Whether any property that could be offered is limited to Classes,
+            whatever `class` was given, so whether naming a Class could add to
+            `columns`
     ListColumns:
       type: object
       description: |
@@ -5817,8 +5897,8 @@ components:
         properties:
           type: object
           description: |
-            Only in `listFolderChildren`'s answer, when `facets` asked for
-            one: the custom properties, by column id, such as `p.supplier`.
+            Only when `facets` asked for one: the custom properties, by column
+            id, such as `p.supplier`.
           additionalProperties:
             $ref: '#/components/schemas/PropertyFacet'
         partial:

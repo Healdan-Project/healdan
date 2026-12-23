@@ -1201,7 +1201,8 @@ public class FolderListingTest extends AbstractHealdanTestCase {
 		Map<String, Long> types = Map.of("word", 1L, "pdf", 2L, "excel", 1L, "email", 1L);
 		assertEquals(types, none.counts().get("type"));
 		assertEquals(Map.of("abe", 2L, "zed", 2L), none.counts().get("author"));
-		assertEquals(Map.of("Letters", 2L, "Contracts", 1L), none.counts().get("class"));
+		// The two with no Class stored are the Default Class's
+		assertEquals(Map.of("Letters", 2L, "Contracts", 1L, "Docs", 2L), none.counts().get("class"));
 		assertEquals(Map.of("998", 5L), none.counts().get("client"));
 		assertEquals(Map.of("998.1", 5L), none.counts().get("matter"));
 		// In the order the filters show them, and most first

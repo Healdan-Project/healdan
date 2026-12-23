@@ -49,6 +49,9 @@ import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.matter.MatterDAO;
 import com.logicaldoc.healdan.matter.MatterLocator;
 import com.logicaldoc.healdan.matter.MatterLocator.Located;
+import com.logicaldoc.healdan.profile.OfferedColumns;
+import com.logicaldoc.healdan.profile.PropertyColumn;
+import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.search.MatterSearch;
 import com.logicaldoc.healdan.security.AccessChecks;
 import com.logicaldoc.util.spring.Context;
@@ -58,6 +61,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.UriInfo;
 
 /**
  * The search box (spec section 6.3); {@link LookupResource} resolves a typed
@@ -68,9 +72,10 @@ import jakarta.ws.rs.core.MediaType;
  * caller may read and what is published to the caller.
  * <p>
  * The documents, emails and all scopes ({@link DocumentSearch}) page through
- * every hit up to {@link #MAX_WINDOW}, take the filters and a sort, and count
- * (M6 spec sections 9.2 and 9.5). The other scopes page as the old UI's
- * search box does, and count nothing; sorted by one of their columns
+ * every hit up to {@link #MAX_WINDOW}, take the filters, custom properties'
+ * included, and a sort, and count (M6 spec sections 9.2 and 9.5, and the
+ * property search filters design, section 5). The other scopes page as the
+ * old UI's search box does, and count nothing; sorted by one of their columns
  * ({@link #SCOPE_SORTS}), they read every hit up to {@code MAX_WINDOW}, sort
  * what the caller may see, and count it (list columns spec section 5.2).
  */
@@ -123,7 +128,12 @@ public class SearchResource {
 	 * @param to the last day of the range
 	 * @param zone the time zone of the edit dates' days, as an IANA id; the
 	 *        server's without one
-	 * @param facets the counts to take, as a comma list
+	 * @param facets the counts to take, as a comma list, property columns' ids
+	 *        among them
+	 * @param uri the request's addresses, whose query names the property
+	 *        filters by column id ({@link Filters#properties}). The Classes
+	 *        {@code docClass} names decide which properties are offered
+	 *        ({@link PropertyScope#offeredFor}); the others are ignored
 	 * @return the hits as documents, folders or matters, best first; for the
 	 *         documents, emails and all scopes, how many there are, and the
 	 *         counts asked for
@@ -136,7 +146,8 @@ public class SearchResource {
 			@QueryParam("author") List<String> author, @QueryParam("class") List<String> docClass,
 			@QueryParam("client") List<String> client, @QueryParam("matter") List<String> matter,
 			@QueryParam("edited") String edited, @QueryParam("from") String from, @QueryParam("to") String to,
-			@QueryParam("zone") String zone, @QueryParam("facets") String facets) {
+			@QueryParam("zone") String zone, @QueryParam("facets") String facets,
+			@jakarta.ws.rs.core.Context UriInfo uri) {
 		Paging paging = Paging.of(offset, limit);
 		String chosen = StringUtils.isEmpty(scope) ? "documents" : scope;
 		if (!List.of("documents", "emails", "all", "folders", "matters", "clients").contains(chosen))
@@ -155,12 +166,16 @@ public class SearchResource {
 				zone, Clock.systemDefaultZone());
 		if (filters.foldersOnly())
 			throw ApiProblem.badRequest("A search's type is a file kind. Search the folders scope for folders.");
-		if (!documents && (filters.query().filtered() || !filters.facets().isEmpty()))
+		boolean namesAProperty = filters.namesAProperty(uri.getQueryParameters());
+		if (!documents && (filters.query().filtered() || !filters.facets().isEmpty() || namesAProperty))
 			throw ApiProblem.badRequest("Only the documents, emails and all scopes take filters and facets.");
 
 		Caller caller = Caller.current();
 		User user = caller.user();
 		String text = q.strip();
+		// Judged before anything is searched, by what the Classes ticked offer
+		Filters.OfProperties properties = filters.properties(uri.getQueryParameters(),
+				namesAProperty ? offered(filters) : List.of());
 		try {
 			if (within != null && "store".equals(FolderResource.view(within, user).kind()))
 				throw ApiProblem.conflict("not-browsable",
@@ -182,7 +197,7 @@ public class SearchResource {
 				throw new ApiProblem(500, "server-error", "The search for scope %s isn't available.".formatted(chosen));
 
 			if (documents)
-				return DocumentSearch.run(search, options, user, filters, paging, within);
+				return DocumentSearch.run(search, options, user, filters, properties, paging, within);
 			return others(search, options, user, paging, within, filters.query().sort(),
 					filters.query().descending());
 		} catch (SearchException e) {
@@ -191,6 +206,12 @@ public class SearchResource {
 		} catch (PersistenceException e) {
 			throw new IllegalStateException("Can't search", e);
 		}
+	}
+
+	/** @return the property columns a search with these filters offers, to filter by and count */
+	private static List<PropertyColumn> offered(Filters filters) {
+		return PropertyScope.get().offeredFor(filters.query().classes()).columns().stream()
+				.map(OfferedColumns.Offered::column).toList();
 	}
 
 	/**

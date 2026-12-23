@@ -116,17 +116,6 @@ public class FolderPropertyFiltersTest extends ApiTestCase {
 		value(document, "approver", Attribute.Type.USER, "ld_intvalue", approver.getId());
 	}
 
-	/** Sets one column of a property's row as it is stored, adding the row if the document has none */
-	private void value(Document document, String name, Attribute.Type type, String column, Object value) {
-		jdbc().update("""
-				insert into ld_document_ext (ld_docid, ld_name, ld_mandatory, ld_type, ld_editor, ld_position,
-				                             ld_hidden, ld_readonly, ld_multiple)
-				values (?, ?, 0, ?, 0, 0, 0, 0, 0) on conflict (ld_docid, ld_name) do nothing
-				""", document.getId(), name, type.ordinal());
-		assertEquals(1, jdbc().update("update ld_document_ext set %s = ? where ld_docid = ? and ld_name = ?"
-				.formatted(column), value, document.getId(), name));
-	}
-
 	private ApiResponse children(Folder folder, String query) {
 		return get("/api/v1/folders/" + folder.getId() + "/children?" + query).token(token).send();
 	}
@@ -352,9 +341,6 @@ public class FolderPropertyFiltersTest extends ApiTestCase {
 		refused("facets=nosuch");
 		refused("facets=type,p.");
 		refused("facets=p.Supplier");
-		// Search counts no property
-		ApiResponse search = get("/api/v1/search?q=docx&facets=p.supplier").token(token).send();
-		assertEquals(search.toString(), 400, search.status());
 	}
 
 	@Test

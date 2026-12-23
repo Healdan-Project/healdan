@@ -46,6 +46,8 @@ public class ListColumnContractTest {
 			JsonNode column = Yaml.mapper().readTree(yaml).path("components").path("schemas").path("PropertyColumn");
 			assertEquals("boolean", column.path("properties").path("list").path("type").textValue());
 			assertEquals("[\"id\",\"label\",\"type\",\"list\"]", column.path("required").toString());
+			// The Classes it's limited to are there only when it is
+			assertEquals("array", column.at("/properties/classes/type").textValue());
 		}
 	}
 

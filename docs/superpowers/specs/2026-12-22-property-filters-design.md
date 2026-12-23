@@ -8,7 +8,8 @@ let a folder's list show and sort by one. Stage two left "finding by a custom pr
 that into three pieces on 2026-12-22 and chose this one first:
 
 1. **Filtering a folder's list by a property** (this design).
-2. Searching by a property, and property columns in lists that mix Classes. Later, its own design.
+2. Searching by a property, and property columns in lists that mix Classes. Its first part, the same filters on search
+   results, is `2026-12-23-property-search-filters-design.md`; the rest is later, each its own design.
 3. Search-folder rules, with Healdan-Project/healdan#308. Later, its own design.
 
 ## 1. Why

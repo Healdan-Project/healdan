@@ -74,6 +74,24 @@ describe('FilterRow', () => {
     expect(screen.getByText('Supplier').className).toBe('filterRowLabel')
   })
 
+  it('has a quiet note beside its name, open or closed, apart from what is set', async () => {
+    const { rerender } = render(
+      <FilterRow label="Supplier" labelNote="Invoices, Letters" summary="Northgate Paper" summaryMore="+2" open={false} onOpenChange={() => {}}>
+        <input aria-label="Contains" />
+      </FilterRow>,
+    )
+    expect(screen.getByRole('button', { name: 'Supplier Invoices, Letters Northgate Paper +2' })).toBeTruthy()
+    expect(screen.getByText('Invoices, Letters').className).toBe('filterRowLabelNote')
+    expect(screen.getByText('Northgate Paper').className).toBe('filterRowSummary')
+    expect(screen.getByText('+2').className).toBe('filterRowMore')
+    rerender(
+      <FilterRow label="Supplier" labelNote="Invoices, Letters" summary="Northgate Paper" open onOpenChange={() => {}}>
+        <input aria-label="Contains" />
+      </FilterRow>,
+    )
+    expect(screen.getByRole('button', { name: 'Supplier Invoices, Letters' })).toBeTruthy()
+  })
+
   it('passes axe, closed and open', async () => {
     const { container } = render(<Row summary="At least 500" />)
     await expectNoAxeViolations(container)

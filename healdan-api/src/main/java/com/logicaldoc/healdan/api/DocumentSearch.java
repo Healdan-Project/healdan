@@ -19,9 +19,11 @@ import com.logicaldoc.core.searchengine.SearchOptions;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.api.model.FacetsView;
 import com.logicaldoc.healdan.api.model.SearchPage;
+import com.logicaldoc.healdan.listing.Facets;
 import com.logicaldoc.healdan.listing.FolderListing;
 import com.logicaldoc.healdan.listing.ListedPage;
 import com.logicaldoc.healdan.listing.ListingQuery;
+import com.logicaldoc.healdan.profile.PropertyColumn;
 import com.logicaldoc.healdan.search.CountableSearch;
 import com.logicaldoc.healdan.search.ExtensionFilteredSearch;
 import com.logicaldoc.healdan.search.HitFacets;
@@ -61,9 +63,13 @@ final class DocumentSearch {
 	private DocumentSearch() {
 	}
 
-	static SearchPage run(Search search, SearchOptions options, User user, Filters filters, Paging paging,
-			Long within) throws SearchException, PersistenceException {
-		ListingQuery query = filters.query();
+	/**
+	 * @param filters the built-in filters, the sort and the built-in facets
+	 * @param properties the filters and the counts of custom properties
+	 */
+	static SearchPage run(Search search, SearchOptions options, User user, Filters filters,
+			Filters.OfProperties properties, Paging paging, Long within) throws SearchException, PersistenceException {
+		ListingQuery query = filters.query().withProperties(properties.filters());
 		ExtensionFilteredSearch fulltext = search instanceof ExtensionFilteredSearch f ? f : null;
 		// This widens the window itself
 		if (fulltext != null)
@@ -86,7 +92,8 @@ final class DocumentSearch {
 				// Its SQL applies the read rule, so only the hits' folders are checked here, not 10,000 documents
 				List<Long> placed = checks.placed(hits);
 				return sorted(placed, complete, paging, checks, user, query,
-						counts(fulltext, complete, hits, placed, scores, checks, query, filters));
+						counts(fulltext, complete, hits, placed, scores, checks, query, filters.facets(),
+								properties.facets()));
 			}
 			List<Long> readable = checks.readable(hits);
 
@@ -99,7 +106,8 @@ final class DocumentSearch {
 			List<Long> stable = whole ? passed : passed.stream().filter(id -> scores.get(id) > lowest).toList();
 			if (whole || stable.size() >= pageEnd)
 				return page(stable, passed.size(), complete, paging, checks, user,
-						counts(fulltext, complete, hits, readable, scores, checks, query, filters));
+						counts(fulltext, complete, hits, readable, scores, checks, query, filters.facets(),
+								properties.facets()));
 			window = Math.min(window * 2, SearchResource.MAX_WINDOW);
 		}
 	}
@@ -151,9 +159,9 @@ final class DocumentSearch {
 	 *         the read rule.
 	 */
 	private static FacetsView counts(ExtensionFilteredSearch fulltext, boolean complete, List<Hit> hits,
-			List<Long> readable, Map<Long, Integer> scores, HitChecks checks, ListingQuery query, Filters filters)
-			throws PersistenceException {
-		if (filters.facets().isEmpty())
+			List<Long> readable, Map<Long, Integer> scores, HitChecks checks, ListingQuery query, Set<String> facets,
+			List<PropertyColumn> properties) throws PersistenceException {
+		if (facets.isEmpty() && properties.isEmpty())
 			return null;
 		boolean all = fulltext == null || complete && fulltext.engineHits() <= SearchResource.FACET_WINDOW;
 		List<Long> counted = readable;
@@ -168,7 +176,11 @@ final class DocumentSearch {
 				counted = readable.stream().filter(first::contains).toList();
 			}
 		}
-		return FolderResource.facetsView(HitFacets.count(counted, checks.reads(), query, filters.facets()),
+		FacetsView counts = FolderResource.facetsView(
+				facets.isEmpty() ? new Facets(Map.of()) : HitFacets.count(counted, checks.reads(), query, facets),
 				checks.reads(), !all);
+		return properties.isEmpty() ? counts
+				: counts.withProperties(FolderResource.propertyFacets(
+						FolderListing.get().propertyCounts(counted, checks.reads(), query, properties), properties));
 	}
 }

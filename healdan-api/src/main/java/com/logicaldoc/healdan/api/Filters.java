@@ -48,13 +48,14 @@ import jakarta.ws.rs.core.MultivaluedMap;
  *        folder doesn't offer the property
  * @param descending whether {@code order} is {@code desc}
  * @param propertyFacets the ids of the property columns whose counts are asked
- *        for, whether or not the folder offers them
+ *        for, whether or not the folder or the search offers them
  */
 record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets, String propertySort,
 		boolean descending, Set<String> propertyFacets) {
 
 	/**
-	 * What a request asks of the custom properties its folder offers
+	 * What a request asks of the custom properties its folder, or a search,
+	 * offers
 	 *
 	 * @param filters the filters, in the profile's order
 	 * @param facets the properties to count, in the profile's order, each of a
@@ -75,7 +76,7 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets, Stri
 	/** A client's number and a matter's, as the Matter filter takes them */
 	private static final Pattern MATTER = Pattern.compile("[0-9]{1,18}\\.[0-9]{1,18}");
 
-	/** The most properties one request filters by, counting those the folder offers */
+	/** The most properties one request filters by, counting those offered */
 	static final int MAX_PROPERTIES = 10;
 
 	/** The longest text a Text is filtered by, in characters */
@@ -95,7 +96,7 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets, Stri
 
 	/**
 	 * As {@link #of(List, String, String, List, List, List, List, String, String, String, String, String, Clock, boolean)},
-	 * for a list that neither sorts by nor counts a property
+	 * for a list that sorts by no property, as a search's
 	 */
 	static Filters of(List<String> type, String sort, String order, List<String> author, List<String> docClass,
 			List<String> client, List<String> matter, String edited, String from, String to, String facets,
@@ -108,7 +109,7 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets, Stri
 	 *        keep
 	 * @param sort one of {@link #SORTS}, such as {@code title} or
 	 *        {@code matter}, or a property column's id where
-	 *        {@code properties}; none for the list's own order
+	 *        {@code propertySorts}; none for the list's own order
 	 * @param order {@code asc} (the default) or {@code desc}
 	 * @param author the Authors' usernames
 	 * @param docClass the classes
@@ -120,21 +121,21 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets, Stri
 	 * @param to the last day of the range
 	 * @param facets the counts to take, as a comma list of {@code type},
 	 *        {@code author}, {@code class}, {@code client} and {@code matter},
-	 *        and of property columns' ids where {@code properties}
+	 *        and of property columns' ids
 	 * @param zone the time zone the edit dates' days are in, as an IANA id
 	 *        such as {@code Europe/London} (M6 R90: the app sends the
 	 *        person's); none for the server's
 	 * @param clock what now is, for {@code edited}; its zone is the server's,
 	 *        which {@code zone} replaces
-	 * @param properties whether {@code sort} and {@code facets} may name a
-	 *        property column's id ({@link PropertyScope#isColumnId}); whether
+	 * @param propertySorts whether {@code sort} may name a property column's id
+	 *        ({@link PropertyScope#isColumnId}), as {@code facets} may; whether
 	 *        there's such a property is the caller's to find out
 	 * @return the filters
 	 * @throws ApiProblem {@code 400 bad-request} for a value it doesn't take
 	 */
 	static Filters of(List<String> type, String sort, String order, List<String> author, List<String> docClass,
 			List<String> client, List<String> matter, String edited, String from, String to, String facets,
-			String zone, Clock clock, boolean properties) {
+			String zone, Clock clock, boolean propertySorts) {
 		Set<String> types = values(type, "type");
 		boolean foldersOnly = types.remove("folder");
 		for (String kind : types)
@@ -143,12 +144,12 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets, Stri
 						.formatted(String.join(", ", FileKinds.KINDS), kind));
 
 		Sort sorting = null;
-		String propertySort = properties && PropertyScope.isColumnId(sort) ? sort : null;
+		String propertySort = propertySorts && PropertyScope.isColumnId(sort) ? sort : null;
 		if (StringUtils.isNotEmpty(sort) && propertySort == null) {
 			sorting = SORTS.get(sort);
 			if (sorting == null)
 				throw ApiProblem.badRequest("The sort can be %s%s, not %s.".formatted(String.join(", ", SORTS.keySet()),
-						properties ? ", or a property column's id such as p.invoiceno" : "", sort));
+						propertySorts ? ", or a property column's id such as p.invoiceno" : "", sort));
 		}
 		if (order != null && !"asc".equals(order) && !"desc".equals(order))
 			throw ApiProblem.badRequest("The order can be asc or desc, not %s.".formatted(order));
@@ -170,7 +171,7 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets, Stri
 				edited(edited, from, to, days == null ? clock : clock.withZone(days), days), 0, 0, null, null);
 
 		Set<String> propertyCounts = new LinkedHashSet<>();
-		Set<String> counts = facets(facets, properties ? propertyCounts : null);
+		Set<String> counts = facets(facets, propertyCounts);
 		if (foldersOnly && (!types.isEmpty() || query.filtered() || !counts.isEmpty()))
 			throw foldersTakeNone();
 		return new Filters(query, foldersOnly, counts, propertySort, descending,
@@ -182,6 +183,16 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets, Stri
 	}
 
 	/**
+	 * @param query the request's query parameters
+	 * @return whether the request sorts by, filters by or counts a custom
+	 *         property, offered or not
+	 */
+	boolean namesAProperty(MultivaluedMap<String, String> query) {
+		return propertySort != null || !propertyFacets.isEmpty()
+				|| query.keySet().stream().anyMatch(name -> name.startsWith(PropertyScope.COLUMN_PREFIX));
+	}
+
+	/**
 	 * Reads the property filters, each a parameter named by its column's id,
 	 * alone or with a suffix: {@code p.supplier=A}, {@code p.amount.min=500}
 	 * (the property filters design, sections 5.1 to 5.4). A parameter or a
@@ -189,7 +200,8 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets, Stri
 	 * and so is a facet of a kind with no tick list.
 	 *
 	 * @param query the request's query parameters
-	 * @param offered the columns the folder offers
+	 * @param offered the columns the folder offers, or a search for the
+	 *        Classes it filters by
 	 * @return the filters and the counts asked for
 	 * @throws ApiProblem {@code 400 bad-request}, naming the parameter, for a
 	 *         value or a suffix the property's kind doesn't take, a range that
@@ -364,7 +376,7 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets, Stri
 	 * @return the parameter's values, trimmed, without repeats
 	 * @throws ApiProblem {@code 400} for an empty one
 	 */
-	private static Set<String> values(List<String> given, String name) {
+	static Set<String> values(List<String> given, String name) {
 		Set<String> values = new LinkedHashSet<>();
 		if (given == null)
 			return values;
@@ -415,8 +427,7 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets, Stri
 	}
 
 	/**
-	 * @param properties gets the property columns' ids among them; null where
-	 *        they aren't taken
+	 * @param properties gets the property columns' ids among them
 	 * @return the others, in {@link Facets#NAMES}' order
 	 */
 	private static Set<String> facets(String facets, Set<String> properties) {
@@ -427,13 +438,13 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets, Stri
 			String trimmed = name.trim();
 			if (trimmed.isEmpty())
 				continue;
-			if (properties != null && PropertyScope.isColumnId(trimmed)) {
+			if (PropertyScope.isColumnId(trimmed)) {
 				properties.add(trimmed);
 				continue;
 			}
 			if (!Facets.NAMES.contains(trimmed))
-				throw ApiProblem.badRequest("The facets can be %s%s, not %s.".formatted(String.join(", ", Facets.NAMES),
-						properties != null ? ", or a property column's id such as p.supplier" : "", trimmed));
+				throw ApiProblem.badRequest("The facets can be %s, or a property column's id such as p.supplier, not %s."
+						.formatted(String.join(", ", Facets.NAMES), trimmed));
 			asked.add(trimmed);
 		}
 		Set<String> ordered = new LinkedHashSet<>();

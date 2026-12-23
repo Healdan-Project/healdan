@@ -17,7 +17,7 @@ export interface FilterChipsProps {
   clients?: ReadonlyMap<string, string>
   /** Matters' names by number, such as 1001.1, as far as known; a number shows as itself otherwise */
   matters?: ReadonlyMap<string, string>
-  /** The custom properties the folder offers; a search has none */
+  /** The custom properties the folder or the search offers */
   columns?: PropertyColumn[]
   /** People's names by username, as far as known, for a property that holds a person */
   people?: ReadonlyMap<string, string>

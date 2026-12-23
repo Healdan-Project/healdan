@@ -510,17 +510,6 @@ public class FolderResourceTest extends ApiTestCase {
 		return document;
 	}
 
-	/** Sets one column of a property's row as it is stored, adding the row if the document has none */
-	private void value(Document document, String name, Attribute.Type type, String column, Object value) {
-		jdbc().update("""
-				insert into ld_document_ext (ld_docid, ld_name, ld_mandatory, ld_type, ld_editor, ld_position,
-				                             ld_hidden, ld_readonly, ld_multiple)
-				values (?, ?, 0, ?, 0, 0, 0, 0, 0) on conflict (ld_docid, ld_name) do nothing
-				""", document.getId(), name, type.ordinal());
-		assertEquals(1, jdbc().update("update ld_document_ext set %s = ? where ld_docid = ? and ld_name = ?"
-				.formatted(column), value, document.getId(), name));
-	}
-
 	private void text(Document document, String name, String value) {
 		value(document, name, Attribute.Type.STRING, "ld_stringvalue", value);
 	}

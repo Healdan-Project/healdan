@@ -8,6 +8,8 @@ import styles from './FilterRow.module.css'
 
 export interface FilterRowProps {
   label: string
+  /** What the name needs beside it to be understood, in a quieter colour; cut short with the name */
+  labelNote?: string
   /** What is set, in short, shown beside the name while the row is closed */
   summary: string | undefined
   /** What the summary ends with, such as "+2": drawn whole however far a long summary is cut short */
@@ -19,13 +21,21 @@ export interface FilterRowProps {
 }
 
 /** One filter as a row: its name, which opens to its control and closes again. */
-export function FilterRow({ label, summary, summaryMore, open, onOpenChange, children }: FilterRowProps) {
+export function FilterRow({ label, labelNote, summary, summaryMore, open, onOpenChange, children }: FilterRowProps) {
   const id = useId()
   const beside = !open && summary !== undefined
   return (
     <div className={styles.filterRow}>
       <AriaButton className={styles.filterRowButton} aria-expanded={open} aria-controls={open ? id : undefined} onPress={() => onOpenChange(!open)}>
-        <span className={beside ? `${styles.filterRowLabel} ${styles.filterRowLabelBeside}` : styles.filterRowLabel}>{label}</span>
+        <span className={beside ? `${styles.filterRowLabel} ${styles.filterRowLabelBeside}` : styles.filterRowLabel}>
+          {label}
+          {labelNote !== undefined && (
+            <>
+              {' '}
+              <span className={styles.filterRowLabelNote}>{labelNote}</span>
+            </>
+          )}
+        </span>
         {beside && (
           <>
             {' '}

@@ -39,6 +39,8 @@ export const enUS = {
   'filters.client': 'Client',
   'filters.matter': '{matter}',
   'filters.properties': 'Properties',
+  'filters.properties.tickAClass': 'Tick a Class to filter by its properties.',
+  'filters.properties.notApplied': "The filters by property aren't applied, as the properties aren't available right now.",
   'filters.none': 'None',
   'filters.yes': 'Yes',
   'filters.no': 'No',

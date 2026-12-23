@@ -6,8 +6,7 @@ import type { components } from '@healdan/api'
 import { CheckGroup, IconButton, RadioChoices, t, type Choice, type StringKey } from '@healdan/ui'
 import { choicesFor } from './choices'
 import { DayRange, useDayRange } from './DayRange'
-import { PropertyFilterRows } from './PropertyFilterRows'
-import type { PropertyColumn } from './propertyFilters'
+import { PropertyFilterRows, type PropertyFilterRowsProps } from './PropertyFilterRows'
 import { datePresets, fileTypes, type Filters, type MultiFilter } from './useFilters'
 import styles from './filters.module.css'
 
@@ -27,8 +26,8 @@ export interface FiltersPanelProps {
   clients?: ReadonlyMap<string, string>
   /** Matters' names by number, as far as known, for a ticked one the counts don't offer */
   matters?: ReadonlyMap<string, string>
-  /** In a folder: the custom properties it offers, which of their rows are open, people's names by username, as far as known, and how many times Clear All was pressed */
-  properties?: { columns: PropertyColumn[]; open: ReadonlySet<string>; onOpenChange: (id: string, open: boolean) => void; people?: ReadonlyMap<string, string>; clears?: number }
+  /** The custom properties the folder or the search offers; their heading shows only with a row or a `note` */
+  properties?: Pick<PropertyFilterRowsProps, 'columns' | 'open' | 'onOpenChange' | 'people' | 'clears' | 'note'>
   onChange: (patch: Partial<Filters>) => void
   onClose: () => void
 }
@@ -44,7 +43,7 @@ const presetChoices: Choice[] = [
   { value: 'between', label: t('filters.date.between') },
 ]
 
-/** Filters, in the right region: Edit Date, then a tick list for each of the others, each option with its count, then a folder's custom properties. */
+/** Filters, in the right region: Edit Date, then a tick list for each of the others, each option with its count, then the custom properties. */
 export function FiltersPanel({ filters, facets, unavailable, busy, context, clients, matters, properties, onChange, onClose }: FiltersPanelProps) {
   // Between… chosen but no day given yet is no filter, so it isn't in the address; the panel remembers it.
   const [between, setBetween] = useState(false)
@@ -95,9 +94,9 @@ export function FiltersPanel({ filters, facets, unavailable, busy, context, clie
             : []),
         ].map((one, i) => one && <div key={i} className={styles.group}>{one}</div>)}
       </div>
-      {context === 'folder' && properties && properties.columns.length > 0 && (
+      {properties && (properties.columns.length > 0 || properties.note !== undefined) && (
         <div className={styles.group}>
-          <PropertyFilterRows {...properties} filters={filters.properties} facets={facets} busy={busy} onChange={(patch) => onChange({ properties: patch })} />
+          <PropertyFilterRows {...properties} showClasses={filters.class.length > 1} filters={filters.properties} facets={facets} busy={busy} onChange={(patch) => onChange({ properties: patch })} />
         </div>
       )}
       {!facets && <p className={styles.note}>{unavailable ? t('filters.unavailable') : t('common.loading')}</p>}

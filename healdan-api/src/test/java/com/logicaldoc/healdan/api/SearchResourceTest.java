@@ -28,6 +28,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -798,10 +799,13 @@ public class SearchResourceTest extends ApiTestCase {
 	@Test
 	public void testTotalAtLeastPastTheWindow() throws Exception {
 		Document first = source(documents, "first.docx");
+		CustomProperties.get().add("Supplier", PropertyKind.LIST, List.of("Northgate"), null, fx.admin());
 		BulkHits bulk = new BulkHits();
-		// Twelve scores, 1,000 hits each
-		bulk.index(bulk.copies(first.getId(), documents, 12000, i -> "falcon-" + i + ".docx"),
-				i -> banded("falconapi", i / 1000));
+		// Twelve scores, 1,000 hits each, the first 500 of each from one supplier
+		List<Long> ids = bulk.copies(first.getId(), documents, 12000, i -> "falcon-" + i + ".docx");
+		bulk.set(IntStream.range(0, ids.size()).filter(i -> i % 1000 < 500).mapToObj(ids::get).toList(), "supplier",
+				Attribute.Type.STRING, "Northgate", null);
+		bulk.index(ids, i -> banded("falconapi", i / 1000));
 		String token = signIn(clerk);
 
 		JsonNode last = page("q=falconapi&offset=9900&limit=100", token);
@@ -820,6 +824,14 @@ public class SearchResourceTest extends ApiTestCase {
 		assertEquals(SearchResource.FACET_WINDOW, firstPage.path("totalAtLeast").asLong());
 		assertTrue(firstPage.path("facets").path("partial").asBoolean());
 		assertEquals(2000, firstPage.path("facets").path("type").get(0).path("count").asLong());
+		// A property's are over the same hits, whether or not a built-in facet is asked for
+		String supplier = "{\"p.supplier\":{\"options\":[{\"value\":\"Northgate\",\"count\":1000}],\"none\":1000}}";
+		assertEquals("{\"properties\":" + supplier + ",\"partial\":true}",
+				page("q=falconapi&limit=100&facets=p.supplier", token).path("facets").toString());
+		JsonNode both = page("q=falconapi&offset=9900&limit=100&facets=type,p.supplier", token).path("facets");
+		assertEquals(firstPage.path("facets").path("type"), both.path("type"));
+		assertEquals(supplier, both.path("properties").toString());
+		assertTrue(both.path("partial").asBoolean());
 		// The counts depend on the query, not the page
 		assertEquals(firstPage.path("facets"),
 				page("q=falconapi&offset=9900&limit=100&facets=type", token).path("facets"));
@@ -1142,7 +1154,8 @@ public class SearchResourceTest extends ApiTestCase {
 		// Tom Reeve's 3 privileged documents aren't counted
 		assertEquals(Map.of("treeve", 12L, "jclarke", 10L), counts(facets.path("author")));
 		assertEquals("treeve treeve", facets.path("author").get(0).path("displayName").textValue());
-		assertEquals(Map.of("Correspondence", 15L, "Advice", 4L), counts(facets.path("class")));
+		// The 3 with no Class stored are the Default Class's
+		assertEquals(Map.of("Correspondence", 15L, "Advice", 4L, "Docs", 3L), counts(facets.path("class")));
 		assertEquals(Map.of("998", 22L), counts(facets.path("client")));
 		assertEquals(Map.of("998.1", 18L, "998.2", 4L), counts(facets.path("matter")));
 		assertTrue(facets.path("partial").isMissingNode());

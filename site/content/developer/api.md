@@ -381,7 +381,8 @@ Lists take `offset` (0 to begin with) and `limit` (50 to begin with, from 1 to 2
   `kind`, read from the file's name, follows unless the name has lost its extension. Each of these, and each of `email`'s members, is `null` when the document has no value, and a blank
   text counts as none. A list reads them for its page in one query, beside its Authors'.
 - **Field names are camelCase.** A field with no value is `null`, never left out, but for a list's `facets`,
-  which is there only when asked for, and a search's `totalAtLeast`, there only when `total` isn't. Timestamps are ISO 8601 in UTC, such as `2026-10-23T14:05:00Z`.
+  which is there only when asked for, a search's `totalAtLeast`, there only when `total` isn't, and a property column's
+  `classes`, there only when a search offers it and it's limited to Classes. Timestamps are ISO 8601 in UTC, such as `2026-10-23T14:05:00Z`.
 - **Text can hold any character but NUL,** emoji included, and a lone surrogate isn't a character. A query
   parameter, or a text value anywhere in a JSON body, a property's value or a favourite's name included, that holds
   either is `400 bad-request`. For a body, `detail` names the field where it can, as in "The field name has a
@@ -397,7 +398,7 @@ Lists take `offset` (0 to begin with) and `limit` (50 to begin with, from 1 to 2
 | The server and you | `GET /server`, `GET /me`, `GET /users?q=` for user fields such as Author |
 | Signing in | `POST /auth/tokens`, `GET /auth/tokens`, `DELETE /auth/tokens/current`, `DELETE /auth/tokens/{id}`; `DELETE /session` for the web session |
 | Matters and folders | `GET /matters/{id}`, `/matters/mine`, `/matters/recent`, `GET /clients/recent`, `/clients/{number}`, `/clients/{number}/matters`, `PUT` and `DELETE /me/matters/{folderId}`, `GET /folders/{id}`, `/folders/{id}/children`, `/folders/{id}/contents`, `/folders/recent`, `POST /folders`, `PATCH /folders/{id}` to rename, `POST /folders/{id}/move`, `POST /folders/{id}/copy` and `DELETE /folders/{id}`; `GET /stores` and `/stores/{id}/matters` for administrators only |
-| Finding | `GET /search?scope=&q=&within=`, with filters and `facets`, `GET /suggest?q=` for the search box as someone types, `GET /lookup?q=` for a typed doc #, `GET /documents?legacyDocNumber=` |
+| Finding | `GET /search?scope=&q=&within=`, with filters and `facets`, `GET /properties/columns?class=` for the custom properties it filters by, `GET /suggest?q=` for the search box as someone types, `GET /lookup?q=` for a typed doc #, `GET /documents?legacyDocNumber=` |
 | Filing | `GET /folders/{id}/form`, then `POST /documents` with the file |
 | A document | `GET /documents/{docNumber}`, `/content`, `/preview`, `/versions`, `/thumbnail`, `GET` and `PATCH /properties`, `GET /links` and `DELETE /links/{id}`; `GET /documents/recent`, with `?kind=email` for emails alone; `PATCH /documents/{docNumber}` to rename, `POST /documents/{docNumber}/move`, `POST /documents/{docNumber}/copy` and `DELETE /documents/{docNumber}` |
 | Permissions | `GET` and `PUT /folders/{id}/access` and `/documents/{docNumber}/access`, `GET /groups?q=` for groups to add |
@@ -473,7 +474,8 @@ The sections below say more about the parts a client needs to know before it sta
 - **Filters.** The same as a folder's (see [Listing a Folder](#listing-a-folder)): `type` takes file kinds, and
   `author`, `class`, `client`, `matter`, `edited`, `from`, `to` and `zone` as there. They're applied in the database, after
   the read check, to the hits read, so they find their matches among the first 10,000 hits, and `total` and
-  `totalAtLeast` count the hits that pass. `type=folder` is `400`: search the `folders` scope instead.
+  `totalAtLeast` count the hits that pass. `type=folder` is `400`: search the `folders` scope instead. Custom
+  properties filter too: see [Filtering a Search by a Custom Property](#filtering-a-search-by-a-custom-property).
 - **Sorting.** `sort` and `order` take a folder's values (see [Listing a Folder](#listing-a-folder)), and sort the
   hits the caller can read the same way. A sorted search reads the engine's first 10,000 hits and sorts those, so
   past 10,000 hits it sorts the 10,000 most relevant, and answers `totalAtLeast`. Without `sort` the best hits come
@@ -486,7 +488,7 @@ The sections below say more about the parts a client needs to know before it sta
   over the readable hits among the first 2,500 the search read instead, and then can differ slightly from page to
   page.
 - **The other scopes,** `folders`, `matters` and `clients`, look at the first 10,000 hits. They take no filters or
-  `facets`; either is `400 bad-request`. Without `sort` they keep the search's own order, and their `total` is
+  `facets`, a custom property's included; any is `400 bad-request`. Without `sort` they keep the search's own order, and their `total` is
   `null`: a page with fewer than `limit` items is the last.
 - **Sorting the other scopes.** Each takes `sort` and `order` of its own, named after its columns: `folders` sorts
   by `title` (the folder's name, ignoring case, then its matter) or `matter` (then the folder's name), `matters` by
@@ -507,6 +509,47 @@ The sections below say more about the parts a client needs to know before it sta
   }
 }
 ```
+
+### Filtering a Search by a Custom Property
+
+A folder has one Class, which decides the properties its list filters by. A search's results mix Classes, so the Classes
+in its `class` filter decide: it offers every custom property that applies to every Class, and each one limited to Classes
+with a Class of the filter among them. Without `class` it offers only the first kind.
+
+`GET /properties/columns?class=Invoices` answers what a search with that filter offers, so a client can draw its filters,
+and check an address, before it searches. Anyone signed in may ask. Repeat `class` for more than one; a Class that doesn't
+exist adds nothing, and a blank one is `400 bad-request`.
+
+```json
+{
+  "columns": [
+    { "id": "p.region", "label": "Region", "type": "string", "list": true },
+    { "id": "p.supplier", "label": "Supplier", "type": "string", "list": true, "classes": ["Invoices"] }
+  ],
+  "limited": true
+}
+```
+
+- **`columns`** holds each property as a folder's `propertyColumns` does (see [Listing a Folder](#listing-a-folder)), in
+  the profile's order. `classes` is there only for a property limited to Classes, and names them all, not only those asked
+  about. A folder's answer and the Admin app's routes never have it.
+- **`limited`** says whether any property that could be offered is limited to Classes, whatever `class` was given. When
+  it's `false`, choosing a Class adds nothing.
+
+`GET /search`, in the `documents`, `emails` and `all` scopes, takes the same `p.` parameters as a folder's list, with the
+same values, refusals and limit of 10, as [Listing a Folder](#listing-a-folder) says:
+`?q=paper&class=Invoices&p.supplier=Northgate%20Paper&p.amount.min=500`.
+
+- **What is ignored.** A `p.` parameter of a property the search doesn't offer, whatever it holds: its Class isn't in the
+  `class` filter, or the property was removed or never existed. The search answers as if it weren't given, and it doesn't
+  count towards the 10.
+- **More than one Class.** With `class=Invoices&class=Letters`, a filter on a value of a property only Invoices have keeps
+  invoices alone: a value hidden from a document, as the property doesn't apply to its Class, counts as none. So `.none`
+  keeps the letters too.
+- **Counts.** `facets` takes the `id` of an offered List, Person or Yes or No beside the built-in names, and answers it in
+  `facets.properties`, as a folder's list does. They're taken over the same hits as the built-in counts, so
+  `"partial": true` says the same of them. An `id` the search doesn't offer, or of another kind, is ignored.
+- **Sorting.** `sort` takes no `p.` id: one is `400 bad-request`.
 
 ## Last Used in Recent's Lists
 
@@ -559,6 +602,7 @@ database, so a folder of thousands of documents answers as fast as a small one.
   an IANA time zone such as `Europe/London`: today, and where each day starts and ends. The User app sends the
   browser's, so the days match the dates it shows. Without `zone` they're the server's, and one the server doesn't
   know is `400 bad-request`.
+  A document with no Class stored counts as one of the Default Class, in the `class` filter and its counts.
   Repeat a parameter for more than one value, `type=pdf&type=word`: any value passes, and the filters all apply
   together. With any filter set, a property's (below) included, the list holds documents alone, and `total` counts the
   documents that pass.
@@ -625,7 +669,8 @@ matches nothing and isn't refused.
 }
 ```
 
-`GET /search` has none of these: it ignores a `p.` parameter, as any it doesn't know, and refuses a `p.` id in `facets`.
+`GET /search` takes these too, for the properties its `class` filter offers: see
+[Filtering a Search by a Custom Property](#filtering-a-search-by-a-custom-property).
 
 **The columns a folder's list starts with.** `GET /folders/{id}`, and no other answer that holds a folder, carries
 `listColumns`: `{ "docClass", "columns" }`, both always there. A folder inside a matter and a matter's own folder have

@@ -102,13 +102,15 @@ const clientRoute = createRoute({
 const searchRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'search',
-  validateSearch: (search: Record<string, unknown>): { scope?: string; q?: string; sort?: SortColumn; order?: ListingOrder } & Partial<BuiltInFilters> => ({
+  validateSearch: (search: Record<string, unknown>): { scope?: string; q?: string; sort?: SortColumn; order?: ListingOrder } & Partial<BuiltInFilters> & ReturnType<typeof propertySearch> => ({
     scope: text(search.scope),
     q: text(search.q),
     // Only a sort the scope's search takes (list columns spec 5.2): a document's in the Matters scope is none, as an unknown one is
     sort: isScopeSort(scopeOf(text(search.scope)), search.sort) ? search.sort : undefined,
     order: search.order === 'asc' || search.order === 'desc' ? search.order : undefined,
     ...filterSearch(search),
+    // By their form alone, as a folder's are: which of them the search offers goes by its ticked Classes
+    ...propertySearch(search),
   }),
   component: function SearchRoute() {
     const { scope, q, sort, order } = searchRoute.useSearch()
@@ -149,7 +151,7 @@ const trashRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([indexRoute, recentRoute, checkedOutRoute, foldersRoute, clientRoute, searchRoute, docRoute, trashRoute])
 
-// A folder's filters by custom property, p.<internal name> and the like, any of which may repeat
+// A folder's and a search's filters by custom property, p.<internal name> and the like, any of which may repeat
 const propertyKey = /^p\.[a-z0-9]+$/
 
 // The app lives under /app (APP_BASE), served by AppServlet. Only the root context is supported in M6. Addresses carry

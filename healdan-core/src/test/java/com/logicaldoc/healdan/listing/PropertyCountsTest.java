@@ -26,10 +26,13 @@ import com.logicaldoc.healdan.profile.PropertyColumn;
 import com.logicaldoc.healdan.profile.PropertyKind;
 import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
+import com.logicaldoc.healdan.security.FolderReads;
+import com.logicaldoc.healdan.support.BulkHits;
 
 /**
- * {@link FolderListing#propertyCounts}: how many of a folder's documents each option of a property would leave (the
- * property filters design, section 5.4). The values are written with JDBC, as they're stored.
+ * {@link FolderListing#propertyCounts}: how many of a folder's documents, or of a list of them, each option of a
+ * property would leave (the property filters design, section 5.4, and the property search filters design, section 5.3).
+ * The values are written with JDBC, as they're stored.
  */
 public class PropertyCountsTest extends AbstractRulesTestCase {
 
@@ -178,10 +181,16 @@ public class PropertyCountsTest extends AbstractRulesTestCase {
 			PropertyColumn property = new PropertyColumn("p.any", "any", "Any", type, false);
 			try {
 				FolderListing.get().propertyCounts(invoices, admin, all(), List.of(list, property));
+				fail("Not refused: " + type);
 			} catch (IllegalArgumentException expected) {
-				continue;
+				// As it should be
 			}
-			fail("Not refused: " + type);
+			try {
+				counts(List.of(), admin, all(), List.of(list, property));
+				fail("Not refused over ids: " + type);
+			} catch (IllegalArgumentException expected) {
+				// As it should be
+			}
 		}
 	}
 
@@ -195,6 +204,106 @@ public class PropertyCountsTest extends AbstractRulesTestCase {
 		value(d2, colour, "ld_intvalue", 1L);
 		value(d3, colour, "ld_doublevalue", new BigDecimal("2.5"));
 		assertEquals(new PropertyCounts(Map.of("Red", 1L), 3, Map.of()), counts(all(), colour));
+	}
+
+	@Test
+	public void testCountsOverIds() throws Exception {
+		PropertyColumn colour = property("Colour", PropertyKind.LIST, List.of("Red", "Blue"));
+		PropertyColumn paid = property("Paid", PropertyKind.YES_NO, null);
+		string(d1, colour, "Red");
+		string(d2, colour, "Blue");
+		string(d3, colour, "Blue");
+		value(d1, paid, "ld_intvalue", 1L);
+		value(d2, paid, "ld_intvalue", 1L);
+		value(d3, paid, "ld_intvalue", 0L);
+
+		// Those given only, from any folder, once each
+		List<Long> ids = List.of(d3, d1, doc.getId(), d1);
+		Map<String, PropertyCounts> both = counts(ids, admin, all(), List.of(paid, colour));
+		assertEquals(List.of(paid.id(), colour.id()), new ArrayList<>(both.keySet()));
+		assertEquals(new PropertyCounts(Map.of(PropertyFilter.YES, 1L, PropertyFilter.NO, 1L), 1, Map.of()),
+				both.get(paid.id()));
+		assertEquals(new PropertyCounts(Map.of("Red", 1L, "Blue", 1L), 1, Map.of()), both.get(colour.id()));
+
+		// Every filter but the property's own, as in the folder
+		ListingQuery query = all().withProperties(List.of(PropertyFilter.values(colour, Set.of("Red"), false),
+				PropertyFilter.values(paid, Set.of(PropertyFilter.YES), false)));
+		assertEquals(new PropertyCounts(Map.of("Red", 1L, "Blue", 1L), 0, Map.of()),
+				counts(List.of(d1, d2, d3, d4), admin, query, List.of(colour)).get(colour.id()));
+		assertEquals(FolderListing.get().propertyCounts(invoices, admin, query, List.of(colour, paid)),
+				counts(List.of(d1, d2, d3, d4), admin, query, List.of(colour, paid)));
+
+		// No documents, and no properties
+		assertEquals(Map.of(colour.id(), new PropertyCounts(Map.of(), 0, Map.of())),
+				counts(List.of(), admin, all(), List.of(colour)));
+		assertEquals(Map.of(), counts(ids, admin, all(), List.of()));
+	}
+
+	@Test
+	public void testCountsOverIdsLeaveOutUnreadableDocuments() throws Exception {
+		PropertyColumn colour = property("Colour", PropertyKind.LIST, List.of("Red"));
+		List<Long> ids = List.of(d1, d2, d3, d4);
+		for (long id : ids)
+			string(id, colour, "Red");
+		// A row of Bob's that grants something, but not READ; one not published; one deleted
+		fx.documentRow(d2, bob.getUserGroup().getId(), Permission.WRITE);
+		jdbc.update("update ld_document set ld_published = 0 where ld_id = ?", d3);
+		jdbc.update("update ld_document set ld_deleted = 1 where ld_id = ?", d4);
+
+		assertEquals(new PropertyCounts(Map.of("Red", 1L), 0, Map.of()),
+				counts(ids, bob, all(), List.of(colour)).get(colour.id()));
+		assertEquals(new PropertyCounts(Map.of("Red", 3L), 0, Map.of()),
+				counts(ids, admin, all(), List.of(colour)).get(colour.id()));
+		assertEquals(new PropertyCounts(Map.of(), 0, Map.of()),
+				counts(ids, fx.user("outsider"), all(), List.of(colour)).get(colour.id()));
+	}
+
+	@Test
+	public void testCountsOverMoreIdsThanOneChunk() throws Exception {
+		PropertyColumn colour = property("Colour", PropertyKind.LIST, List.of("Red", "Blue"));
+		PropertyColumn approver = property("Approver", PropertyKind.PERSON, null);
+		User ann = fx.user("ann");
+		User ben = fx.user("ben");
+		awaitAsyncWork();
+		int max = FolderListing.MAX_IDS;
+		BulkHits bulk = new BulkHits();
+		List<Long> ids = new ArrayList<>(List.of(d1, d2, d3, d4));
+		ids.addAll(bulk.copies(d1, invoices, max + 6, i -> "copy-" + i + ".txt"));
+		// The first chunk has 5 with no value and the second 5; Blue and ann are in both, ben in the second alone
+		bulk.set(ids.subList(5, 700), colour.name(), Attribute.Type.STRING, "Red", null);
+		bulk.set(ids.subList(700, max + 5), colour.name(), Attribute.Type.STRING, "Blue", null);
+		bulk.set(ids.subList(5, max + 5), approver.name(), Attribute.Type.USER, "ann", ann.getId());
+		bulk.set(ids.subList(max + 5, max + 8), approver.name(), Attribute.Type.USER, "ben", ben.getId());
+
+		// Repeats in another chunk count once
+		List<Long> repeated = new ArrayList<>(ids);
+		repeated.addAll(ids.subList(0, 10));
+		Map<String, PropertyCounts> counts = counts(repeated, bob, all(), List.of(colour, approver));
+		assertEquals(new PropertyCounts(Map.of("Red", 695L, "Blue", max - 695L), 10, Map.of()),
+				counts.get(colour.id()));
+		assertEquals(new PropertyCounts(Map.of("ann", (long) max, "ben", 3L), 7,
+				Map.of("ann", ann.getId(), "ben", ben.getId())), counts.get(approver.id()));
+		assertEquals(FolderListing.get().propertyCounts(invoices, bob, all(), List.of(colour, approver)), counts);
+	}
+
+	@Test
+	public void testHiddenValuesCountUnderNoneOverIds() throws Exception {
+		PropertyColumn colour = property("Colour", PropertyKind.LIST, List.of("Red"));
+		PropertyScope.get().set(colour.name(), List.of("Invoice"));
+		List<Long> ids = List.of(d1, d2, d3);
+		for (long id : ids)
+			string(id, colour, "Red");
+		docClass(d2, "Letter");
+
+		assertEquals(new PropertyCounts(Map.of("Red", 2L), 1, Map.of()),
+				counts(ids, admin, all(), List.of(colour)).get(colour.id()));
+		assertEquals(new PropertyCounts(Map.of(), 1, Map.of()),
+				counts(ids, admin, all().withClasses(Set.of("Letter")), List.of(colour)).get(colour.id()));
+	}
+
+	private static Map<String, PropertyCounts> counts(List<Long> ids, User user, ListingQuery query,
+			List<PropertyColumn> properties) throws Exception {
+		return FolderListing.get().propertyCounts(ids, new FolderReads(user), query, properties);
 	}
 
 	private PropertyCounts counts(ListingQuery query, PropertyColumn property) throws Exception {

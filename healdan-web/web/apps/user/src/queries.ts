@@ -70,6 +70,8 @@ export const keys = {
   devices: shellKeys.devices,
   // A view of the Trash, in an order: everything under ['trash'] is asked again after a restore, a remove or a delete
   trash: (view: TrashViewName, sort?: TrashSort, order?: 'asc' | 'desc') => ['trash', view, sort, order] as const,
+  // The custom properties a search offers for some Classes, in one order
+  propertyColumns: (classes: string[]) => ['propertyColumns', classes] as const,
   suggest: (q: string) => ['suggest', q] as const,
   users: shellKeys.users,
 }

@@ -6,7 +6,7 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { describe, expect, it } from 'vitest'
 import { parseSearch, stringifySearch } from '@healdan/shell'
 import type { PropertyColumn } from './propertyFilters'
-import { multiFilters, useFilters, type UseFilters } from './useFilters'
+import { multiFilters, useFilters, type UseFilters, type UseFiltersOptions } from './useFilters'
 
 const columns: PropertyColumn[] = [
   { id: 'p.supplier', label: 'Supplier', type: 'string', list: true },
@@ -15,12 +15,12 @@ const columns: PropertyColumn[] = [
 ]
 
 /** The hook at an address, in a folder that offers `offered`; undefined is one that hasn't answered yet */
-async function at(search: string, offered: PropertyColumn[] | undefined = columns, answered = true) {
+async function at(search: string, offered: PropertyColumn[] | undefined = columns, answered = true, options?: UseFiltersOptions) {
   let latest: UseFilters | undefined
   const router = createRouter({
     routeTree: createRootRoute({
       component: function Probe() {
-        latest = useFilters(answered ? offered : undefined)
+        latest = useFilters(answered ? offered : undefined, options)
         return null
       },
     }),
@@ -100,5 +100,32 @@ describe('useFilters with properties', () => {
     const { now, address } = await at('?sort=title&type=pdf&p.supplier=A&p.amount.min=1&p.gone=x')
     act(() => now().clear())
     await waitFor(() => expect(address()).toBe('?sort=title'))
+  })
+
+  it('draws what the last answer offered while the next is asked for, and gives none of it to send', async () => {
+    const { now } = await at('?type=pdf&p.supplier=A&p.gone=x', undefined, false, { shown: columns })
+    expect(now().waiting).toBe(true)
+    expect(now().filters.properties).toEqual({})
+    expect(now().drawn.properties).toEqual({ 'p.supplier': { values: ['A'] } })
+    expect(now().active).toBe(2)
+  })
+
+  it("keeps the address's property filters at any change when what is offered couldn't be had, but for Clear All", async () => {
+    const { now, address } = await at('?p.supplier=A&p.gone=x', [], true, { failed: true })
+    expect(now().waiting).toBe(false)
+    act(() => now().change({ type: ['pdf'] }))
+    await waitFor(() => expect(address()).toBe('?p.supplier=A&p.gone=x&type=pdf'))
+    act(() => now().remove('type'))
+    await waitFor(() => expect(address()).toBe('?p.supplier=A&p.gone=x'))
+    act(() => now().clear())
+    await waitFor(() => expect(address()).toBe(''))
+  })
+
+  it('keeps an unoffered one at a change of Class where the Classes decide what is offered, and drops it at another', async () => {
+    const { now, address } = await at('?p.gone=x&p.supplier=A', columns, true, { byClass: true })
+    act(() => now().change({ class: ['Invoice'] }))
+    await waitFor(() => expect(address()).toBe('?p.gone=x&p.supplier=A&class=Invoice'))
+    act(() => now().change({ type: ['pdf'] }))
+    await waitFor(() => expect(address()).toBe('?p.supplier=A&class=Invoice&type=pdf'))
   })
 })

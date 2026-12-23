@@ -13,7 +13,8 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, call,
 // property for it on List Columns, and webuser sees two documents' values in the folder, sorts by them both ways, and finds
 // the first's cell empty and last while that document has the other Class. With a List property beside it, both narrow the
 // folder's list in the Filters panel (property filters spec, section 6), and a document of the other Class that holds the
-// same values, hidden, is never listed. The admin then ticks the other Class in place of the first, which says what it
+// same values, hidden, is never listed. A search for a word of the run's own offers the List property only once its Class is
+// ticked, narrows by it and keeps it across a reload (property search filters spec, section 6). The admin then ticks the other Class in place of the first, which says what it
 // hides; the details show the value no more, the property can't be removed, and Clear Hidden Values… removes the value,
 // after which it can be.
 //
@@ -36,7 +37,7 @@ const CALDER = 'Calder Freight'
 const STANDARD = ['title', 'docNumber', 'version', 'author', 'edited']
 
 /** This run's names, made in beforeAll */
-let names = { invoices: '', manuals: '', property: '', supplier: '', folder: '', file: '', second: '', freight: '', manual: '' }
+let names = { invoices: '', manuals: '', property: '', supplier: '', folder: '', file: '', second: '', freight: '', manual: '', word: '' }
 
 let api: APIRequestContext | undefined
 let token = ''
@@ -212,6 +213,8 @@ test.beforeAll(async ({ browser, playwright }, testInfo) => {
     second: `Second ${run}.txt`,
     freight: `Freight ${run}.txt`,
     manual: `Manual ${run}.txt`,
+    // Letters and digits alone, so the index takes it as one word
+    word: `pcs${stamp}`,
   }
   api = await apiContext(playwright.request, testInfo.project.use.baseURL)
   token = await deviceToken(api, `property-classes-${run}`)
@@ -556,6 +559,108 @@ test("a Class's folder filters by a List property and by a text, keeps the filte
     await removeProperty('supplier')
     expect(await stored(names.supplier)).toBeUndefined()
     expect(await answered()).toBe(VALUE)
+    expect(await stored()).toMatchObject({ classes: [names.invoices], heldByClass: { [names.invoices]: 1 }, hiddenClearable: 0 })
+  })
+})
+
+test("a search offers a ticked Class's properties, filters by one and keeps the filter across a reload", async () => {
+  // The index can take over a minute to have the documents
+  test.setTimeout(150_000)
+  expect(made.docNumber, 'the document filed before').toBeGreaterThan(0)
+  // Its word is in their names alone, with spaces round it
+  const paper = `Paper ${names.word} Invoice.txt`
+  const freight = `Freight ${names.word} Invoice.txt`
+  const guide = `Press ${names.word} Guide.txt`
+  const filed: number[] = []
+
+  await test.step('a List property of the first Class, two documents of that Class and one of the other, all indexed', async () => {
+    const added = await adminApi('POST', '/admin/properties/custom', { label: names.supplier, kind: 'LIST', choices: [NORTHGATE, CALDER], classes: [names.invoices] })
+    expect(added.status, `adding ${names.supplier}`).toBe(200)
+    made.supplier = (await stored(names.supplier))!.name
+    const file = async (name: string, properties: Record<string, string>) =>
+      filed.push(await fileDocument(api!, token, folderId, name, 'text/plain', Buffer.from('A document to search for'), properties))
+    await file(paper, { docclass: names.invoices, [made.supplier]: NORTHGATE })
+    await file(freight, { docclass: names.invoices, [made.supplier]: CALDER })
+    await file(guide, { docclass: names.manuals })
+    await expect
+      .poll(
+        async () => {
+          const hits = await call<{ items: { docNumber?: number }[] }>(api!.get(`/api/v1/search?scope=documents&q=${names.word}`, authorized(token)), `searching for ${names.word}`)
+          return hits.items.map((hit) => hit.docNumber).sort()
+        },
+        { message: 'the search finds all three', timeout: 80_000, intervals: [1_000, 2_000, 3_000] },
+      )
+      .toEqual([...filed].sort())
+  })
+
+  const supplier = `p.${made.supplier}`
+  const funnel = user.getByRole('button', { name: /^Filters/ })
+  const filters = user.getByRole('region', { name: 'Filters' })
+  const chips = main(user).getByRole('group', { name: 'Filters in Use' })
+  const row = filters.getByRole('button', { name: names.supplier, exact: true })
+  const ticks = filters.getByRole('group', { name: names.supplier, exact: true })
+  const classes = filters.getByRole('group', { name: 'Class', exact: true })
+  const line = filters.getByText('Tick a Class to filter by its properties.', { exact: true })
+  const addressed = (docClass: string | null, value: string | null) => (url: URL) => url.searchParams.get('class') === docClass && url.searchParams.get(supplier) === value
+  /** The results are these documents and no others, in whatever order */
+  const finds = async (expected: string[]) => {
+    await expect
+      .poll(async () => (await grid(user).getByRole('rowheader').allInnerTexts()).map((name) => name.trim()).sort())
+      .toEqual([...expected].sort())
+  }
+
+  await test.step("with no Class ticked the panel leaves the Class's property out, and says to tick one", async () => {
+    await user.goto(`/app/search?scope=documents&q=${names.word}`)
+    await finds([paper, freight, guide])
+    await funnel.click()
+    await expect(line).toBeVisible()
+    await expect(row).toHaveCount(0)
+  })
+
+  await test.step('the Class ticked keeps its documents and offers its property', async () => {
+    await expect(classes.getByRole('checkbox', { name: `${names.manuals}, 1`, exact: true })).toHaveCount(1)
+    // The checkbox itself is hidden under its label, as a person would click the words
+    await classes.getByText(names.invoices, { exact: true }).click()
+    await expect(classes.getByRole('checkbox', { name: `${names.invoices}, 2`, exact: true })).toBeChecked()
+    await expect(user).toHaveURL(addressed(names.invoices, null))
+    await finds([paper, freight])
+    await expect(row).toHaveAttribute('aria-expanded', 'false')
+    await expect(line).toHaveCount(0)
+  })
+
+  await test.step('a ticked option of the property narrows the results, with a chip', async () => {
+    await row.click()
+    await expect(ticks.getByRole('checkbox', { name: `${CALDER}, 1`, exact: true })).toHaveCount(1)
+    await ticks.getByText(NORTHGATE, { exact: true }).click()
+    await expect(ticks.getByRole('checkbox', { name: `${NORTHGATE}, 1`, exact: true })).toBeChecked()
+    await expect(user).toHaveURL(addressed(names.invoices, NORTHGATE))
+    await expect(chips).toContainText(`${names.supplier}: ${NORTHGATE}`)
+    await finds([paper])
+    await expect(main(user).getByText('1 document', { exact: true })).toBeVisible()
+  })
+
+  await test.step('a reload keeps both, and the row starts open with the tick', async () => {
+    await user.reload()
+    await expect(chips).toContainText(`${names.supplier}: ${NORTHGATE}`)
+    await finds([paper])
+    await expect(user).toHaveURL(addressed(names.invoices, NORTHGATE))
+    await funnel.click()
+    await expect(row).toHaveAttribute('aria-expanded', 'true')
+    await expect(ticks.getByRole('checkbox', { name: `${NORTHGATE}, 1`, exact: true })).toBeChecked()
+  })
+
+  await test.step("the Class taken off leaves its property's filter out, and brings every document back", async () => {
+    await chips.getByRole('button', { name: 'Remove Class Filter', exact: true }).click()
+    await expect(chips).toHaveCount(0)
+    await finds([paper, freight, guide])
+    await expect(line).toBeVisible()
+    await expect(row).toHaveCount(0)
+  })
+
+  await test.step('the documents and the List property gone again', async () => {
+    for (const docNumber of filed) await dropDocument(docNumber)
+    await removeProperty('supplier')
+    expect(await stored(names.supplier)).toBeUndefined()
     expect(await stored()).toMatchObject({ classes: [names.invoices], heldByClass: { [names.invoices]: 1 }, hiddenClearable: 0 })
   })
 })
