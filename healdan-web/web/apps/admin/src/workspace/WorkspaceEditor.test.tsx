@@ -24,6 +24,7 @@ import {
   ruleRoutes,
   searchFolders,
   tom,
+  userList,
   workspaceRoutes,
   wsPartners,
   type FakeApi,
@@ -774,12 +775,12 @@ describe("A search folder's rule", () => {
     ]
     const ruleWith = (over: Partial<A['SearchFolderRule']>): A['SearchFolderRule'] => ({ days: null, onlyMine: false, kind: 'all', docClass: null, docSubclass: null, conditions: [], ...over })
 
-    async function openRule(stored: A['SearchFolderRule'], routes: Routes = {}) {
+    async function openRule(stored: A['SearchFolderRule'], routes: Routes = {}, classLabel = 'Evidence') {
       const answer: A['SearchFolder'] = { id: 119, name: 'My Recent Docs Here', rule: stored }
       const rendered = await openWorkspace({ ...ruleRoutes(), 'GET /v1/admin/search-folders/119': answer, [PATCH]: answer, ...routes })
       await choose('My Recent Docs Here')
       const rule = await within(panel()).findByRole('region', { name: 'Rule' })
-      await within(rule).findByRole('option', { name: 'Evidence' })
+      await within(rule).findByRole('option', { name: classLabel })
       const save = within(rule).getByRole('button', { name: 'Save Rule' })
       const sent = () => rendered.api.callsTo(PATCH).map((call) => (call.body as A['SearchFolderChange']).rule)
       const condition = (label: string) => within(rule).getByRole('group', { name: `${label} Condition` })
@@ -873,6 +874,16 @@ describe("A search folder's rule", () => {
       await waitFor(() => expect(sent()).toEqual([{ days: null, onlyMine: false, kind: 'all', docClass: 'Correspondence', docSubclass: null, conditions: [{ property: 'p.reference', text: 'north' }] }]))
     })
 
+    it('calls a Class by its label beside the conditions and in the question', async () => {
+      const labelled = classOptions.map((one) => ({ ...one, label: `${one.label} Papers` }))
+      const routes: Routes = { 'GET /v1/admin/folders/110/properties': folderProperties(110, { docclass: { options: labelled } }) }
+      const { rule } = await openRule(ruleWith({ docClass: 'Evidence', conditions: [exhibit] }), routes, 'Evidence Papers')
+      expect(within(rule).getByText(/those of Evidence Papers\./)).toBeTruthy()
+      await userEvent.selectOptions(within(rule).getByRole('combobox', { name: 'Class' }), 'Pleadings Papers')
+      const question = await screen.findByRole('alertdialog', { name: 'Change the Class?' })
+      expect(within(question).getByText("Changing the Class removes the conditions on Exhibit No, which Pleadings Papers doesn't have.")).toBeTruthy()
+    })
+
     it('asks too when the Class is taken away, and not when every condition stays', async () => {
       const { rule } = await openRule(ruleWith({ docClass: 'Evidence', conditions: [court] }))
       const docClass = within(rule).getByRole('combobox', { name: 'Class' }) as HTMLSelectElement
@@ -954,6 +965,27 @@ describe("A search folder's rule", () => {
     expect((await within(row).findByRole('alert')).textContent).toBe("Open isn't in Status's list any more. Choose another.")
     expect(within(dialog).getAllByRole('alert')).toHaveLength(1)
     expect((within(row).getByRole('checkbox', { name: 'Open' }) as HTMLInputElement).checked).toBe(true)
+  })
+
+  it("keeps the focus among a condition's people in the dialog, which holds it", async () => {
+    await openWorkspace({ ...ruleRoutes(), 'GET /v1/admin/users': ({ query }: { query?: Record<string, unknown> }) => userList(query) })
+    await choose('Privileged')
+    await userEvent.click(within(main()).getByRole('button', { name: 'New Search Folder' }))
+    const dialog = await screen.findByRole('dialog', { name: 'New Search Folder in Privileged' })
+    await userEvent.selectOptions(await within(dialog).findByRole('combobox', { name: 'Add a Condition' }), 'Approver')
+    const approver = within(within(dialog).getByRole('group', { name: 'Approver Condition' }))
+    const box = () => approver.getByRole('combobox', { name: 'Add a Person' })
+    // What holds the focus in a dialog may act a frame later
+    const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+    await settle()
+    expect(document.activeElement).toBe(box())
+    await userEvent.keyboard('hel')
+    await userEvent.click(await screen.findByRole('option', { name: /Helen Ashcombe/ }))
+    await settle()
+    expect(document.activeElement).toBe(box())
+    await userEvent.click(approver.getByRole('button', { name: 'Remove Helen Ashcombe' }))
+    await settle()
+    expect(document.activeElement).toBe(box())
   })
 
   it('makes a search folder in the folder chosen, its name checked as a folder’s is', async () => {
@@ -1151,7 +1183,6 @@ describe("The Workspace Editor keeps what's being edited", () => {
     expect(level('Everyone')).toBe('Read Only')
   })
 })
-
 
 describe('The Workspace Editor holds what it saves', () => {
   it('holds who can use the folder while its save is on its way, so nothing changed meanwhile is lost under Saved', async () => {

@@ -4,7 +4,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { filterKind, LONGEST_TEXT, MOST_PROPERTIES } from '@healdan/shell'
 import { CheckField, CheckGroup, DayRange, formatCount, Icon, IconButton, Notice, NumberRange, SelectField, TextField } from '@healdan/ui'
-import { Problems } from '../forms/Problems'
+import { Problems, type Problem } from '../forms/Problems'
 import { PersonPicker } from '../pickers/PersonPicker'
 import { t } from '../strings'
 import { newCondition, offeredBy, problemsOf, type ConditionDraft, type RuleProperty } from './conditions'
@@ -20,6 +20,8 @@ export interface RuleConditionsProps {
   conditions: readonly ConditionDraft[]
   /** The rule's Class, trimmed; empty for none */
   docClass: string
+  /** What the Class is called, as the Class field shows it */
+  classLabel: string
   /** Every property a rule can name, whatever its Classes, in the profile's order; undefined while they aren't known */
   offered: readonly RuleProperty[] | undefined
   /** What the server refused of the conditions, by their property */
@@ -34,7 +36,7 @@ export interface RuleConditionsProps {
  * control of its kind as the User app's filters draw it, and Add a Condition, which lists the properties the rule's Class
  * offers that have none. Nothing is sent from here, so a row keeps whatever is typed, and says what's wrong with it.
  */
-export function RuleConditions({ conditions, docClass, offered, refused, busy = false, onChange }: RuleConditionsProps) {
+export function RuleConditions({ conditions, docClass, classLabel, offered, refused, busy = false, onChange }: RuleConditionsProps) {
   const headingId = useId()
   const add = useRef<HTMLSelectElement>(null)
   const rows = useRef(new Map<string, HTMLDivElement>())
@@ -72,12 +74,24 @@ export function RuleConditions({ conditions, docClass, offered, refused, busy = 
         {t('admin.searchFolder.properties')}
       </p>
       <p className={styles.note}>
-        {t('admin.searchFolder.everyCondition')} {docClass === '' ? t('admin.searchFolder.offeredEvery') : t('admin.searchFolder.offeredClass', { class: docClass })}
+        {t('admin.searchFolder.everyCondition')} {docClass === '' ? t('admin.searchFolder.offeredEvery') : t('admin.searchFolder.offeredClass', { class: classLabel })}
       </p>
       {conditions.map((condition, index) => {
         const { property, label } = condition
+        // They hold Save back, so the group is described by them
+        const problems: Problem[] = []
+        const problem = (key: string, sentence: string) => problems.push({ key, id: `${headingId}-${property}-${key}`, sentence })
+        if (problemsOf(condition).empty) problem('empty', t('admin.searchFolder.emptyCondition', { property: label }))
+        if (properties && !properties.some((one) => one.id === property))
+          problem('class', docClass === '' ? t('admin.searchFolder.notOfEveryClass', { property: label }) : t('admin.searchFolder.notOfClass', { property: label, class: classLabel }))
         return (
-          <div key={property} role="group" aria-label={t('admin.searchFolder.condition', { property: label })} className={styles.condition}>
+          <div
+            key={property}
+            role="group"
+            aria-label={t('admin.searchFolder.condition', { property: label })}
+            aria-describedby={problems.length > 0 ? problems.map((one) => one.id).join(' ') : undefined}
+            className={styles.condition}
+          >
             <div className={styles.head}>
               <span className={styles.label}>{label}</span>
               <IconButton
@@ -106,14 +120,7 @@ export function RuleConditions({ conditions, docClass, offered, refused, busy = 
                 onChange={(change) => onChange(conditions.map((one, i) => (i === index ? { ...one, ...change } : one)))}
               />
             </div>
-            <Problems
-              problems={[
-                ...(problemsOf(condition).empty ? [t('admin.searchFolder.emptyCondition', { property: label })] : []),
-                ...(properties && !properties.some((one) => one.id === property)
-                  ? [docClass === '' ? t('admin.searchFolder.notOfEveryClass', { property: label }) : t('admin.searchFolder.notOfClass', { property: label, class: docClass })]
-                  : []),
-              ]}
-            />
+            <Problems problems={problems} />
             {(refused.get(property) ?? []).map((sentence, i) => (
               <Notice key={i}>{sentence}</Notice>
             ))}
@@ -210,33 +217,64 @@ function People({ condition, onChange }: ControlProps) {
   const { label, values, none, people } = condition
   // A new picker after each pick, so its box is empty for the next
   const [picks, setPicks] = useState(0)
+  const picker = useRef<HTMLDivElement>(null)
+  const removes = useRef(new Map<string, HTMLButtonElement>())
+  const refocus = useRef<{ person: string | undefined } | undefined>(undefined)
+
+  // Once the list is drawn without the person removed, or the new picker is: a person's Remove, or the picker's box
+  useEffect(() => {
+    const to = refocus.current
+    if (to === undefined) return
+    refocus.current = undefined
+    const button = to.person === undefined ? undefined : removes.current.get(to.person)
+    ;(button ?? picker.current?.querySelector('input'))?.focus()
+  })
+
+  function remove(index: number) {
+    refocus.current = { person: values[index + 1] ?? values[index - 1] }
+    onChange({ values: values.filter((_, i) => i !== index) })
+  }
+
   const nameOf = (username: string) => people[username] ?? username
   return (
     <>
       {values.length > 0 && (
         <ul aria-label={label} className={styles.people}>
-          {values.map((username) => (
+          {values.map((username, index) => (
             <li key={username} className={styles.person}>
               <span className={styles.personName}>
                 <Icon name="user" size={14} />
                 {nameOf(username)}
               </span>
-              <IconButton icon="close" size="small" variant="quiet" label={t('admin.groupsField.remove', { name: nameOf(username) })} onPress={() => onChange({ values: values.filter((one) => one !== username) })} />
+              <IconButton
+                icon="close"
+                size="small"
+                variant="quiet"
+                label={t('admin.groupsField.remove', { name: nameOf(username) })}
+                ref={(button) => {
+                  if (button) removes.current.set(username, button)
+                  else removes.current.delete(username)
+                }}
+                onPress={() => remove(index)}
+              />
             </li>
           ))}
         </ul>
       )}
-      <PersonPicker
-        key={picks}
-        label={t('admin.searchFolder.addPerson')}
-        accounts="users"
-        value={null}
-        onChange={(person) => {
-          if (person === null) return
-          if (!values.includes(person.username)) onChange({ values: [...values, person.username], people: { ...people, [person.username]: person.name } })
-          setPicks((n) => n + 1)
-        }}
-      />
+      <div ref={picker}>
+        <PersonPicker
+          key={picks}
+          label={t('admin.searchFolder.addPerson')}
+          accounts="users"
+          value={null}
+          onChange={(person) => {
+            if (person === null) return
+            refocus.current = { person: undefined }
+            if (!values.includes(person.username)) onChange({ values: [...values, person.username], people: { ...people, [person.username]: person.name } })
+            setPicks((n) => n + 1)
+          }}
+        />
+      </div>
       <CheckField label={t('filters.none')} checked={none} onChange={(next) => onChange({ none: next })} />
     </>
   )

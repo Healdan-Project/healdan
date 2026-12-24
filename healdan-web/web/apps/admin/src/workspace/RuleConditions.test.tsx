@@ -17,12 +17,18 @@ const offered: RuleProperty[] = ruleColumns.map((column) => (column.id === 'p.st
 const users: Routes = { 'GET /v1/admin/users': ({ query }: { query?: Record<string, unknown> }) => userList(query) }
 
 /** The conditions as a form holds them, with what it would send of each: undefined for one that isn't right yet */
-function open({ start = [], docClass = '', properties = offered }: { start?: string[]; docClass?: string; properties?: RuleProperty[] } = {}) {
+function open({
+  start = [],
+  stored = {},
+  docClass = '',
+  classLabel = docClass,
+  properties = offered,
+}: { start?: string[]; stored?: Partial<ConditionDraft>; docClass?: string; classLabel?: string; properties?: RuleProperty[] } = {}) {
   let held: ConditionDraft[] = []
   function Form() {
-    const [conditions, setConditions] = useState(() => properties.filter((one) => start.includes(one.id)).map(newCondition))
+    const [conditions, setConditions] = useState(() => properties.filter((one) => start.includes(one.id)).map((one) => ({ ...newCondition(one), ...stored })))
     held = conditions
-    return <RuleConditions conditions={conditions} docClass={docClass} offered={properties} refused={new Map()} onChange={setConditions} />
+    return <RuleConditions conditions={conditions} docClass={docClass} classLabel={classLabel} offered={properties} refused={new Map()} onChange={setConditions} />
   }
   const view = render(
     <ServicesProvider api={fakeApi(users)} signedOut={createSignedOut()}>
@@ -54,6 +60,14 @@ describe('Add a Condition', () => {
     open({ docClass: 'Evidence' })
     expect(offers()).toEqual(['Status', 'Reference', 'Amount Due', 'Due', 'Paid', 'Approver', 'Exhibit No', 'Court'])
     expect(screen.getByText(/those of Evidence/)).toBeTruthy()
+  })
+
+  it("puts the focus in a new Date's first part, and in a new Person's box", async () => {
+    open()
+    await userEvent.selectOptions(adder(), 'Due')
+    expect(document.activeElement).toBe(within(row('Due').getByRole('group', { name: 'From' })).getAllByRole('spinbutton')[0])
+    await userEvent.selectOptions(adder(), 'Approver')
+    expect(document.activeElement).toBe(row('Approver').getByRole('combobox', { name: 'Add a Person' }))
   })
 
   it('takes ten at most, and says so', async () => {
@@ -123,6 +137,43 @@ describe("A condition's control", () => {
     expect(sent()).toEqual([{ property: 'p.approver', none: true }])
   })
 
+  it('puts the focus back in the box after a pick, someone already there included', async () => {
+    open({ start: ['p.approver'] })
+    const box = () => row('Approver').getByRole('combobox', { name: 'Add a Person' })
+    await userEvent.click(box())
+    for (let i = 0; i < 2; i++) {
+      // Typed where the focus is, as someone at the keyboard does
+      await userEvent.keyboard('hel')
+      await act(() => new Promise((resolve) => setTimeout(resolve, TYPING_DELAY_MS + 100)))
+      await screen.findByRole('option', { name: /Helen Ashcombe/ })
+      await userEvent.keyboard('{ArrowDown}{Enter}')
+      expect(row('Approver').getAllByRole('listitem')).toHaveLength(1)
+      expect(document.activeElement).toBe(box())
+    }
+  })
+
+  it('removes a person, the focus going to the next one, then the one before, then the box', async () => {
+    const { sent } = open({ start: ['p.approver'], stored: { values: ['ann', 'helen', 'omar'], people: { ann: 'Ann Lee', helen: 'Helen Ashcombe', omar: 'Omar Reyes' } } })
+    const remove = (name: string) => row('Approver').getByRole('button', { name: `Remove ${name}` })
+    await userEvent.click(remove('Helen Ashcombe'))
+    expect(document.activeElement).toBe(remove('Omar Reyes'))
+    await userEvent.keyboard('{Enter}')
+    expect(document.activeElement).toBe(remove('Ann Lee'))
+    await userEvent.keyboard('{Enter}')
+    expect(document.activeElement).toBe(row('Approver').getByRole('combobox', { name: 'Add a Person' }))
+    expect(sent()).toEqual([undefined])
+  })
+
+  it("keeps a List's value that is no longer one of its options, until it's unticked", async () => {
+    const { sent } = open({ start: ['p.status'], stored: { values: ['Disputed', 'Open'] } })
+    const ticks = () => (row('Status').getAllByRole('checkbox') as HTMLInputElement[]).map((box) => [box.closest('label')!.textContent, box.checked])
+    expect(ticks()).toEqual([['Late', false], ['Open', true], ['Paid', false], ['Disputed', true], ['None', false]])
+    expect(sent()).toEqual([{ property: 'p.status', values: ['Disputed', 'Open'] }])
+    await userEvent.click(row('Status').getByRole('checkbox', { name: 'Disputed' }))
+    expect(ticks()).toEqual([['Late', false], ['Open', true], ['Paid', false], ['None', false]])
+    expect(sent()).toEqual([{ property: 'p.status', values: ['Open'] }])
+  })
+
   it('takes a text, trimmed and of 200 characters at most, or Has No Value in its place', async () => {
     const { sent } = open({ start: ['p.reference'] })
     const text = () => row('Reference').getByRole('textbox', { name: 'Reference' })
@@ -182,5 +233,28 @@ describe("A condition's control", () => {
     open({ start: ['p.court', 'p.exhibit'], docClass: 'Pleadings' })
     expect(row('Exhibit No').getByText("Exhibit No isn't a property of Pleadings. Remove the condition, or choose another Class.")).toBeTruthy()
     expect(row('Court').queryByText(/isn't a property/)).toBeNull()
+  })
+
+  it('calls the Class by its label', () => {
+    open({ start: ['p.exhibit'], docClass: 'Pleadings', classLabel: 'Court Pleadings' })
+    expect(screen.getByText(/those of Court Pleadings\./)).toBeTruthy()
+    expect(row('Exhibit No').getByText(/^Exhibit No isn't a property of Court Pleadings\./)).toBeTruthy()
+  })
+
+  it("describes its group by what's wrong with it", async () => {
+    const { view } = open({ start: ['p.reference', 'p.exhibit'], docClass: 'Pleadings' })
+    const describedBy = (label: string) =>
+      (screen.getByRole('group', { name: `${label} Condition` }).getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .filter((id) => id !== '')
+        .map((id) => document.getElementById(id)?.textContent)
+    expect(describedBy('Reference')).toEqual(['Say what Reference has to be, or remove the condition.'])
+    expect(describedBy('Exhibit No')).toEqual([
+      'Say what Exhibit No has to be, or remove the condition.',
+      "Exhibit No isn't a property of Pleadings. Remove the condition, or choose another Class.",
+    ])
+    await expectNoAxeViolations(view.container)
+    await userEvent.type(row('Reference').getByRole('textbox', { name: 'Reference' }), 'north')
+    expect(describedBy('Reference')).toEqual([])
   })
 })

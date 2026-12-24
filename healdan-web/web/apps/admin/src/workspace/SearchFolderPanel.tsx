@@ -132,6 +132,9 @@ export function RuleFields({ draft, onChange, options, refused, busy }: RuleFiel
   const kinds: Rule['kind'][] = ['all', 'documents', 'emails']
   const within = (subclasses ?? []).filter((option) => option.class === null || option.class === draft.docClass)
 
+  /** What a Class is called: its stored word while the Classes aren't known, or for one no longer among them */
+  const classLabel = (docClass: string) => classes?.find((one) => one.value === docClass)?.label ?? docClass
+
   /** The conditions a Class would drop; none while the properties aren't known, when the server says */
   function droppedBy(docClass: string): ConditionDraft[] {
     if (properties === undefined) return []
@@ -197,14 +200,22 @@ export function RuleFields({ draft, onChange, options, refused, busy }: RuleFiel
         ) : (
           <TextField label={t('admin.searchFolder.subclass')} value={draft.docSubclass} onChange={(docSubclass) => set({ docSubclass })} />
         ))}
-      <RuleConditions conditions={draft.conditions} docClass={draft.docClass.trim()} offered={properties} refused={refused} busy={busy} onChange={(conditions) => set({ conditions })} />
+      <RuleConditions
+        conditions={draft.conditions}
+        docClass={draft.docClass.trim()}
+        classLabel={classLabel(draft.docClass.trim())}
+        offered={properties}
+        refused={refused}
+        busy={busy}
+        onChange={(conditions) => set({ conditions })}
+      />
       {properties === undefined && options.error !== undefined && <ErrorPanel error={options.error} onRetry={options.retry} />}
       {asking !== undefined && (
         <Confirm title={t('admin.searchFolder.dropTitle')} confirm={t('admin.searchFolder.dropConfirm')} run={async () => setClass(asking)} onClose={() => setAsking(undefined)}>
           <p className={styles.note}>
             {t(asking === '' ? 'admin.searchFolder.dropConditionsNoClass' : 'admin.searchFolder.dropConditions', {
               properties: inWords(droppedBy(asking).map((one) => one.label)),
-              class: classes?.find((one) => one.value === asking)?.label ?? asking,
+              class: classLabel(asking),
             })}
           </p>
         </Confirm>
