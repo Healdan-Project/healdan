@@ -417,7 +417,7 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 		// Renaming a top-level search folder is for admins too, but changing its rule isn't
 		assertRefused(TOP_LEVEL, () -> service.update(recent.getId(), "Renamed", ANYONE_30, alice));
 		service.update(recent.getId(), "Recent Work", rule(7, false, Kind.ALL, null, null), alice);
-		assertEquals(7, rules.find(recent.getId()).get().days());
+		assertEquals(Integer.valueOf(7), rules.find(recent.getId()).get().days());
 		service.update(recent.getId(), "Renamed", ANYONE_30, admin);
 		assertEquals("Renamed", reload(recent).getName());
 	}
@@ -432,7 +432,7 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 		assertRefused(TEMPLATES,
 				() -> service.update(inTemplate.getId(), "Search", rule(7, false, Kind.ALL, null, null), alice));
 		service.update(inTemplate.getId(), "Search", rule(7, false, Kind.ALL, null, null), admin);
-		assertEquals(7, rules.find(inTemplate.getId()).get().days());
+		assertEquals(Integer.valueOf(7), rules.find(inTemplate.getId()).get().days());
 	}
 
 	@Test
@@ -464,13 +464,13 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 
 		// The folder id in the rule given is ignored
 		Folder before = reload(search);
-		service.update(search.getId(), "Renamed", new SearchFolderRule(987654L, 14, true, Kind.EMAILS, "Letters", null),
-				alice);
+		service.update(search.getId(), "Renamed",
+				new SearchFolderRule(987654L, 14, true, Kind.EMAILS, "Letters", null, List.of()), alice);
 		Folder after = reload(search);
 		assertEquals("Renamed", after.getName());
 		assertEquals(before.getSecurityRef(), after.getSecurityRef());
 		assertEquals(HealdanConstants.FOLDER_TYPE_SEARCH, after.getType());
-		assertEquals(Optional.of(new SearchFolderRule(search.getId(), 14, true, Kind.EMAILS, "Letters", null)),
+		assertEquals(Optional.of(new SearchFolderRule(search.getId(), 14, true, Kind.EMAILS, "Letters", null, List.of())),
 				rules.find(search.getId()));
 		assertEquals(Optional.empty(), rules.find(987654L));
 
@@ -479,7 +479,7 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 		setAcl(narrowed, lawyers, Permission.READ, Permission.WRITE, Permission.ADD);
 		Folder limited = create(narrowed, alice);
 		service.update(limited.getId(), "Search", rule(7, false, Kind.ALL, null, null), alice);
-		assertEquals(7, rules.find(limited.getId()).get().days());
+		assertEquals(Integer.valueOf(7), rules.find(limited.getId()).get().days());
 		assertRefused(NO_RENAME, () -> service.update(limited.getId(), "Other", ANYONE_30, alice));
 	}
 
@@ -488,7 +488,7 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 	 */
 
 	private static SearchFolderRule rule(int days, boolean onlyMine, Kind kind, String docClass, String docSubclass) {
-		return new SearchFolderRule(0L, days, onlyMine, kind, docClass, docSubclass);
+		return new SearchFolderRule(0L, days, onlyMine, kind, docClass, docSubclass, List.of());
 	}
 
 	/**

@@ -104,13 +104,13 @@ public final class WorkspaceView {
 	/**
 	 * {@code openapi-admin.yaml}'s {@code SearchFolderRule}, every member given.
 	 *
-	 * @param days the window, documents changed in the last so many days
+	 * @param days the window, documents changed in the last so many days; null for no window
 	 * @param onlyMine whether only the changes of whoever opens it count
 	 * @param kind {@code all}, {@code documents} or {@code emails}
 	 * @param docClass the Class the documents must have; null for any
 	 * @param docSubclass the Subclass the documents must have; null for any
 	 */
-	public record Rule(int days, boolean onlyMine, String kind, String docClass, String docSubclass) {
+	public record Rule(Integer days, boolean onlyMine, String kind, String docClass, String docSubclass) {
 
 		static Rule of(SearchFolderRule rule) {
 			return new Rule(rule.days(), rule.onlyMine(), rule.kind().name().toLowerCase(Locale.ROOT), rule.docClass(),

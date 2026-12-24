@@ -710,7 +710,8 @@ public class FolderResourceTest extends ApiTestCase {
 	/** A search folder of every document of the last week */
 	private Folder searchFolder() throws Exception {
 		Folder search = fx.searchFolder(workspace, "Recent");
-		SearchFolderRuleDAO.get().save(new SearchFolderRule(search.getId(), 7, false, SearchFolderRule.Kind.ALL, null, null));
+		SearchFolderRuleDAO.get().save(
+				new SearchFolderRule(search.getId(), 7, false, SearchFolderRule.Kind.ALL, null, null, List.of()));
 		return search;
 	}
 
@@ -845,7 +846,8 @@ public class FolderResourceTest extends ApiTestCase {
 	@Test
 	public void testSearchFolderChildren() throws Exception {
 		Folder search = fx.searchFolder(workspace, "Recent");
-		SearchFolderRuleDAO.get().save(new SearchFolderRule(search.getId(), 7, false, SearchFolderRule.Kind.ALL, null, null));
+		SearchFolderRuleDAO.get().save(
+				new SearchFolderRule(search.getId(), 7, false, SearchFolderRule.Kind.ALL, null, null, List.of()));
 		fx.upload(documents, "a.docx", "aa", boss);
 		Document hidden = fx.upload(documents, "b.docx", "bb", boss);
 		awaitAsyncWork();

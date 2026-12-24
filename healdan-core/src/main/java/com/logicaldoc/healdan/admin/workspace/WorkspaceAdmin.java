@@ -630,8 +630,7 @@ public class WorkspaceAdmin {
 	 */
 	private static Map<String, Change> ruleChanges(SearchFolderRule before, SearchFolderRule after) {
 		Map<String, Change> changes = new HashMap<>();
-		change(changes, "days", before != null ? Integer.toString(before.days()) : null,
-				Integer.toString(after.days()));
+		change(changes, "days", before != null ? days(before) : null, days(after));
 		change(changes, "onlyMine", before != null ? Boolean.toString(before.onlyMine()) : null,
 				Boolean.toString(after.onlyMine()));
 		change(changes, "kind", before != null ? kind(before) : null, kind(after));
@@ -643,6 +642,10 @@ public class WorkspaceAdmin {
 	private static void change(Map<String, Change> changes, String name, String before, String after) {
 		if (!Objects.equals(before, after))
 			changes.put(name, new Change(before, after));
+	}
+
+	private static String days(SearchFolderRule rule) {
+		return rule.days() != null ? rule.days().toString() : null;
 	}
 
 	private static String kind(SearchFolderRule rule) {

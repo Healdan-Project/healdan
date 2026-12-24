@@ -506,21 +506,23 @@ public class WorkspaceAdminTest extends AbstractRulesTestCase {
 	public void testSearchFolders() throws Exception {
 		// A rule's Class and Subclass are words the lists offer
 		options();
-		SearchFolderRule rule = new SearchFolderRule(0L, 14, true, Kind.EMAILS, "Letters", "Sub1");
+		SearchFolderRule rule = new SearchFolderRule(0L, 14, true, Kind.EMAILS, "Letters", "Sub1", List.of());
 		long created = admins.createSearchFolder(letters.getId(), "Recent Mail", rule, admin);
 		Folder folder = folderDao.findById(created);
 		assertEquals(HealdanConstants.FOLDER_TYPE_SEARCH, folder.getType());
 		assertEquals(letters.getId(), folder.getParentId());
 		assertEquals(rule.withFolderId(created), admins.rule(created));
 		long inMatter = admins.createSearchFolder(workspace.getId(), "Today", new SearchFolderRule(0L, 1, false,
-				Kind.ALL, null, null), admin);
+				Kind.ALL, null, null, List.of()), admin);
 		assertEquals(workspace.getId(), folderDao.findById(inMatter).getParentId());
 
 		// Its rule changes, and only what changed is recorded
-		assertTrue(admins.changeRule(created, new SearchFolderRule(0L, 30, true, Kind.EMAILS, "Letters", null), admin));
-		assertEquals(new SearchFolderRule(created, 30, true, Kind.EMAILS, "Letters", null), admins.rule(created));
+		assertTrue(admins.changeRule(created,
+				new SearchFolderRule(0L, 30, true, Kind.EMAILS, "Letters", null, List.of()), admin));
+		assertEquals(new SearchFolderRule(created, 30, true, Kind.EMAILS, "Letters", null, List.of()), admins.rule(created));
 		assertEquals("Recent Mail", folderDao.findById(created).getName());
-		assertFalse(admins.changeRule(created, new SearchFolderRule(0L, 30, true, Kind.EMAILS, "Letters", null), admin));
+		assertFalse(admins.changeRule(created,
+				new SearchFolderRule(0L, 30, true, Kind.EMAILS, "Letters", null, List.of()), admin));
 
 		List<String> events = events("search-folder.");
 		assertEquals(List.of("search-folder.created search-folder %d Standard/Letters/Recent Mail ".formatted(created)
@@ -540,7 +542,7 @@ public class WorkspaceAdminTest extends AbstractRulesTestCase {
 
 	@Test
 	public void testSearchFolderRefusals() throws Exception {
-		SearchFolderRule rule = new SearchFolderRule(0L, 7, false, Kind.ALL, null, null);
+		SearchFolderRule rule = new SearchFolderRule(0L, 7, false, Kind.ALL, null, null, List.of());
 		int folders = count("ld_folder");
 
 		refused(() -> admins.createSearchFolder(search.getId(), "Inside", rule, admin),
@@ -550,12 +552,12 @@ public class WorkspaceAdminTest extends AbstractRulesTestCase {
 		// Directly in the Templates Store it would be a template
 		refused(() -> admins.createSearchFolder(templates.getId(), "Odd", rule, admin), WorkspaceAdmin.NOT_IN_WORKSPACE);
 		refused(() -> admins.createSearchFolder(letters.getId(), "Short", new SearchFolderRule(0L, 0, false, Kind.ALL,
-				null, null), admin), "A search folder's window must be at least 1 day.");
+				null, null, List.of()), admin), "A search folder's window must be at least 1 day.");
 		refused(() -> admins.createSearchFolder(letters.getId(), "Odd", new SearchFolderRule(0L, 3, false, Kind.ALL,
-				null, "Sub1"), admin), "A search folder can't filter by Subclass without a Class.");
+				null, "Sub1", List.of()), admin), "A search folder can't filter by Subclass without a Class.");
 		refused(() -> admins.createSearchFolder(letters.getId(), "Mine Too", rule, alice), WorkspaceAdmin.ONLY_ADMINS);
 		refused(() -> admins.changeRule(letters.getId(), rule, admin), "That search folder no longer exists.");
-		refused(() -> admins.changeRule(mine.getId(), new SearchFolderRule(0L, 0, false, Kind.ALL, null, null), admin),
+		refused(() -> admins.changeRule(mine.getId(), new SearchFolderRule(0L, 0, false, Kind.ALL, null, null, List.of()), admin),
 				"A search folder's window must be at least 1 day.");
 		assertNull(admins.rule(letters.getId()));
 

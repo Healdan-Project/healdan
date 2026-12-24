@@ -31,13 +31,13 @@ import com.logicaldoc.healdan.TestDatabase;
 import com.logicaldoc.healdan.db.HealdanMigrator.Status;
 
 /**
- * Healdan's tables on PostgreSQL: the {@code postgresql/} scripts, V1 to V19 (spec
+ * Healdan's tables on PostgreSQL: the {@code postgresql/} scripts, V1 to V20 (spec
  * section 6.5), apply on a database with CE's schema.
  */
 public class PostgresMigrationsTest {
 
-	/** How many date columns Healdan's tables have but Flyway's history, V1 to V15 */
-	private static final int DATE_COLUMNS = 49;
+	/** How many date columns Healdan's tables have but Flyway's history, V1 to V20 */
+	private static final int DATE_COLUMNS = 51;
 
 	/** The columns declared timestamp(3), V4's, V11's, V12's, V14's and V15's */
 	private static final Set<String> MILLISECOND_COLUMNS = Set.of("hd_hold_device.ld_lastmodified",
@@ -47,13 +47,17 @@ public class PostgresMigrationsTest {
 			"hd_reindex_job.hd_started", "hd_reindex_job.hd_ended", "hd_reindex_job.hd_stalled",
 			"hd_unreadable_text.hd_seen");
 
+	/** The columns that are days with no time, V20's */
+	private static final Set<String> DAY_COLUMNS = Set.of("hd_searchfolder_property.hd_from",
+			"hd_searchfolder_property.hd_to");
+
 	/**
 	 * hd_schema_history once every script has applied: Flyway's baseline at
 	 * version 0, which it writes as CE's tables were there first, then a
-	 * successful row for each of the nineteen scripts
+	 * successful row for each of the twenty scripts
 	 */
 	private static final List<String> HISTORY = Stream
-			.concat(Stream.of("0 BASELINE true"), IntStream.rangeClosed(1, 19).mapToObj(v -> v + " SQL true"))
+			.concat(Stream.of("0 BASELINE true"), IntStream.rangeClosed(1, 20).mapToObj(v -> v + " SQL true"))
 			.toList();
 
 	/** The eight columns V13 widens */
@@ -98,7 +102,7 @@ public class PostgresMigrationsTest {
 
 		assertEquals(Status.MIGRATED, migrator.migrate());
 
-		assertEquals(MigrationVersion.fromVersion("19"), migrator.currentVersion());
+		assertEquals(MigrationVersion.fromVersion("20"), migrator.currentVersion());
 		assertEquals(HISTORY, history());
 	}
 
@@ -123,11 +127,12 @@ public class PostgresMigrationsTest {
 				+ "and datetime_precision is not null", rs -> {
 					String column = rs.getString("table_name") + "." + rs.getString("column_name");
 					dates.put(column, rs.getString("data_type") + " " + rs.getInt("datetime_precision"));
-					expectedDates.put(column,
-							"timestamp without time zone " + (MILLISECOND_COLUMNS.contains(column) ? 3 : 6));
+					expectedDates.put(column, DAY_COLUMNS.contains(column) ? "date 0"
+							: "timestamp without time zone " + (MILLISECOND_COLUMNS.contains(column) ? 3 : 6));
 				});
 		assertEquals(dates.toString(), DATE_COLUMNS, dates.size());
 		assertTrue(dates.toString(), dates.keySet().containsAll(MILLISECOND_COLUMNS));
+		assertTrue(dates.toString(), dates.keySet().containsAll(DAY_COLUMNS));
 		assertTrue(dates.toString(), dates.containsKey("hd_matter.ld_creation"));
 		assertTrue(dates.toString(), dates.containsKey("hd_error_hour.hd_hour"));
 		assertEquals(expectedDates, dates);
@@ -158,6 +163,12 @@ public class PostgresMigrationsTest {
 		assertEquals("hd_link_removal (hd_historyid)", indexes.get("hd_link_removal_pkey"));
 		assertEquals("hd_class_columns (hd_docclass)", indexes.get("hd_class_columns_pkey"));
 		assertEquals("hd_property_classes (hd_property)", indexes.get("hd_property_classes_pkey"));
+		assertEquals("hd_searchfolder_property (hd_folderid, hd_property)",
+				indexes.get("hd_searchfolder_property_pkey"));
+
+		// V20 lets a search folder's rule have no window
+		assertEquals("YES", jdbc.queryForObject("select is_nullable from information_schema.columns "
+				+ "where table_name = 'hd_searchfolder' and column_name = 'hd_days'", String.class));
 
 		// V12's inline unique index, made unique after its table
 		String definition = "select indexdef from pg_indexes where schemaname = current_schema() and indexname = ?";

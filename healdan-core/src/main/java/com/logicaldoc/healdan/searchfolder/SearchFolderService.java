@@ -306,8 +306,9 @@ public class SearchFolderService {
 				   and %s
 				""".formatted(HealdanConstants.NOT_LINK_REMOVED.formatted("h.")));
 		MapSqlParameterSource params = new MapSqlParameterSource("events", HealdanConstants.CHANGE_EVENT_KEYS)
-				// From the start of the epoch at the earliest, whatever the window
-				.addValue("since", new Timestamp(Math.max(0L, System.currentTimeMillis() - rule.days() * HealdanConstants.DAY)));
+				// From the start of the epoch at the earliest, whatever the window, and with none
+				.addValue("since", new Timestamp(rule.days() == null ? 0L
+						: Math.max(0L, System.currentTimeMillis() - rule.days() * HealdanConstants.DAY)));
 		if (rule.onlyMine()) {
 			sql.append(" and h.ld_userid = :viewer");
 			params.addValue("viewer", viewerId);
@@ -391,14 +392,14 @@ public class SearchFolderService {
 	 */
 	private static SearchFolderRule cleanRule(SearchFolderRule rule) throws HealdanRuleException {
 		Objects.requireNonNull(rule, "rule");
-		if (rule.days() < 1)
+		if (rule.days() != null && rule.days() < 1)
 			throw new HealdanRuleException(BAD_DAYS);
 		String docClass = StringUtils.stripToNull(rule.docClass());
 		String docSubclass = StringUtils.stripToNull(rule.docSubclass());
 		if (docSubclass != null && docClass == null)
 			throw new HealdanRuleException(SUBCLASS_WITHOUT_CLASS);
 		return new SearchFolderRule(rule.folderId(), rule.days(), rule.onlyMine(), rule.kind(), docClass,
-				docSubclass);
+				docSubclass, rule.conditions());
 	}
 
 	private static FolderHistory history(User actor) {

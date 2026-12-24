@@ -839,7 +839,7 @@ public class MatterServiceTest extends AbstractRulesTestCase {
 	 */
 	private void rule(Folder searchFolder, int days, boolean onlyMine) throws Exception {
 		SearchFolderRuleDAO.get()
-				.save(new SearchFolderRule(searchFolder.getId(), days, onlyMine, SearchFolderRule.Kind.ALL, null, null));
+				.save(new SearchFolderRule(searchFolder.getId(), days, onlyMine, SearchFolderRule.Kind.ALL, null, null, List.of()));
 	}
 
 	private String rule(Folder searchFolder) {

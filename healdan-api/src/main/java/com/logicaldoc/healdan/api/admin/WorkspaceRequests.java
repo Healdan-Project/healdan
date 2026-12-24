@@ -144,7 +144,8 @@ public final class WorkspaceRequests {
 		if (errors.size() > before)
 			return null;
 		return new SearchFolderRule(0L, rule.days().intValue(), rule.onlyMine().booleanValue(),
-				kind(rule.kind().textValue()), text(rule.docClass(), null), text(rule.docSubclass(), null));
+				kind(rule.kind().textValue()), text(rule.docClass(), null), text(rule.docSubclass(), null),
+				List.of());
 	}
 
 	private static void required(List<FieldError> errors, String field, boolean given, String detail) {

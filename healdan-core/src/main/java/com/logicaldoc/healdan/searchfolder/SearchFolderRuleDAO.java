@@ -3,8 +3,16 @@
 
 package com.logicaldoc.healdan.searchfolder;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import javax.sql.DataSource;
 
@@ -12,6 +20,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.profile.ListWords;
@@ -19,8 +30,9 @@ import com.logicaldoc.healdan.searchfolder.SearchFolderRule.Kind;
 import com.logicaldoc.util.spring.Context;
 
 /**
- * Reads and writes the rules of the search folders, {@code hd_searchfolder}.
- * JDBC on CE's data source, so it joins the caller's transaction.
+ * Reads and writes the rules of the search folders, {@code hd_searchfolder},
+ * with their conditions, {@code hd_searchfolder_property}. JDBC on CE's data
+ * source, so it joins the caller's transaction.
  */
 @Component
 public class SearchFolderRuleDAO {
@@ -29,6 +41,11 @@ public class SearchFolderRuleDAO {
 	static final String CLASS_FIELD = "rule.docClass";
 
 	static final String SUBCLASS_FIELD = "rule.docSubclass";
+
+	private static final ObjectMapper JSON = new ObjectMapper();
+
+	private static final TypeReference<LinkedHashSet<String>> VALUES = new TypeReference<>() {
+	};
 
 	private final JdbcTemplate jdbc;
 
@@ -49,17 +66,41 @@ public class SearchFolderRuleDAO {
 	 * @return its rule; none if it has no rule
 	 */
 	public Optional<SearchFolderRule> find(long folderId) {
-		return jdbc.query(
-				"select hd_days, hd_onlymine, hd_kind, hd_docclass, hd_docsubclass from hd_searchfolder where hd_folderid = ?",
-				(rs, i) -> new SearchFolderRule(folderId, rs.getInt(1), rs.getInt(2) == 1, Kind.valueOf(rs.getString(3)),
-						rs.getString(4), rs.getString(5)),
-				folderId).stream().findFirst();
+		// One statement, so a rule read while it's saved never has another's conditions
+		return jdbc.query("""
+				select s.hd_days, s.hd_onlymine, s.hd_kind, s.hd_docclass, s.hd_docsubclass,
+				       p.hd_property, p.hd_values, p.hd_none, p.hd_text, p.hd_min, p.hd_max, p.hd_from, p.hd_to
+				  from hd_searchfolder s left join hd_searchfolder_property p on p.hd_folderid = s.hd_folderid
+				 where s.hd_folderid = ?
+				 order by p.hd_position
+				""", rs -> {
+			if (!rs.next())
+				return Optional.empty();
+			Integer days = rs.getObject("hd_days", Integer.class);
+			boolean onlyMine = rs.getInt("hd_onlymine") == 1;
+			Kind kind = Kind.valueOf(rs.getString("hd_kind"));
+			String docClass = rs.getString("hd_docclass");
+			String docSubclass = rs.getString("hd_docsubclass");
+			List<RuleCondition> conditions = new ArrayList<>();
+			do {
+				if (rs.getString("hd_property") != null)
+					conditions.add(condition(rs));
+			} while (rs.next());
+			return Optional.of(new SearchFolderRule(folderId, days, onlyMine, kind, docClass, docSubclass, conditions));
+		}, folderId);
+	}
+
+	private static RuleCondition condition(ResultSet rs) throws SQLException {
+		return new RuleCondition(rs.getString("hd_property"), read(rs.getString("hd_values")),
+				rs.getInt("hd_none") == 1, rs.getString("hd_text"), rs.getBigDecimal("hd_min"),
+				rs.getBigDecimal("hd_max"), rs.getObject("hd_from", LocalDate.class),
+				rs.getObject("hd_to", LocalDate.class));
 	}
 
 	/**
-	 * Saves a rule, replacing the search folder's rule if it has one, in the caller's transaction, under the lists'
-	 * lock shared: a word renamed meanwhile is saved renamed, and a Class or Subclass the rule brings that no list
-	 * offers is refused
+	 * Saves a rule, replacing the search folder's rule if it has one, its conditions whole, in the caller's
+	 * transaction, under the lists' lock shared: a Class or Subclass renamed meanwhile is saved renamed, and one the
+	 * rule brings that no list offers is refused. The conditions are saved as given.
 	 *
 	 * @param rule the rule
 	 * @throws com.logicaldoc.healdan.profile.NotOffered ({@code rule.docClass} or {@code rule.docSubclass}) for a word
@@ -74,7 +115,7 @@ public class SearchFolderRuleDAO {
 		String docSubclass = words.followSubclass(docClass, rule.docSubclass());
 		if (!Objects.equals(docClass, rule.docClass()) || !Objects.equals(docSubclass, rule.docSubclass()))
 			rule = new SearchFolderRule(rule.folderId(), rule.days(), rule.onlyMine(), rule.kind(), docClass,
-					docSubclass);
+					docSubclass, rule.conditions());
 		// Only words the lists offer, where the rule brings them: one kept as it was, or that the firm holds, is never
 		// refused (ListWords.held)
 		SearchFolderRule stored = find(rule.folderId()).orElse(null);
@@ -95,11 +136,26 @@ public class SearchFolderRuleDAO {
 					"insert into hd_searchfolder (hd_folderid, hd_days, hd_onlymine, hd_kind, hd_docclass, hd_docsubclass) values (?, ?, ?, ?, ?, ?)",
 					rule.folderId(), rule.days(), rule.onlyMine() ? 1 : 0, rule.kind().name(), rule.docClass(),
 					rule.docSubclass());
+		saveConditions(rule);
+	}
+
+	/** Replaces a rule's conditions, after its own row, whose lock keeps two saves of one rule from mixing theirs */
+	private void saveConditions(SearchFolderRule rule) {
+		jdbc.update("delete from hd_searchfolder_property where hd_folderid = ?", rule.folderId());
+		int position = 0;
+		for (RuleCondition condition : rule.conditions())
+			jdbc.update("""
+					insert into hd_searchfolder_property (hd_folderid, hd_property, hd_position, hd_none, hd_values,
+					                                      hd_text, hd_min, hd_max, hd_from, hd_to)
+					values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+					""", rule.folderId(), condition.property(), position++, condition.none() ? 1 : 0,
+					condition.values().isEmpty() ? null : write(condition.values()), condition.text(), condition.min(),
+					condition.max(), condition.from(), condition.to());
 	}
 
 	/**
-	 * Gives a search folder the rule of another, replacing its own; none if the
-	 * other has none
+	 * Gives a search folder the rule of another with its conditions, replacing
+	 * its own, in the caller's transaction; none if the other has none
 	 *
 	 * @param fromFolderId the search folder to copy from
 	 * @param toFolderId the search folder to copy to
@@ -111,6 +167,13 @@ public class SearchFolderRuleDAO {
 		jdbc.update("""
 				insert into hd_searchfolder (hd_folderid, hd_days, hd_onlymine, hd_kind, hd_docclass, hd_docsubclass)
 				select ?, hd_days, hd_onlymine, hd_kind, hd_docclass, hd_docsubclass from hd_searchfolder where hd_folderid = ?
+				""", toFolderId, fromFolderId);
+		jdbc.update("delete from hd_searchfolder_property where hd_folderid = ?", toFolderId);
+		jdbc.update("""
+				insert into hd_searchfolder_property (hd_folderid, hd_property, hd_position, hd_none, hd_values,
+				                                      hd_text, hd_min, hd_max, hd_from, hd_to)
+				select ?, hd_property, hd_position, hd_none, hd_values, hd_text, hd_min, hd_max, hd_from, hd_to
+				  from hd_searchfolder_property where hd_folderid = ?
 				""", toFolderId, fromFolderId);
 	}
 
@@ -139,6 +202,49 @@ public class SearchFolderRuleDAO {
 	}
 
 	/**
+	 * Renames a value in every condition on a property that holds it, in the caller's transaction (Settings &gt;
+	 * Properties' rename of a List's option). A condition that holds the new value too then holds it once.
+	 *
+	 * @param property the property's internal name
+	 * @param from the old value
+	 * @param to the new value
+	 * @return how many rules it changed
+	 */
+	public int renameValue(String property, String from, String to) {
+		record Held(long folderId, Set<String> values) {
+		}
+		List<Held> held = jdbc.query("""
+				select hd_folderid, hd_values from hd_searchfolder_property
+				 where hd_property = ? and hd_values is not null
+				 order by hd_folderid
+				""", (rs, i) -> new Held(rs.getLong(1), read(rs.getString(2))), property);
+		int changed = 0;
+		for (Held condition : held)
+			if (condition.values().contains(from)) {
+				Set<String> values = new LinkedHashSet<>();
+				for (String value : condition.values())
+					values.add(value.equals(from) ? to : value);
+				changed += jdbc.update(
+						"update hd_searchfolder_property set hd_values = ? where hd_folderid = ? and hd_property = ?",
+						write(values), condition.folderId(), property);
+			}
+		return changed;
+	}
+
+	/**
+	 * @param property a property's internal name
+	 * @return the search folders whose rule has a condition on it, by id: those not in the Trash, and those in the
+	 *         Trash or removed, as {@link #countNaming} counts for a Class
+	 */
+	public List<Long> naming(String property) {
+		return jdbc.queryForList("""
+				select p.hd_folderid from hd_searchfolder_property p join ld_folder f on f.ld_id = p.hd_folderid
+				 where p.hd_property = ?
+				 order by p.hd_folderid
+				""", Long.class, property);
+	}
+
+	/**
 	 * @param docClass a Class
 	 * @param docSubclass one of its Subclasses, or null for the Class alone, whatever Subclass a rule names
 	 * @return how many search folders' rules name it: those not in the Trash, then those in the Trash or removed
@@ -150,5 +256,29 @@ public class SearchFolderRuleDAO {
 				 where s.hd_docclass = ?""" + (docSubclass != null ? " and s.hd_docsubclass = ?" : "");
 		Object[] args = docSubclass != null ? new Object[] { docClass, docSubclass } : new Object[] { docClass };
 		return jdbc.queryForObject(sql, (rs, i) -> new long[] { rs.getLong(1), rs.getLong(2) }, args);
+	}
+
+	/**
+	 * @param json a condition's {@code hd_values}; null for none
+	 * @return the values, in their order
+	 * @throws IllegalStateException if it isn't a JSON array of text: read as no values, the rule would say something
+	 *         else
+	 */
+	private static Set<String> read(String json) {
+		if (json == null)
+			return Set.of();
+		try {
+			return JSON.readValue(json, VALUES);
+		} catch (JsonProcessingException e) {
+			throw new IllegalStateException("A search folder's condition holds values that aren't a list of text", e);
+		}
+	}
+
+	private static String write(Collection<String> values) {
+		try {
+			return JSON.writeValueAsString(values);
+		} catch (JsonProcessingException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 }

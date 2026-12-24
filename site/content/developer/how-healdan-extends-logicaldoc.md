@@ -582,6 +582,12 @@ Source](../building-from-source/#running-the-war-outside-docker).
       also gives the page its `hiddenClearable`. It deletes an object's own hidden values, with their `hd_local_value`
       marks, but for a folder's that still shows below, and the copies below go in the same statement. Where a folder
       above still has a value, `Propagation.inheritAgain` gives it to what was cleared and what's below.
+  - `hd_searchfolder_property` (`V20__searchfolder_conditions.sql`) holds the conditions by custom property of a search
+    folder's rule, whose other fields are its row of `hd_searchfolder`: a row for each search folder and property, with
+    its place among the rule's conditions (`hd_position`), the chosen values as a JSON array (`hd_values`), and a text, a
+    range of numbers or a range of days. The same script lets `hd_searchfolder.hd_days` be null, for a rule with no
+    window. `SearchFolderRuleDAO` (`searchfolder`) reads a rule and its conditions in one statement, and saves and
+    copies them together. The Trash's nightly job deletes them with the search folder.
 - **The Trash** records each delete, and moves what a delete took through three states, in `healdan-core`'s
   `com.logicaldoc.healdan.trash`. The Admin Guide's [The Trash and Removed
   Items](../../admin/the-trash-and-removed-items/) has what an administrator sees.
@@ -621,8 +627,8 @@ Source](../building-from-source/#running-the-war-outside-docker).
       destroys them. Only a live shortcut keeps its document, and only a live alias its folder: another item's shortcuts
       and aliases go with what they point to, their members there marked destroyed.
     - It deletes the folder's rows in `ld_folder_ext`, `ld_foldertag`, `ld_folder_acl` and `ld_folder_store`, which don't
-      cascade, folder bookmarks, the aliases pointing to it, and Healdan's `hd_local_value` and `hd_searchfolder` rows,
-      and clears a user's default workspace that names it. A destroyed document's `hd_local_value` and
+      cascade, folder bookmarks, the aliases pointing to it, and Healdan's `hd_local_value`, `hd_searchfolder` and
+      `hd_searchfolder_property` rows, and clears a user's default workspace that names it. A destroyed document's `hd_local_value` and
       `hd_preview_job` rows go too.
   - **The seeds** are `trash-record-existing`, which makes items of what was deleted before the release (see the Install
     manual's [Upgrading](../../install/upgrading/#what-was-already-in-the-trash)), and `trash-system-destroy`.

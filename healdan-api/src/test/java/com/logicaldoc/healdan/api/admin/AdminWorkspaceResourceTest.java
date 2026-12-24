@@ -110,7 +110,7 @@ public class AdminWorkspaceResourceTest extends ApiTestCase {
 		standard = fx.folder(templates, "Standard");
 		letters = fx.folder(FolderDAO.get().findById(standard.getId()), "Letters");
 		mine = fx.searchFolder(FolderDAO.get().findById(standard.getId()), "Mine");
-		SearchFolderRuleDAO.get().save(new SearchFolderRule(mine.getId(), 7, false, Kind.ALL, null, null));
+		SearchFolderRuleDAO.get().save(new SearchFolderRule(mine.getId(), 7, false, Kind.ALL, null, null, List.of()));
 	}
 
 	// The tree

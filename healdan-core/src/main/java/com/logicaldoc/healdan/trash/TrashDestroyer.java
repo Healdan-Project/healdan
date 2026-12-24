@@ -80,8 +80,8 @@ import com.logicaldoc.util.spring.Context;
  * that row too.</li>
  * <li>Then the folders, aliases first and then the deepest first, with their
  * rows in CE's folder tables and Healdan's ({@code hd_local_value},
- * {@code hd_searchfolder}), and a default workspace naming them. A folder stays
- * removed while it is a matter's own folder or a Store, while a row that isn't
+ * {@code hd_searchfolder}, {@code hd_searchfolder_property}), and a default
+ * workspace naming them. A folder stays removed while it is a matter's own folder or a Store, while a row that isn't
  * destroyed has it as its folder or parent, while another folder, live or
  * deleted, takes its security from it, or while a live alias points to it.
  * Which folders take their security from an item's folders is read once an
@@ -592,6 +592,7 @@ public class TrashDestroyer {
 		jdbc.update("delete from hd_local_value where hd_objecttype = ? and hd_objectid = ?",
 				String.valueOf(LocalValueDAO.FOLDER), folderId);
 		jdbc.update("delete from hd_searchfolder where hd_folderid = ?", folderId);
+		jdbc.update("delete from hd_searchfolder_property where hd_folderid = ?", folderId);
 		List<Long> users = jdbc.queryForList("select ld_id from ld_user where ld_defworkspace = ?", Long.class,
 				folderId);
 		if (!users.isEmpty()) {
