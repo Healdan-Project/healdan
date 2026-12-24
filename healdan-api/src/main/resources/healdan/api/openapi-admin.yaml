@@ -1761,9 +1761,10 @@ paths:
           and a `min`, `max`, `from` or `to` that isn't a number or a day
           (`invalid`), named with the fields above. Then, with the rest right,
           `not-an-option` for a `property` the rule's Class doesn't offer (with
-          no Class, one that isn't of every Class) and for `values` with an
-          option or a username there isn't (a person removed since may stay
-          in the search folder's own condition); `invalid` for a property
+          no Class, one that isn't of every Class) or that no longer exists,
+          and for `values` with an option or a username there isn't (a person
+          removed since may stay in the search folder's own condition), or
+          `required` with a blank one; `invalid` for a property
           named twice, a member its kind doesn't take, `values` of a `boolean`
           but `yes` and `no`, `none` beside a text or a range, and a range
           that ends before it starts (on `max` or `to`); `too-long` for a
@@ -1867,9 +1868,10 @@ paths:
           and a `min`, `max`, `from` or `to` that isn't a number or a day
           (`invalid`), named with the fields above. Then, with the rest right,
           `not-an-option` for a `property` the rule's Class doesn't offer (with
-          no Class, one that isn't of every Class) and for `values` with an
-          option or a username there isn't (a person removed since may stay
-          in the search folder's own condition); `invalid` for a property
+          no Class, one that isn't of every Class) or that no longer exists,
+          and for `values` with an option or a username there isn't (a person
+          removed since may stay in the search folder's own condition), or
+          `required` with a blank one; `invalid` for a property
           named twice, a member its kind doesn't take, `values` of a `boolean`
           but `yes` and `no`, `none` beside a text or a range, and a range
           that ends before it starts (on `max` or `to`); `too-long` for a
@@ -10365,7 +10367,10 @@ components:
           description: For a Text, what the value contains, ignoring case
         min:
           type: string
-          description: For an `integer` or a `decimal`, the least, included, written plainly
+          description: |
+            For an `integer` or a `decimal`, the least, included, written
+            plainly; without the zero before its point, as in `.5`, where it
+            would be over 30 characters with it
           examples: ['1250.5']
         max:
           type: string

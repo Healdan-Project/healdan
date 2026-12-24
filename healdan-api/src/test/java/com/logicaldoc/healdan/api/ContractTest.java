@@ -104,7 +104,7 @@ public class ContractTest {
 		Contract.check("GET", path, json(200, answer.formatted("")));
 		Contract.check("GET", path, json(200, answer.formatted(condition)));
 		for (String wrong : List.of(answer.formatted("").replace(", \"conditions\": []", ""),
-				answer.formatted("").replace("\"days\": null, ", ""), answer.formatted("").replace("null,", "0,"),
+				answer.formatted("").replace("\"days\": null, ", ""), answer.formatted("").replace("\"days\": null", "\"days\": 0"),
 				answer.formatted(condition.replace("\"label\": \"Approver\", ", "")),
 				answer.formatted(condition.replace("p.approver", "approver")),
 				answer.formatted(String.join(",", Collections.nCopies(11, condition)))))

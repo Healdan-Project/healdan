@@ -848,6 +848,9 @@ public class AdminWorkspaceResourceTest extends ApiTestCase {
 			assertConditions(new String[] { "[0].min:invalid" }, condition("p.amount").with("min", number));
 		for (String day : List.of("", "10000-01-01", "2026-1-1", "2026-01-01T00:00:00Z"))
 			assertConditions(new String[] { "[0].to:invalid" }, condition("p.due").with("to", day));
+		// 31 characters as typed, whatever the number is written plainly
+		for (String number : List.of("0." + "1".repeat(29), "." + "1".repeat(30), "+" + "1".repeat(29)))
+			assertConditions(new String[] { "[0].max:invalid" }, condition("p.amount").with("max", number));
 
 		// The service's own, each field at once
 		assertConditions(new String[] { "[0].property:not-an-option", "[1].property:not-an-option",
@@ -901,6 +904,40 @@ public class AdminWorkspaceResourceTest extends ApiTestCase {
 				assertProblem(refused, 400, "bad-request");
 		}
 		assertProblem(changeMine(rule(7, false, "all", null, null).with("conditions", "none")), 400, "bad-request");
+	}
+
+	/** Healdan can't keep them, and says so before anything is looked up */
+	@Test
+	public void testConditionsOfCharactersHealdanCantKeep() throws Exception {
+		property("Reference", PropertyKind.TEXT, null, null);
+		property("Status", PropertyKind.LIST, List.of("Open"), null);
+		for (String unstorable : List.of("a\\u0000b", "a\\ud83db"))
+			for (String condition : List.of("{\"property\":\"p.reference\",\"text\":\"" + unstorable + "\"}",
+					"{\"property\":\"p.status\",\"values\":[\"Open\",\"" + unstorable + "\"]}")) {
+				String rule = "{\"rule\":{\"days\":7,\"onlyMine\":false,\"kind\":\"all\",\"docClass\":null,"
+						+ "\"docSubclass\":null,\"conditions\":[" + condition + "]}";
+				assertProblem(patch("/api/v1/admin/search-folders/" + mine.getId()).webSession(web).json(rule + "}")
+						.send(), 400, "bad-request");
+				assertProblem(post(FOLDERS + letters.getId() + "/search-folders").webSession(web)
+						.json(rule + ",\"name\":\"Refused\"}").send(), 400, "bad-request");
+			}
+	}
+
+	/** A number of 30 characters with no zero before its point is answered as it can be sent again */
+	@Test
+	public void testTheLongestNumberIsTakenAndSentBack() throws Exception {
+		property("Amount", PropertyKind.NUMBER, null, null);
+		String min = "-." + "1".repeat(28);
+		String max = "." + "1".repeat(29);
+		Body rule = rule(7, false, "all", null, null).with("conditions",
+				List.of(condition("p.amount").with("min", min).with("max", max)));
+		for (int time = 1; time <= 2; time++) {
+			ApiResponse changed = changeMine(rule);
+			assertEquals(changed.text(), 200, changed.status());
+			JsonNode condition = changed.json().path("rule").path("conditions").get(0);
+			assertEquals(min, condition.path("min").textValue());
+			assertEquals(max, condition.path("max").textValue());
+		}
 	}
 
 	// Who gets in

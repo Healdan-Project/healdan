@@ -33,6 +33,7 @@ import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.profile.PropertyKind;
 import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.searchfolder.RuleCondition;
+import com.logicaldoc.healdan.searchfolder.SearchFolderService;
 
 /**
  * The conditions of a search folder's rule on custom properties, between JSON and {@code healdan-core} (the search
@@ -196,8 +197,12 @@ final class RuleConditions {
 		return property != null && property.getType() == Attribute.Type.USER;
 	}
 
+	/** @return the number written plainly, without the zero before its point where that would make it too long to send */
 	private static String plain(BigDecimal number) {
-		return number == null ? null : number.toPlainString();
+		if (number == null)
+			return null;
+		String plain = number.toPlainString();
+		return plain.length() <= RangeEnds.MAX_NUMBER ? plain : SearchFolderService.shortest(number);
 	}
 
 	/** @return the name of each of the people who hasn't been removed, by username */
