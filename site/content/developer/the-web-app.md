@@ -786,7 +786,9 @@ the rows, so wait that long before a click on one. Both helpers are `packages/ui
 Each option below is one a list switches on; a bare `Table` behaves as before.
 
 - **`resizing`** (`{ widths, onResizeEnd, onReset }`) wraps the table in React Aria's `ResizableTableContainer` and draws
-  a `ColumnResizer` 24 pixels wide on each heading's edge. Widths are pixels by column id. Resizing fixes the column and
+  a `ColumnResizer` 24 pixels wide on each heading's edge, half of it over the next heading. The last heading's lies inside
+  it, and narrows to 12 pixels on a heading under 106 wide, and on one lined up at the end, so it leaves more of the
+  name to its sort. Widths are pixels by column id. Resizing fixes the column and
   those to its left, as React Aria does, and a double-click on the edge calls `onReset` for that column. Each column's
   `minWidth` is its least width. A layout wider than the list scrolls sideways. A heading's keyboard focus is then its
   name, a `tabIndex={-1}` span before the edge (React Aria's way for a heading with a resizer), where Enter and Space

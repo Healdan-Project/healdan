@@ -156,7 +156,8 @@ and a sort on every column of every list.
   `ColumnResizer` in `Table`, behind an option a list switches on.
 - **By pointer:** drag a heading's right edge. The pointer becomes a resize arrow and a line shows where the edge is. The
   target is 24 pixels wide, centred on the edge (WCAG 2.5.8), as the panes' dividers are; it takes no click from the
-  heading's sort.
+  heading's sort. The last heading's lies inside it, and narrows to 12 pixels where 24 would take the middle of the name: on
+  a heading under 106 pixels wide, and on one lined up at the end (changed after the build, #447).
 - **By keyboard:** the heading's menu (§4.4) has **Resize Column**, then Left and Right resize, and Enter, Esc or Tab
   end it; the width is announced, as React Aria does.
 - **A double-click on the edge** puts the column's default width back (call, §2).
