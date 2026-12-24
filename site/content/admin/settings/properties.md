@@ -174,7 +174,7 @@ whose rules name it: Unpaid (1001.1 – Charter Dispute)." Change their rules in
   template. One in the Trash still counts, and so does one among the removed items, until Healdan destroys it, and its
   rule can't be changed there.
 - **When the refusal says "in the Trash"** beside a search folder, restore it and change its rule. One deleted from a
-  template can't be restored on its own; only a whole deleted template comes back, from [Deleted
+  template can't go back into its template; only a whole deleted template comes back, from [Deleted
   Templates](../../workspace-templates/#deleted-templates). Remove such a search folder from the Trash and wait until
   Healdan destroys it: until then it blocks these changes (see [The Trash and Removed
   Items](../../the-trash-and-removed-items/)).
