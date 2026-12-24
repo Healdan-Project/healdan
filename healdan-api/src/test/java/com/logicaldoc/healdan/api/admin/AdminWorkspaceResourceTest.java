@@ -848,7 +848,7 @@ public class AdminWorkspaceResourceTest extends ApiTestCase {
 			assertConditions(new String[] { "[0].min:invalid" }, condition("p.amount").with("min", number));
 		for (String day : List.of("", "10000-01-01", "2026-1-1", "2026-01-01T00:00:00Z"))
 			assertConditions(new String[] { "[0].to:invalid" }, condition("p.due").with("to", day));
-		// 31 characters as typed, whatever the number is written plainly
+		// 31 characters as typed, whatever the number is written plainly, and a plus sign at any length
 		for (String number : List.of("0." + "1".repeat(29), "." + "1".repeat(30), "+" + "1".repeat(29)))
 			assertConditions(new String[] { "[0].max:invalid" }, condition("p.amount").with("max", number));
 
