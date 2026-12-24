@@ -9,17 +9,18 @@ import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.healdan.profile.PropertyColumn;
 
 /**
  * A filter on one custom property (the property filters design, section 4), in the one form its kind takes: ticks for a
- * List, a Person and a Yes or No, a text for a Text, a range for a Number and for a Date. A value hidden from a
- * document counts as none.
+ * List, a Person and a Yes or No, a text for a Text, a range for a Number and for a Date; or no value, alone, for these
+ * three, which only a search folder's rule asks for. A value hidden from a document counts as none.
  *
  * @param property the property
  * @param values the ticked values, any of which matches: a List's options, usernames, or {@link #YES} and {@link #NO};
  *        never null
- * @param none whether a document with no value matches too
+ * @param none whether a document with no value matches too; for a Text, a Number and a Date, whether only that does
  * @param text the text a value contains, ignoring case, without whitespace around it; null for none
  * @param min the least number, or null for no least
  * @param max the greatest number, or null for no greatest
@@ -43,20 +44,22 @@ public record PropertyFilter(PropertyColumn property, Set<String> values, boolea
 		values = values == null ? Set.of() : Set.copyOf(values);
 		text = StringUtils.stripToNull(text);
 		boolean ticks = !values.isEmpty() || none;
+		// None alone, which a Text, a Number and a Date take too
+		boolean noneAlone = none && values.isEmpty();
 		boolean numbers = min != null || max != null;
 		boolean days = from != null || to != null;
 		if (!ticks && text == null && !numbers && !days)
 			throw new IllegalArgumentException("The filter on %s holds nothing".formatted(property.id()));
 		boolean fits = switch (property.type()) {
-		case STRING -> !numbers && !days && (property.list() ? text == null : !ticks);
+		case STRING -> !numbers && !days && (property.list() ? text == null : !ticks || noneAlone && text == null);
 		case USER -> text == null && !numbers && !days;
 		case BOOLEAN -> text == null && !numbers && !days && Set.of(YES, NO).containsAll(values);
-		case INTEGER, DOUBLE -> !ticks && text == null && !days;
-		case DATE -> !ticks && text == null && !numbers;
+		case INTEGER, DOUBLE -> text == null && !days && (!ticks || noneAlone && !numbers);
+		case DATE -> text == null && !numbers && (!ticks || noneAlone && !days);
 		default -> false;
 		};
 		if (!fits)
-			throw new IllegalArgumentException("%s doesn't filter that way".formatted(property.id()));
+			throw misfit(property);
 		if (min != null && max != null && min.compareTo(max) > 0 || from != null && to != null && from.isAfter(to))
 			throw new IllegalArgumentException("The range of %s ends before it starts".formatted(property.id()));
 	}
@@ -68,6 +71,13 @@ public record PropertyFilter(PropertyColumn property, Set<String> values, boolea
 	 * @return the filter
 	 */
 	public static PropertyFilter values(PropertyColumn property, Set<String> values, boolean none) {
+		boolean ticks = switch (property.type()) {
+		case STRING -> property.list();
+		case USER, BOOLEAN -> true;
+		default -> false;
+		};
+		if (!ticks)
+			throw misfit(property);
 		return new PropertyFilter(property, values, none, null, null, null, null, null);
 	}
 
@@ -98,5 +108,45 @@ public record PropertyFilter(PropertyColumn property, Set<String> values, boolea
 	 */
 	public static PropertyFilter days(PropertyColumn property, LocalDate from, LocalDate to) {
 		return new PropertyFilter(property, null, false, null, null, null, from, to);
+	}
+
+	/**
+	 * For a search folder's rule: the filter rows of a folder and a search don't offer it.
+	 *
+	 * @param property a Text
+	 * @return the filter that keeps the documents with no value, a blank one among them
+	 */
+	public static PropertyFilter noText(PropertyColumn property) {
+		return none(property, property.type() == Attribute.Type.STRING && !property.list());
+	}
+
+	/**
+	 * For a search folder's rule, as {@link #noText} is.
+	 *
+	 * @param property a Number
+	 * @return the filter that keeps the documents with no value
+	 */
+	public static PropertyFilter noNumber(PropertyColumn property) {
+		return none(property, property.type() == Attribute.Type.DOUBLE || property.type() == Attribute.Type.INTEGER);
+	}
+
+	/**
+	 * For a search folder's rule, as {@link #noText} is.
+	 *
+	 * @param property a Date
+	 * @return the filter that keeps the documents with no value
+	 */
+	public static PropertyFilter noDay(PropertyColumn property) {
+		return none(property, property.type() == Attribute.Type.DATE);
+	}
+
+	private static PropertyFilter none(PropertyColumn property, boolean fits) {
+		if (!fits)
+			throw misfit(property);
+		return new PropertyFilter(property, null, true, null, null, null, null, null);
+	}
+
+	private static IllegalArgumentException misfit(PropertyColumn property) {
+		return new IllegalArgumentException("%s doesn't filter that way".formatted(property.id()));
 	}
 }

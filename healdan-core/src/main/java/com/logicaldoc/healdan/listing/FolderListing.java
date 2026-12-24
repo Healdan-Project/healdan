@@ -3,13 +3,10 @@
 
 package com.logicaldoc.healdan.listing;
 
-import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -19,8 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
 import javax.sql.DataSource;
 
@@ -116,13 +111,6 @@ public class FolderListing {
 
 	/** The most digits of a client's number or a matter's that sort as a number, as the filters take them */
 	private static final int NUMBER_DIGITS = 18;
-
-	/**
-	 * Every character Java counts as whitespace ({@link Character#isWhitespace}), as SQL text: what
-	 * {@code StringUtils.isBlank} looks for, where a plain {@code btrim} takes off spaces alone
-	 */
-	private static final String WHITESPACE = "concat(%s)".formatted(IntStream.rangeClosed(1, Character.MAX_VALUE)
-			.filter(Character::isWhitespace).mapToObj(c -> "chr(" + c + ")").collect(Collectors.joining(", ")));
 
 	/** An ACL row {@code a} is one of the user's groups' */
 	private static final String USER_GROUPS = "a.ld_groupid in (select g.ld_groupid from ld_usergroup g where g.ld_userid = :user)";
@@ -496,7 +484,7 @@ public class FolderListing {
 	}
 
 	/**
-	 * Groups the documents by the value {@link #property} filters by
+	 * Groups the documents by the value {@link PropertySql} filters by
 	 */
 	private PropertyCounts count(Scope scope, ListingQuery query, PropertyColumn property) {
 		Select select = new Select(scope, query);
@@ -664,82 +652,7 @@ public class FolderListing {
 		matters(select, query.matters());
 		edited(select, query.edited());
 		for (int i = 0; i < query.properties().size(); i++)
-			property(select, PROPERTY_FILTER + i, query.properties().get(i));
-	}
-
-	/**
-	 * Keeps the documents whose value of a custom property passes its filter.
-	 * The value is read as {@link #propertyKey} reads it, on a join of the
-	 * filter's own.
-	 *
-	 * @param alias what the property joins as, and what its parameters' names
-	 *        start with
-	 */
-	private static void property(Select select, String alias, PropertyFilter filter) {
-		select.joinProperty(alias, filter.property(), alias + "classes");
-		switch (filter.property().type()) {
-		case STRING, USER -> {
-			if (filter.text() != null) {
-				// Both sides in the database's lower case, which needn't be Java's
-				select.where.add("lower(%1$s.ld_stringvalue) like lower(:%1$stext) escape '\\'".formatted(alias));
-				select.params.addValue(alias + "text", "%" + filter.text().replaceAll("[\\\\%_]", "\\\\$0") + "%");
-			} else {
-				String value = alias + ".ld_stringvalue";
-				ticks(select, alias, value, new TreeSet<>(filter.values()),
-						filter.none() ? unlessBlank(value) : null);
-			}
-		}
-		case BOOLEAN -> {
-			String value = alias + ".ld_intvalue";
-			ticks(select, alias, value,
-					filter.values().stream().map(answer -> PropertyFilter.YES.equals(answer) ? 1L : 0L).toList(),
-					filter.none() ? value : null);
-		}
-		// Bound as a double, which takes a number of any size, and which both columns compare with
-		case INTEGER -> range(select, alias, alias + ".ld_intvalue", number(filter.min()), "<=", number(filter.max()));
-		case DOUBLE -> range(select, alias, alias + ".ld_doublevalue", number(filter.min()), "<=",
-				number(filter.max()));
-		// The days a list shows a date as, which are UTC's
-		case DATE -> range(select, alias, alias + ".ld_datevalue",
-				filter.from() == null ? null : startOf(filter.from(), ZoneOffset.UTC), "<",
-				filter.to() == null ? null : startOf(filter.to().plusDays(1), ZoneOffset.UTC));
-		default -> throw new IllegalArgumentException("No list filters by a " + filter.property().type());
-		}
-	}
-
-	/**
-	 * @param none the value, null in SQL where the document has none, to keep
-	 *        those documents too; null not to
-	 */
-	private static void ticks(Select select, String alias, String value, Collection<?> ticked, String none) {
-		List<String> any = new ArrayList<>();
-		if (!ticked.isEmpty()) {
-			any.add("%s in (:%svalues)".formatted(value, alias));
-			select.params.addValue(alias + "values", ticked);
-		}
-		if (none != null)
-			any.add(none + " is null");
-		select.where.add("(" + String.join(" or ", any) + ")");
-	}
-
-	/**
-	 * @param least the least value kept, or null
-	 * @param upTo how a value compares with the end: {@code <=} or {@code <}
-	 * @param end the end, or null
-	 */
-	private static void range(Select select, String alias, String value, Object least, String upTo, Object end) {
-		if (least != null) {
-			select.where.add("%s >= :%sleast".formatted(value, alias));
-			select.params.addValue(alias + "least", least);
-		}
-		if (end != null) {
-			select.where.add("%s %s :%send".formatted(value, upTo, alias));
-			select.params.addValue(alias + "end", end);
-		}
-	}
-
-	private static Double number(BigDecimal value) {
-		return value == null ? null : value.doubleValue();
+			select.filterProperty(PROPERTY_FILTER + i, query.properties().get(i));
 	}
 
 	/**
@@ -903,7 +816,7 @@ public class FolderListing {
 				  then concat(concat(%1$s.ld_firstname, ' '), %1$s.ld_name)
 				 when %1$s.ld_name is not null then %1$s.ld_name
 				 when %1$s.ld_firstname is not null then %1$s.ld_firstname
-				 else %1$s.ld_username end)""".formatted(user, unlessBlank(property + ".ld_stringvalue"));
+				 else %1$s.ld_username end)""".formatted(user, PropertySql.unlessBlank(property + ".ld_stringvalue"));
 	}
 
 	/**
@@ -911,7 +824,7 @@ public class FolderListing {
 	 *         blank one, which a list shows as none ({@link DocumentExtras})
 	 */
 	private static String text(String alias) {
-		return "lower(%s)".formatted(unlessBlank(alias + ".ld_stringvalue"));
+		return "lower(%s)".formatted(PropertySql.unlessBlank(alias + ".ld_stringvalue"));
 	}
 
 	/**
@@ -923,14 +836,6 @@ public class FolderListing {
 	private static String emailOnly(Select select, String value) {
 		select.params.addValue("emailtypes", new TreeSet<>(FileKinds.extensions(FileKinds.EMAIL)));
 		return "case when lower(d.ld_type) in (:emailtypes) then %s end".formatted(value);
-	}
-
-	/**
-	 * @return the value, or null when it's blank, as a row shows it
-	 *         ({@code StringUtils.isBlank}): empty, or whitespace alone
-	 */
-	private static String unlessBlank(String value) {
-		return "case when btrim(%1$s, %2$s) <> '' then %1$s end".formatted(value, WHITESPACE);
 	}
 
 	/**
@@ -1016,9 +921,7 @@ public class FolderListing {
 		 */
 		String join(String alias, String attribute, String condition) {
 			if (joined.add(alias)) {
-				joins.append(" left join ld_document_ext %1$s on %1$s.ld_docid = d.ld_id and %1$s.ld_name = :%1$sname%2$s"
-						.formatted(alias, condition == null ? "" : " and " + condition));
-				params.addValue(alias + "name", attribute);
+				joins.append(PropertySql.join("d", alias, attribute, condition, params));
 			} else if (condition != null)
 				throw new IllegalStateException("%s is joined already, without this condition".formatted(alias));
 			return alias;
@@ -1031,16 +934,38 @@ public class FolderListing {
 		 * @param classesParam the parameter its Classes are bound as
 		 */
 		void joinProperty(String alias, PropertyColumn property, String classesParam) {
+			join(alias, property.name(), applies(property, classesParam));
+		}
+
+		/**
+		 * Keeps the documents whose value of a custom property passes its
+		 * filter, on a join of the filter's own
+		 *
+		 * @param alias what the property joins as, once, and what its
+		 *        parameters' names start with
+		 */
+		void filterProperty(String alias, PropertyFilter filter) {
+			String applies = applies(filter.property(), alias + "classes");
+			PropertySql.Condition condition = PropertySql.condition(filter, "d", alias, params, applies);
+			joined.add(alias);
+			joins.append(condition.join());
+			where.add(condition.where());
+		}
+
+		/**
+		 * @param classesParam the parameter the property's Classes are bound as
+		 * @return the condition that the property applies to the document's
+		 *         Class, which it joins; null for a property of every Class
+		 */
+		private String applies(PropertyColumn property, String classesParam) {
 			PropertyScope scope = PropertyScope.get();
 			if (limited == null)
 				limited = scope.all();
 			List<String> classes = limited.get(property.name());
-			if (classes == null) {
-				join(alias, property.name());
-				return;
-			}
+			if (classes == null)
+				return null;
 			String docClass = join(CLASS, HealdanConstants.ATTR_DOCCLASS) + ".ld_stringvalue";
-			join(alias, property.name(), scope.condition(classes, docClass, params, classesParam));
+			return scope.condition(classes, docClass, params, classesParam);
 		}
 
 		/**
