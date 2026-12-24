@@ -529,7 +529,10 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   server listed by its `groupId`, a person's own group included, and only a person added in the editor by `userId`, so a
   person whose account has gone doesn't stop the save; and a value left alone as the server's own `value`, only an
   edited one converted. `PropertiesPanel` draws and sends only the properties that apply to the folder's Class, and the
-  server leaves the rest as the folder keeps them. The owner's row on a matter's own folder is drawn at Full Access,
+  server leaves the rest as the folder keeps them. A search folder's rule is `RuleFields` in `SearchFolderPanel.tsx`, which
+  New Search Folder draws too, with its conditions in `RuleConditions.tsx` and what's sent of them, or wrong with them, in
+  `conditions.ts`. The draft keeps everything as typed, and a refusal that names a condition is said beside it. The
+  properties a rule can name come from `GET /v1/properties/columns?all=true`. The owner's row on a matter's own folder is drawn at Full Access,
   locked, and sent with all 25 permissions, whatever the folder holds.
 - **Leaving the page.** `workspace/LeavePageQuestion.tsx` holds the Leave question, which the Workspace Editor and a
   Store's page (over **Who Can See It**, whose `StoreAccessPanel` reports through the same `useEditState`) both draw:
@@ -893,7 +896,9 @@ documents and emails, Checked Out to Me, a search folder and the page of one doc
   filter rows, chips and counts go by the Classes ticked, from `usePropertyColumns` (see
   [Filters and the Right Region](#filters-and-the-right-region)).
 - **A search folder** has no Class layout, so it uses the plain `folder` layout, which the folders whose Class has no
-  layout share. It has no filter rows for properties, as the server ignores those filters there.
+  layout share. It has no filter rows for properties, as the server ignores those filters there. When its answer has `more`,
+  its rule finds more than the 1,000 it lists, and the count (`countText` in `views/Toolbar.tsx`) says "The newest 1,000 of
+  more", or "7 of the newest 1,000" with a filter in use.
 - **The page of one document** draws its row from the document's own cache entry. The answers to a check-out, a check-in, a
   release and a restore carry no `properties`, so they go into the cache through `showDocument` (`actions/refresh.ts`),
   which keeps the values the page had until the document is read again. Put any new change's answer there the same way.
@@ -1014,7 +1019,9 @@ A folder's custom properties are filters too (`docs/superpowers/specs/2026-12-22
 
 - **The address** holds the API's own parameters, by column id: `?p.supplier=Northgate%20Paper&p.amount.min=500`.
   `parseSearch`'s `repeatedPattern` keeps every value of a repeated `p.<name>`, and the folder's route keeps the `p.` keys
-  of the right form (`propertySearch`). `filters/propertyFilters.ts` reads them by form alone (`readPropertyFilters`), then
+  of the right form (`propertySearch`). What makes a value right (`filterKind`, the numbers', days' and lengths' checks) is
+  `@healdan/shell`'s `properties/filterValues.ts`, which the Admin app's search folder conditions use too, and the range of
+  days is `@healdan/ui`'s `DayRange`. `filters/propertyFilters.ts` reads them by form alone (`readPropertyFilters`), then
   `offeredFilters` keeps those the folder's `propertyColumns` offer, in the forms each one's kind takes, with the values
   the API accepts, and the first ten. The rest isn't sent and shows nowhere, and the next change to the filters drops it
   from the address.

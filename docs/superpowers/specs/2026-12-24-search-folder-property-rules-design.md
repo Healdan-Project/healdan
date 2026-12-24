@@ -1,6 +1,6 @@
 # Search Folders: Conditions by Property, and an Optional Window: Design
 
-Date: 2026-12-24. Status: for the owner's approval.
+Date: 2026-12-24. Status: approved 2026-12-24, built.
 
 Stage three of custom properties, piece three, and the first step of Healdan-Project/healdan#308. It follows the property
 filters of a folder's list (`2026-12-22-property-filters-design.md`, "the filter design" here) and of a search

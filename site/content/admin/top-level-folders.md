@@ -129,18 +129,60 @@ A search folder shows its **Rule** in place of values, as New Search Folder asks
 
 | Field | What it does |
 |---|---|
-| Changed Within (Days) | the window, a whole number of days from 1 |
-| Only Changes by Whoever Opens It | ticked, it counts only the changes of whoever opens the folder; unticked, anyone's |
+| Changed | **At Any Time**, or only documents changed **Within a Number of Days** |
+| Changed Within (Days) | with **Within a Number of Days**: the window, a whole number of days from 1 |
+| Only Changes by Whoever Opens It | ticked, it counts only the changes of whoever opens the folder; unticked, anyone's. It needs a window, so with **At Any Time** it's greyed out and unticked |
 | Kind | **Everything**, **Documents, Not Emails** or **Emails Only** |
 | Class | **Any**, or only documents of one Class |
 | Subclass | once a Class is chosen: **Any**, or one of that Class's Subclasses |
+| Properties | up to ten [conditions](#conditions-on-properties) on your firm's own properties |
 
 **Save Rule** saves it, with the fields greyed out while it's on its way. A new search folder starts at 30 days,
-anyone's changes, everything and any Class. In a matter, the search folder lists its matter's documents changed within
-the window that whoever opens it can read, newest first. A template's is copied, with its rule, into each new matter
+anyone's changes, everything, any Class and no conditions. In a matter, the search folder lists its matter's documents
+that meet all of its rule and that whoever opens it can read.
+
+- **The newest change comes first,** with a window or without one. A document with no change Healdan counts goes by its
+  Edit Date.
+- **It lists 1,000 documents at most,** the newest of those the rule finds. When there are more, the User app says so
+  above the list. A rule that says more, such as a Class or a condition, brings the number down.
+- **The Default Class** takes in documents with no Class too, unless the rule names a Subclass.
+
+A template's is copied, with its rule, into each new matter
 made from the template, and a change to its rule reaches only matters made afterwards. Healdan records each new search
 folder with its rule, and each change to a rule with what it was before. See
 [Search Folders](../../user/finding-documents/search-folders/) in the User Guide.
+
+#### Conditions on Properties
+
+A condition says what a document's value of one [custom property](../settings/properties/#custom-properties) has to be.
+With **At Any Time**, the Class Invoice, and conditions on a Status and a Paid Date, a search folder can keep a matter's
+unpaid invoices, however old they are.
+
+**Add a Condition** lists the properties the rule can name, and the one you choose gets a row, with a button that
+removes it. What the row asks for depends on the property's kind:
+
+| Kind | The condition |
+|---|---|
+| List | tick one choice or more: any of them will do. **None** takes documents with no value |
+| Person | **Add a Person** for each person: any of them will do. **None** takes documents with no value |
+| Yes or No | tick **Yes**, **No** or **None**, or more than one |
+| Text | a text the value contains, in any case, of 200 characters at most; or **Has No Value** |
+| Number | **At Least**, **At Most** or both, the ends included; or **Has No Value** |
+| Date | **From**, **To** or both, the days included; or **Has No Value**. The days are fixed: they don't move on with today |
+
+- **A document has to meet every condition,** as well as the rest of the rule. A rule takes ten at most, one for each
+  property.
+- **The rule's Class decides which properties are offered:** those that apply to every Class, and those of the Class
+  chosen. With the Class at **Any**, only those that apply to every Class.
+- **Changing the Class** when the new one doesn't have a condition's property asks first: "Change the Class?" names the
+  conditions it removes, **Change Class** removes them, and **Cancel** keeps the Class as it was.
+- **A value people can't see never counts.** A [hidden value](../settings/properties/#hidden-values) is the same as no
+  value here.
+- **Save Rule waits** until every condition says something and nothing in it is wrong, such as a range that ends before
+  it starts. If Healdan refuses a condition, it says why beside it.
+
+While a rule names a property, the property can't be removed, or taken off the rule's Class: see
+[Search Folders' Rules](../settings/properties/#search-folders-rules).
 
 ### Unsaved Changes
 

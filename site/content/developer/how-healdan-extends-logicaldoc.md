@@ -588,6 +588,17 @@ Source](../building-from-source/#running-the-war-outside-docker).
     range of numbers or a range of days. The same script lets `hd_searchfolder.hd_days` be null, for a rule with no
     window. `SearchFolderRuleDAO` (`searchfolder`) reads a rule and its conditions in one statement, and saves and
     copies them together. The Trash's nightly job deletes them with the search folder.
+    - **`SearchFolderService` runs the rule** in one SQL statement for each 500 of the matter's folders, the conditions
+      included, through `PropertySql` (`listing`), the join and condition `FolderListing` filters by. With a window the
+      statement starts from the history, and with none from the matter's documents, whose history then gives only the order:
+      the latest change, or the Edit Date where there's none.
+    - **`newest` is what a list shows.** It checks each document the person may see before it counts it, loads 500 at a time
+      until it passes the limit of 1,000, and says whether there are more.
+    - **A rule is applied whole or lists nothing,** with a warning in the log. A condition on a property that
+      `PropertyScope.offeredFor` the rule's Class doesn't give is never skipped, as the folder would then show more than its
+      rule says. So saving such a rule is refused, and `CustomProperties` refuses a removal, a change of Classes or a choice
+      taken away while a rule needs it (`SearchFolderRuleDAO.naming`, `NamingRules`), the rules of search folders in the
+      Trash included. A rule's save holds the lists' lock shared from its check on, so neither can slip past the other.
 - **The Trash** records each delete, and moves what a delete took through three states, in `healdan-core`'s
   `com.logicaldoc.healdan.trash`. The Admin Guide's [The Trash and Removed
   Items](../../admin/the-trash-and-removed-items/) has what an administrator sees.
