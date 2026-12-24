@@ -166,6 +166,20 @@ public class PostgresMigrationsTest {
 		assertEquals("hd_searchfolder_property (hd_folderid, hd_property)",
 				indexes.get("hd_searchfolder_property_pkey"));
 
+		// A condition's texts and numbers, as V20 makes them
+		SortedMap<String, String> types = new TreeMap<>();
+		jdbc.query("select column_name, data_type, character_maximum_length, numeric_precision "
+				+ "from information_schema.columns where table_schema = current_schema() "
+				+ "and table_name = 'hd_searchfolder_property'", rs -> {
+					types.put(rs.getString(1), rs.getString(2) + " " + rs.getString(3) + " " + rs.getString(4));
+				});
+		assertEquals("character varying 255 null", types.get("hd_property"));
+		assertEquals("text null null", types.get("hd_values"));
+		assertEquals("character varying 200 null", types.get("hd_text"));
+		// Of any size: no precision is given
+		assertEquals("numeric null null", types.get("hd_min"));
+		assertEquals("numeric null null", types.get("hd_max"));
+
 		// V20 lets a search folder's rule have no window
 		assertEquals("YES", jdbc.queryForObject("select is_nullable from information_schema.columns "
 				+ "where table_name = 'hd_searchfolder' and column_name = 'hd_days'", String.class));

@@ -111,7 +111,10 @@ public record PropertyFilter(PropertyColumn property, Set<String> values, boolea
 	}
 
 	/**
-	 * For a search folder's rule: the filter rows of a folder and a search don't offer it.
+	 * For a search folder's rule: the filter rows of a folder and a search don't offer it. {@code SearchFolderService}
+	 * makes the same filter through the constructor, with everything its condition holds, so that None beside a text or
+	 * a range is refused, not dropped. This and the two below are for code that wants None alone, as the tests of its
+	 * SQL do.
 	 *
 	 * @param property a Text
 	 * @return the filter that keeps the documents with no value, a blank one among them

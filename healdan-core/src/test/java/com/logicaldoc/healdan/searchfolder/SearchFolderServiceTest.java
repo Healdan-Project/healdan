@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -541,9 +542,34 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 		assertRefused("Reference isn't a property of Class Docs. Choose another.", () -> service
 				.create(documents.getId(), "Bad", rule(null, "Docs", text(reference, "north")), alice));
 		service.create(documents.getId(), "Search", rule(null, "Letters", text(reference, "north")), alice);
+		// One that's gone has no label to name it by, and no Class would bring it back
+		for (String docClass : new String[] { null, "Letters" })
+			assertRefused("This condition is on a property that no longer exists. Remove the condition.", () -> service
+					.create(documents.getId(), "Bad", rule(null, docClass, text("nosuch", "x")), alice));
 		// A Class no list offers is refused as before, whatever the conditions
 		assertRefused("Class Nosuch isn't in the Class list any more. Choose another.", () -> service
 				.create(documents.getId(), "Bad", rule(null, "Nosuch", text(reference, "north")), alice));
+	}
+
+	/** The form can change the Class and keep a condition only the old one offers */
+	@Test
+	public void testAConditionTheNewClassDoesntOfferIsRefused() throws Exception {
+		offerLetters();
+		String paid = property("Paid", PropertyKind.YES_NO);
+		String reference = property("Reference", PropertyKind.TEXT);
+		PropertyScope.get().set(reference, List.of("Letters"));
+		RuleCondition[] conditions = { ticks(paid, true), text(reference, "north") };
+		SearchFolderRule stored = rule(null, "Letters", conditions);
+		Folder search = service.create(documents.getId(), "Search", stored, alice);
+
+		for (String docClass : new String[] { "Docs", null }) {
+			FieldRefusal refused = assertThrows(FieldRefusal.class,
+					() -> service.update(search.getId(), "Search", rule(null, docClass, conditions), alice));
+			assertEquals(List.of("rule.conditions[1].property:not-an-option"),
+					refused.fields().stream().map(f -> f.name() + ":" + f.code()).toList());
+		}
+		assertEquals(stored.withFolderId(search.getId()), rules.find(search.getId()).orElseThrow());
+		service.update(search.getId(), "Search", rule(null, "Docs", ticks(paid, true)), alice);
 	}
 
 	@Test
@@ -596,6 +622,17 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 				alice);
 		assertFields(rule(null, null, numbers(amount, "9".repeat(31), "1E+999999999")),
 				"rule.conditions[0].min:invalid", "rule.conditions[0].max:invalid");
+		// As it can be typed, with no zero before the point, nor a plus sign
+		String digits = "1".repeat(28);
+		Folder longest = service.create(documents.getId(), "Longest",
+				rule(null, null, numbers(amount, "-." + digits, "." + digits + "1")), alice);
+		RuleCondition kept = rules.find(longest.getId()).orElseThrow().conditions().get(0);
+		assertEquals(new BigDecimal("-0." + digits), kept.min());
+		assertEquals(new BigDecimal("0." + digits + "1"), kept.max());
+		service.create(documents.getId(), "Signed", rule(null, null, numbers(amount, "+" + "9".repeat(30), null)),
+				alice);
+		assertFields(rule(null, null, numbers(amount, "-." + digits + "1", "." + digits + "11")),
+				"rule.conditions[0].min:invalid", "rule.conditions[0].max:invalid");
 		assertFields(rule(null, null, days(due, LocalDate.of(0, 1, 1), LocalDate.of(10000, 1, 1))),
 				"rule.conditions[0].from:out-of-range", "rule.conditions[0].to:out-of-range");
 	}
@@ -615,6 +652,21 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 		String office = property("Office", PropertyKind.LIST, "North");
 		assertFields(rule(null, null, ticks(status, true, "Open", "Lost"), ticks(office, false, "Open")),
 				"rule.conditions[0].values:not-an-option", "rule.conditions[1].values:not-an-option");
+	}
+
+	@Test
+	public void testABlankValueIsRefusedAsEmpty() throws Exception {
+		String status = property("Status", PropertyKind.LIST, "Open", "Closed");
+		String approver = property("Approver", PropertyKind.PERSON);
+		RuleCondition missing = new RuleCondition(approver, Collections.singleton(null), false, null, null, null, null,
+				null);
+		assertFields(rule(null, null, ticks(status, false, "Open", " \t"), ticks(approver, true, "")),
+				"rule.conditions[0].values:required", "rule.conditions[1].values:required");
+		assertFields(rule(null, null, missing), "rule.conditions[0].values:required");
+		assertRefused("A value chosen for Status is empty. Choose another, or remove it.", () -> service
+				.create(documents.getId(), "Bad", rule(null, null, ticks(status, false, "")), alice));
+		assertRefused("A value chosen for Approver is empty. Choose another, or remove it.",
+				() -> service.create(documents.getId(), "Bad", rule(null, null, missing), alice));
 	}
 
 	@Test

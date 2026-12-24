@@ -301,9 +301,11 @@ public class SearchFolderRuleDAO {
 
 	/**
 	 * @param json a condition's {@code hd_values}; null for none
-	 * @return the values, in their order
-	 * @throws IllegalStateException if it isn't a JSON array of text: read as no values, the rule would say something
-	 *         else
+	 * @return the values, in their order. {@link #write} makes nothing but an array of text; in a row changed by hand, a
+	 *         number, true or false in the array is taken as its text and a null in it as null, and JSON's own
+	 *         {@code null} in place of the array gives null
+	 * @throws IllegalStateException if it isn't JSON, or is neither an array nor {@code null}, or the array holds an
+	 *         array or an object: read as no values, the rule would say something else
 	 */
 	private static Set<String> read(String json) {
 		if (json == null)

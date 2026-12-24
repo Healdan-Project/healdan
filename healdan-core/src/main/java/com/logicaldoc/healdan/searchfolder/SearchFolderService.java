@@ -124,7 +124,7 @@ public class SearchFolderService {
 	/** The longest text a condition holds, in characters */
 	public static final int MAX_TEXT = 200;
 
-	/** The longest a condition's number is, written plainly, its sign and point included */
+	/** The longest a condition's number is, written as {@link #shortest} writes it, its sign and point included */
 	public static final int MAX_NUMBER = 30;
 
 	private static final Logger log = LoggerFactory.getLogger(SearchFolderService.class);
@@ -646,9 +646,10 @@ public class SearchFolderService {
 		PropertyScope.get().offeredFor(rule.docClass() == null ? List.of() : List.of(rule.docClass())).columns()
 				.forEach(column -> offered.put(column.column().name(), column.column()));
 		// The caller's session may hold the profile as it was before a property's removal
-		offered.keySet().retainAll(new HashSet<>(jdbc.queryForList(
+		Set<String> existing = new HashSet<>(jdbc.queryForList(
 				"select ld_name from ld_template_ext where ld_templateid = :template",
-				new MapSqlParameterSource("template", HealdanSettings.get().profileTemplateId()), String.class)));
+				new MapSqlParameterSource("template", HealdanSettings.get().profileTemplateId()), String.class));
+		offered.keySet().retainAll(existing);
 
 		List<Field> refused = new ArrayList<>();
 		Set<String> named = new HashSet<>();
@@ -656,7 +657,11 @@ public class SearchFolderService {
 			RuleCondition condition = rule.conditions().get(i);
 			String field = CONDITION_FIELD.formatted(i);
 			PropertyColumn property = offered.get(condition.property());
-			if (property == null)
+			if (!existing.contains(condition.property()))
+				// Its label went with it, and no Class would bring it back
+				refused.add(new Field(field + ".property", NotOffered.CODE,
+						"This condition is on a property that no longer exists. Remove the condition."));
+			else if (property == null)
 				refused.add(new Field(field + ".property", NotOffered.CODE, rule.docClass() == null
 						? "%s isn't a property of every Class. Choose another, or give the rule a Class that has it."
 								.formatted(label(condition.property()))
@@ -680,7 +685,7 @@ public class SearchFolderService {
 				rule.docSubclass(), rule.conditions().stream().map(SearchFolderService::plain).toList());
 	}
 
-	/** @return the label of a property that isn't offered; its internal name if it's gone */
+	/** @return the label of a property that isn't offered; its internal name if it has none */
 	private static String label(String property) {
 		Attribute attribute = ProfileSchema.get().template().getAttribute(property);
 		return attribute == null ? property : StringUtils.defaultIfBlank(attribute.getLabel(), property);
@@ -747,12 +752,12 @@ public class SearchFolderService {
 		switch (property.type()) {
 		case STRING -> {
 			if (property.list())
-				checkValues(field, condition, ListWords.get().choices(property.name())::contains,
+				checkValues(field, label, condition, ListWords.get().choices(property.name())::contains,
 						value -> "%s isn't in %s's list any more. Choose another.".formatted(value, label), refused);
 			else
 				checkText(field, label, condition.text(), refused);
 		}
-		case USER -> checkValues(field, condition, username -> kept.contains(username) || isUser(username),
+		case USER -> checkValues(field, label, condition, username -> kept.contains(username) || isUser(username),
 				"There's no user %s. Choose another."::formatted, refused);
 		case BOOLEAN -> {
 			if (!Set.of(PropertyFilter.YES, PropertyFilter.NO).containsAll(condition.values()))
@@ -778,11 +783,15 @@ public class SearchFolderService {
 		}
 	}
 
-	/** Refuses the first value that isn't one of the property's */
-	private static void checkValues(String field, RuleCondition condition, Predicate<String> known,
+	/** Refuses the first value that is empty or isn't one of the property's */
+	private static void checkValues(String field, String label, RuleCondition condition, Predicate<String> known,
 			UnaryOperator<String> message, List<Field> refused) {
 		for (String value : condition.values())
-			if (!known.test(value)) {
+			if (value.isEmpty()) {
+				refused.add(new Field(field + ".values", FieldRefusal.REQUIRED,
+						"A value chosen for %s is empty. Choose another, or remove it.".formatted(label)));
+				return;
+			} else if (!known.test(value)) {
 				refused.add(new Field(field + ".values", NotOffered.CODE, message.apply(value)));
 				return;
 			}
@@ -812,11 +821,19 @@ public class SearchFolderService {
 		return false;
 	}
 
-	/** @return false, with a refusal added, for a number longer than {@link #MAX_NUMBER} written plainly */
+	/**
+	 * @return the number written plainly, with no exponent, and with no zero before its point, as in {@code .5}: the
+	 *         fewest characters it can be typed in, but for zeros that say nothing
+	 */
+	public static String shortest(BigDecimal number) {
+		return number.toPlainString().replaceFirst("^(-?)0\\.", "$1.");
+	}
+
+	/** @return false, with a refusal added, for a number longer than {@link #MAX_NUMBER} as {@link #shortest} */
 	private static boolean checkNumber(String field, String label, BigDecimal number, List<Field> refused) {
 		// The digits first, as writing out a vast exponent would fill the memory
 		if (number == null || number.precision() <= MAX_NUMBER && Math.abs((long) number.scale()) <= MAX_NUMBER
-				&& number.toPlainString().length() <= MAX_NUMBER)
+				&& shortest(number).length() <= MAX_NUMBER)
 			return true;
 		refused.add(new Field(field, FieldRefusal.INVALID,
 				"A number for %s can't be longer than %d characters.".formatted(label, MAX_NUMBER)));

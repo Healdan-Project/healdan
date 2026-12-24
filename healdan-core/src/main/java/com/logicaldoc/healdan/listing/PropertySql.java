@@ -28,6 +28,11 @@ import com.logicaldoc.healdan.profile.PropertyScope;
  * The property's value is joined only where the property applies to the document's own Class ({@link PropertyScope}),
  * so a hidden value meets no condition and counts as none. It's read from the column of the type the profile gives the
  * property, never the row's own, which LogicalDOC can leave as another.
+ * <p>
+ * Nothing here checks that the property is offered, or that it still exists. One with no row in
+ * {@code hd_property_classes} counts as one of every Class, and so does a property that was removed, whose None would
+ * then keep every document. So a caller checks first that its list or its rule's Class offers the property
+ * ({@link PropertyScope#offeredFor}, {@link PropertyScope#columnsFor}).
  */
 public final class PropertySql {
 
@@ -42,7 +47,8 @@ public final class PropertySql {
 	 * What a filter adds to a query
 	 *
 	 * @param join the left joins, starting with a space, to follow the query's own; they add no rows
-	 * @param where the condition, to go with the query's others by {@code and}
+	 * @param where the condition, to go with the query's others by {@code and}; it may itself be two joined by
+	 *        {@code and}, so under {@code or} or {@code not} it needs brackets around it
 	 */
 	public record Condition(String join, String where) {
 	}
@@ -54,10 +60,11 @@ public final class PropertySql {
 	 * As {@link #condition(PropertyFilter, String, String, MapSqlParameterSource, Map)}, reading the limited
 	 * properties' Classes itself: one query.
 	 *
-	 * @param filter the filter
-	 * @param docAlias the query's alias of {@code ld_document}
-	 * @param joinAlias what the value joins as, which no other join of the query starts with
-	 * @param params gets what the condition binds, each under a name that starts with {@code joinAlias}
+	 * @param filter the filter, on a property the caller knows is offered
+	 * @param docAlias the query's alias of {@code ld_document}: a constant in the code, as it goes into the SQL as it is
+	 * @param joinAlias what the value joins as, which no other join of the query starts with; a constant in the code too
+	 * @param params gets what the condition binds, each under a name that starts with {@code joinAlias}, which would
+	 *        replace a parameter of the caller's own by that name: none of those may start with it
 	 * @return what the filter adds to the query
 	 */
 	public static Condition condition(PropertyFilter filter, String docAlias, String joinAlias,
@@ -66,11 +73,12 @@ public final class PropertySql {
 	}
 
 	/**
-	 * @param filter the filter
-	 * @param docAlias the query's alias of {@code ld_document}
-	 * @param joinAlias what the value joins as, which no other join of the query starts with; the document's Class
-	 *        joins, where the property is limited, as this and {@code class}
-	 * @param params gets what the condition binds, each under a name that starts with {@code joinAlias}
+	 * @param filter the filter, on a property the caller knows is offered
+	 * @param docAlias the query's alias of {@code ld_document}: a constant in the code, as it goes into the SQL as it is
+	 * @param joinAlias what the value joins as, which no other join of the query starts with; a constant in the code
+	 *        too. The document's Class joins, where the property is limited, as this and {@code class}
+	 * @param params gets what the condition binds, each under a name that starts with {@code joinAlias}, which would
+	 *        replace a parameter of the caller's own by that name: none of those may start with it
 	 * @param limited the limited properties' Classes, as {@link PropertyScope#all()} gives them, for a caller with
 	 *        several filters to read once
 	 * @return what the filter adds to the query

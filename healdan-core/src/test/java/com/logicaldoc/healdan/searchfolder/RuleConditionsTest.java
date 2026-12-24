@@ -422,6 +422,63 @@ public class RuleConditionsTest extends AbstractRulesTestCase {
 	}
 
 	@Test
+	public void testNewestAsksADocumentsOwnAclBeforeItsFolders() throws Exception {
+		Folder secured = fx.folder(documents, "Secured");
+		onlyLawyers(secured);
+		long granted = file(secured, 1);
+		long denied = file(2);
+		long open = file(3);
+		long deniedToo = file(4);
+		long closed = file(secured, 5);
+		ownAcl(granted, true);
+		ownAcl(denied, false);
+		ownAcl(deniedToo, false);
+		save(rule(null, null));
+
+		assertEquals(new Listed(List.of(granted, open), false), listed(service.newest(search, bob, 10)));
+		assertEquals(new Listed(List.of(granted), true), listed(service.newest(search, bob, 1)));
+		// What comes after the limit is denied, so it isn't more
+		assertEquals(new Listed(List.of(granted, open), false), listed(service.newest(search, bob, 2)));
+		// The rows are the readers' alone, so for Alice the folders decide
+		assertEquals(List.of(granted, denied, open, deniedToo, closed), idsOf(service.newest(search, alice, 10)));
+	}
+
+	@Test
+	public void testNewestLeavesOutADocumentMovedOrDeletedSinceTheQuery() throws Exception {
+		Folder secured = fx.folder(documents, "Secured");
+		onlyLawyers(secured);
+		long moved = file(1);
+		long kept = file(2);
+		long deleted = file(3);
+		long movedToo = file(4);
+		save(rule(null, null));
+		LoadCounter counter = new LoadCounter();
+		counter.beforeLoad = () -> {
+			// Bob could read them where they were
+			jdbc.update("update ld_document set ld_folderid = ? where ld_id in (?, ?)", secured.getId(), moved,
+					movedToo);
+			jdbc.update("update ld_document set ld_deleted = 1 where ld_id = ?", deleted);
+		};
+
+		// Nor do those after the limit count as more
+		assertEquals(new Listed(List.of(kept), false), listed(counter.newest(search, bob, 1)));
+	}
+
+	@Test
+	public void testNewestAtALimitWhereABatchEnds() throws Exception {
+		files(500);
+		save(rule(null, null));
+		Found all = service.newest(search, alice, 500);
+		assertEquals(500, all.documents().size());
+		assertFalse(all.more());
+
+		file(1);
+		Found cut = service.newest(search, alice, 500);
+		assertEquals(500, cut.documents().size());
+		assertTrue(cut.more());
+	}
+
+	@Test
 	public void testAWindowedRuleIsAsBefore() throws Exception {
 		long inside = file(6);
 		long outside = file(8);
@@ -450,10 +507,22 @@ public class RuleConditionsTest extends AbstractRulesTestCase {
 	 * Helpers
 	 */
 
+	/** What {@code newest} found, by the documents' ids */
+	private record Listed(List<Long> ids, boolean more) {
+	}
+
+	private static Listed listed(Found found) {
+		return new Listed(idsOf(found), found.more());
+	}
+
 	/** The service, noting how many documents each batch loads */
 	private static final class LoadCounter extends SearchFolderService {
 
 		private final List<Integer> loads = new ArrayList<>();
+
+		/** Run after the rule's query, before each batch loads */
+		private Runnable beforeLoad = () -> {
+		};
 
 		LoadCounter() {
 			super(SearchFolderRuleDAO.get(), FilingRules.get(), MatterLocator.get(), Context.get(CacheEvictor.class),
@@ -462,6 +531,7 @@ public class RuleConditionsTest extends AbstractRulesTestCase {
 
 		@Override
 		List<Document> load(List<Long> docIds) throws PersistenceException {
+			beforeLoad.run();
 			List<Document> loaded = super.load(docIds);
 			loads.add(loaded.size());
 			return loaded;
@@ -606,6 +676,20 @@ public class RuleConditionsTest extends AbstractRulesTestCase {
 		FolderHistory history = fx.folderHistory(admin);
 		history.setEvent(FolderEvent.PERMISSION);
 		folderDao.store(current, history);
+	}
+
+	/**
+	 * Gives the document an ACL row of its own for the readers, Bob's group, with or without READ. Either grants print,
+	 * as LogicalDOC asks the folder about a document whose own rows grant nothing at all.
+	 */
+	private void ownAcl(long docId, boolean read) {
+		List<String> others = List.of("write", "security", "immutable", "delete", "customid", "rename", "sign",
+				"preview", "archive", "workflow", "download", "calendar", "subscription", "password", "move",
+				"email", "automation", "readingreq", "revision");
+		jdbc.update("insert into ld_document_acl (ld_docid, ld_groupid, ld_read, ld_print, ld_"
+				+ String.join(", ld_", others) + ") select ?, ld_id, ?, 1" + ", 0".repeat(others.size())
+				+ " from ld_group where ld_name = 'readers'",
+				docId, read ? 1 : 0);
 	}
 
 	private void docClass(long docId, String docClass) {

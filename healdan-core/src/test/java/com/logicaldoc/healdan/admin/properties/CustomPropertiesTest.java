@@ -1653,6 +1653,51 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 	}
 
 	@Test
+	public void testTheRefusalNamesEachClassARuleNeeds() throws Exception {
+		classes("Invoice", "Letter", "Memo", "Note");
+		String paid = properties
+				.add("Paid", PropertyKind.YES_NO, null, List.of("Invoice", "Letter", "Memo", "Note"), admin).name();
+		Folder letters = fx.searchFolder(documents, "Letters");
+		Folder memos = fx.searchFolder(documents, "Memos");
+		saveRule(search, "Invoice", ticks(paid, true));
+		saveRule(letters, "Letter", ticks(paid, true));
+		saveRule(fx.searchFolder(documents, "More Letters"), "Letter", ticks(paid, true));
+		saveRule(memos, "Memo", ticks(paid, true));
+		String in = workspace.getName();
+
+		assertEquals("Property Paid can't stop applying to Classes Invoice and Letter: 3 search folders name it. Search"
+				+ " folders whose rules name it: Recent (%1$s), Letters (%1$s), More Letters (%1$s).".formatted(in),
+				refusedClasses(paid, "Memo"));
+		assertEquals("Property Paid can't stop applying to Classes Invoice, Letter and Memo: 4 search folders name it."
+				+ " Search folders whose rules name it: Recent (%1$s), Letters (%1$s), Memos (%1$s), More Letters (%1$s)."
+						.formatted(in),
+				refusedClasses(paid, "Note"));
+	}
+
+	@Test
+	public void testARuleWithNoClassAmongOthersNeedsEveryClass() throws Exception {
+		classes("Invoice", "Letter");
+		String paid = properties.add("Paid", PropertyKind.YES_NO, null, null, admin).name();
+		Folder letters = fx.searchFolder(documents, "Letters");
+		saveRule(search, null, ticks(paid, true));
+		saveRule(letters, "Letter", ticks(paid, true));
+		String in = workspace.getName();
+
+		// Keeping Letter wouldn't be enough, so no Class is named
+		assertEquals("Property Paid has to apply to every Class: 2 search folders name it. Search folders whose rules"
+				+ " name it: Recent (%1$s), Letters (%1$s).".formatted(in), refusedClasses(paid, "Invoice"));
+		// The one whose Class stays isn't in the way
+		assertEquals("Property Paid has to apply to every Class: 1 search folder names it. Search folders whose rules"
+				+ " name it: Recent (%s).".formatted(in), refusedClasses(paid, "Letter"));
+	}
+
+	/** @return the refusal's sentence when the property is limited to the Class */
+	private String refusedClasses(String property, String docClass) {
+		return assertThrows(InUse.class, () -> properties.edit(property, find(property).label(), null,
+				Optional.of(List.of(docClass)), admin)).getMessage();
+	}
+
+	@Test
 	public void testLimitingItToClassesThatKeepTheRulesClassIsAllowed() throws Exception {
 		classes("Invoice", "Letter");
 		String paid = properties.add("Paid", PropertyKind.YES_NO, null, null, admin).name();
@@ -1735,7 +1780,68 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 				})));
 
 		assertTrue(String.valueOf(failed.getCause()), ruleIn(failed) instanceof FieldRefusal);
+		assertEquals("This condition is on a property that no longer exists. Remove the condition.",
+				ruleIn(failed).getMessage());
 		assertEquals(List.of(), SearchFolderRuleDAO.get().naming(paid));
+	}
+
+	/** A change that waits for a rule's save reads the rule it saved */
+	@Test(timeout = 120_000)
+	public void testAPropertysRemovalBehindARulesSaveIsRefused() throws Exception {
+		String paid = properties.add("Paid", PropertyKind.YES_NO, null, null, admin).name();
+
+		assertRefusedBehindSave(rule(search, null, ticks(paid, true)), () -> {
+			properties.remove(paid, admin);
+			return null;
+		});
+
+		assertNotNull(find(paid));
+	}
+
+	@Test(timeout = 120_000)
+	public void testLimitingAPropertyBehindARulesSaveIsRefused() throws Exception {
+		classes("Invoice", "Letter");
+		String paid = properties.add("Paid", PropertyKind.YES_NO, null, null, admin).name();
+
+		assertRefusedBehindSave(rule(search, "Invoice", ticks(paid, true)),
+				() -> properties.edit(paid, "Paid", null, Optional.of(List.of("Letter")), admin));
+
+		assertNull(PropertyScope.get().classesOf(paid));
+	}
+
+	/**
+	 * Saves the rule in the search folder, starts the change while the save holds the lists' lock with nothing written
+	 * yet, and checks that the change waits, then is refused for the rule
+	 */
+	private void assertRefusedBehindSave(SearchFolderRule rule, java.util.concurrent.Callable<?> change)
+			throws Exception {
+		CountDownLatch held = new CountDownLatch(1);
+		CountDownLatch go = new CountDownLatch(1);
+		CountDownLatch changeWaits = new CountDownLatch(1);
+		ListWordsTestHooks.afterShare(() -> {
+			held.countDown();
+			await(go);
+		});
+		ListWordsTestHooks.onBusyChange(changeWaits::countDown);
+		Future<?> saving = pool.submit(() -> {
+			SearchFolderService.get().update(search.getId(), search.getName(), rule, admin);
+			return null;
+		});
+		try {
+			assertTrue(held.await(30, TimeUnit.SECONDS));
+			assertEquals(List.of(), SearchFolderRuleDAO.get().naming(rule.conditions().get(0).property()));
+			Future<?> changing = pool.submit(change);
+			assertTrue("The change didn't wait for the save", changeWaits.await(30, TimeUnit.SECONDS));
+			go.countDown();
+			saving.get(60, TimeUnit.SECONDS);
+			java.util.concurrent.ExecutionException failed = assertThrows(
+					java.util.concurrent.ExecutionException.class, () -> changing.get(60, TimeUnit.SECONDS));
+			assertTrue(String.valueOf(failed.getCause()), ruleIn(failed) instanceof InUse);
+			assertEquals(new WordUse(0, 0, 1, 0), ((InUse) ruleIn(failed)).use());
+			assertEquals(rule.conditions(), conditions(search));
+		} finally {
+			go.countDown();
+		}
 	}
 
 	/** Runs the write while the change holds the lists' lock, which it waits for, then lets both end */
