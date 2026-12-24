@@ -581,8 +581,8 @@ the time the lists are ordered by, and no other answer has it.
 ## Listing a Folder
 
 `GET /folders/{id}/children` lists the subfolders the caller can read, by name, then the documents the caller can
-read. A search folder lists its own documents, at most 1,000. The server pages, sorts, filters and counts in the
-database, so a folder of thousands of documents answers as fast as a small one.
+read. A search folder lists its own documents, at most 1,000 (see **More than 1,000** below). The server pages, sorts,
+filters and counts in the database, so a folder of thousands of documents answers as fast as a small one.
 
 - **Sorting.** `sort` takes one of these, each a column of the User app's lists of documents:
 
@@ -630,6 +630,10 @@ database, so a folder of thousands of documents answers as fast as a small one.
   documents that pass.
 - **How many.** `total` counts the subfolders and the documents, and `documents` the documents alone, so a client
   can say "7 documents" without asking twice. With a filter set, or in a search folder, the two are the same.
+- **More than 1,000.** When a search folder's rule matches more documents the caller can read than it lists, the answer
+  has `"more": true`, and the list is the 1,000 changed last: the sort, the filters and the counts work among those.
+  `more` is about the rule, so it's there on every page and whatever the filters leave. Without it, the search folder
+  lists everything its rule matches. No other folder's answer has it, nor one to `type=folder`.
 - **`type=folder`** still lists the subfolders alone, for a folder tree. It takes no filters or `facets`.
 - **Counts.** `facets=type,author,class,client,matter`, or any of them, adds `facets` to the answer: for each one
   asked for, its options, most documents first, each with how many documents it would leave. Each facet applies
@@ -1908,16 +1912,76 @@ path from the workspace's top folder, as `1001.1 – Charter Dispute/Documents`.
 - **`POST /v1/admin/folders/{id}/search-folders`** with `{ "name", "rule" }` makes a search folder there, through
   `SearchFolderService.create`, and answers `201` with it and its `Location`; its name is checked as a folder's,
   before the service runs, so it's stored as sent. A `rule` is `{ "days", "onlyMine", "kind", "docClass",
-  "docSubclass" }`: the window from 1 day, only the changes of whoever opens it or anyone's, `all`, `documents` or
-  `emails`, and a Class and a Subclass, each null for any, whose choices are the `docclass` and `docsubclass` options
-  of any folder's properties in the workspace. A missing `rule` or member is `422` `required`; `days` below 1 and a
+  "docSubclass", "conditions" }`: the window from 1 day, or null for none; only the changes of whoever opens it or
+  anyone's, `all`, `documents` or `emails`, and a Class and a Subclass, each null for any, whose choices are the
+  `docclass` and `docsubclass` options of any folder's properties in the workspace; and its conditions, which
+  [A Rule's Conditions](#a-rules-conditions) describes. `days` and `conditions` may be left out, for no window and no
+  conditions. A missing `rule` or other member is `422` `required`; `days` below 1, `onlyMine` with no `days` and a
   `docSubclass` without a `docClass` are `409 refused`. A search folder made directly in the Templates Store is
   `404`, as it's no workspace's. Recorded as `search-folder.created`, with its name, the folder it's in and its rule.
 - **`GET /v1/admin/search-folders/{id}`** is a search folder, `{ "id", "name", "rule" }`, and
-  **`PATCH /v1/admin/search-folders/{id}`** with `{ "rule" }` replaces its rule, through `SearchFolderService.update`
-  with the name it has, and answers it. A `name` in the body is `400`, as any member the route doesn't take is: it's
+  **`PATCH /v1/admin/search-folders/{id}`** with `{ "rule" }` replaces its whole rule, through
+  `SearchFolderService.update` with the name it has, and answers it: a rule sent without `days` or `conditions` has none
+  afterwards. A `name` in the body is `400`, as any member the route doesn't take is: it's
   renamed only as a folder is. Recorded as `search-folder.rule-changed`, with the rule's values that changed. A
   template's search folder changes only the matters made from it afterwards.
+
+#### A Rule's Conditions
+
+A rule holds up to 10 conditions, each on one custom property, and a document has to meet them all. This rule lists
+the open and late invoices of at least 500 that Ann approved and that have no paid date, whenever they changed:
+
+```json
+"rule": {
+  "days": null, "onlyMine": false, "kind": "all", "docClass": "Invoices", "docSubclass": null,
+  "conditions": [
+    { "property": "p.status", "values": ["Open", "Late"] },
+    { "property": "p.amountdue", "min": "500" },
+    { "property": "p.paiddate", "none": true },
+    { "property": "p.approver", "values": ["alee"] }
+  ]
+}
+```
+
+- **`property`** is a column id, `p.` and the property's internal name. A rule may name the properties its Class offers:
+  those of every Class and its own, or, with no Class, those of every Class alone.
+- **What it takes follows the property's kind.** A List takes `values`, its options; a Person `values`, usernames; and a
+  Yes or No `values`, `yes` and `no`: any of them meets it, and `"none": true` beside them, or alone, lets a document with
+  no value meet it too. A Text takes `text`, 1 to 200 characters its value contains, ignoring case; a Number `min`,
+  `max` or both; and a Date `from`, `to` or both; or, instead, `"none": true`. Both ends of a range are included.
+- **Numbers are text**, a plain decimal such as `"1250.5"`, with no exponent and 30 characters at most. A day is
+  `YYYY-MM-DD`, of the years 0001 to 9999.
+- **An answer always has `conditions`**, and each has the property's `label`, `type` and `list` too, as a
+  `propertyColumns` entry has, so a client can draw it without another request. A Person's has `people`,
+  `{ "username", "displayName" }` for each of its `values`, the name being the username for someone removed since. What
+  a condition doesn't hold is left out:
+
+  ```json
+  {
+    "property": "p.approver", "label": "Approver", "type": "user", "list": false,
+    "values": ["alee"], "people": [{ "username": "alee", "displayName": "Ann Lee" }]
+  }
+  ```
+
+  Take `label`, `type`, `list` and `people` off before sending it back: a request with one is `400`, as with any member
+  a route doesn't take.
+- **Refusals** are `422 validation`, in the `fields` of both routes, `rule.conditions[i]` or
+  `rule.conditions[i].<member>`, with `i` from 0, and every condition that's wrong is named at once. What isn't a
+  column id, a number or a day is refused first (`property` `required` or `invalid`; `min`, `max`, `from` and `to`
+  `invalid`), and the rest once those are right:
+
+  | Field | `code` | When |
+  |---|---|---|
+  | `rule.conditions[i].property` | `not-an-option` | The rule's Class doesn't offer it |
+  | `rule.conditions[i].property` | `invalid` | An earlier condition is on it |
+  | `rule.conditions[i]` | `required` | It asks for nothing |
+  | `rule.conditions[i].<member>` | `invalid` | The property's kind doesn't take the member |
+  | `rule.conditions[i].none` | `invalid` | It's beside a text or a range |
+  | `rule.conditions[i].values` | `not-an-option` | An option the List doesn't have, or a username nobody has; someone removed since may stay in the condition that already named them |
+  | `rule.conditions[i].values` | `invalid` | A Yes or No's isn't `yes` or `no` |
+  | `rule.conditions[i].text` | `too-long` | Over 200 characters |
+  | `rule.conditions[i].max`, `.to` | `invalid` | The range ends before it starts |
+  | `rule.conditions[10]` | `invalid` | There are more than 10; named alone |
 
 ### Workspace Templates
 
@@ -2518,7 +2582,8 @@ name), `label`, `kind` (`TEXT`, `NUMBER`, `DATE`, `YES_NO`, `LIST` or `PERSON`),
   sent empty, it names nothing, so it's `404`.
 - **`held` says whether anything holds a word or a property's value:** a document or a folder, in the Trash or not,
   or, for a Class or a Subclass, a search folder's rule. Something held can't be removed, so the Admin app offers
-  Remove only where `held` is false. The `documents` counts are of documents not in the Trash.
+  Remove only where `held` is false. A custom property or a choice that a search folder's rule names can't be removed
+  either, though its `held` doesn't say so. The `documents` counts are of documents not in the Trash.
 - **A value is hidden** where its property doesn't apply to its holder's Class, and it still counts as held.
   `heldByClass` gives how many documents and folders hold a value, in the Trash or not, by their Class, one with no
   Class of its own under the Default Class; those of the Classes not in `classes` are hidden. A choice's `hidden` is its
@@ -2534,11 +2599,17 @@ name), `label`, `kind` (`TEXT`, `NUMBER`, `DATE`, `YES_NO`, `LIST` or `PERSON`),
   same, `kind` `required` or `invalid`, `choices` `required`, `invalid` or `name-taken`, and `classes` `required` for an
   empty list or `invalid` for a word that isn't a Class now or is given twice. Then the `409`s:
   `in-use`, with `documents`, `folders`, `searchFolders` and `inTrash`, how many of each hold it, the last being
-  what the lists' counts leave out; `is-default` for the Default Class, which the Firm settings page sets; `built-in` for a
+  what the lists' counts leave out, and `searchFolderNames` (below); `is-default` for the Default Class, which the Firm settings page sets; `built-in` for a
   custom property's route naming one of the profile's own; `busy` when what the change needs was held throughout its
   short wait, so nothing changed and the same change can be tried again, its `detail` a sentence to show that says
   which: people filing, who hold the lists, a save of the settings, which holds the profile's template, or another
   store of the same row, which came first; and `refused` for an order that isn't the list as it is now.
+- **Search folders' rules name custom properties.** While one does, removing the property, or a choice its rule names,
+  is `409 in-use`, and so is a change of `classes` that would leave the rule's Class out, or that limits the property
+  to some Classes when the rule has no Class. `searchFolderNames` names up to five of them, `{ "id", "name", "in",
+  "trash" }`, those not in the Trash first: `in` is the name of the matter's own folder or of the template, null when a
+  folder between them is gone, and `trash` is true for one in the Trash, whose rule still counts. It's empty for a Class
+  or a Subclass, whose search folders are only counted.
 - **Each change is recorded** in the Settings area: `class.added`, `class.renamed`, `class.removed` and
   `class.reordered`; `class.columns-set` and `class.columns-cleared`, with the columns before and after;
   `subclass.added`, `subclass.renamed`, `subclass.removed` and `subclass.reordered`; and

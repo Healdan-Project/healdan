@@ -40,6 +40,7 @@ import com.logicaldoc.healdan.api.admin.PropertiesView.ClassView;
 import com.logicaldoc.healdan.api.admin.PropertiesView.ColumnsBody;
 import com.logicaldoc.healdan.api.admin.PropertiesView.CustomView;
 import com.logicaldoc.healdan.api.admin.PropertiesView.NameBody;
+import com.logicaldoc.healdan.api.admin.PropertiesView.NamedSearchFolder;
 import com.logicaldoc.healdan.api.admin.PropertiesView.NewPropertyBody;
 import com.logicaldoc.healdan.api.admin.PropertiesView.OrderBody;
 import com.logicaldoc.healdan.api.admin.PropertiesView.PropertiesPage;
@@ -407,7 +408,7 @@ public class AdminPropertiesResource {
 	/**
 	 * A call to {@link ClassOptions} or {@link CustomProperties}, its typed refusals answered with their codes: a
 	 * field refusal {@code 422 validation} (a taken name {@code name-taken}), {@link NotFound} {@code 404},
-	 * {@link InUse} {@code 409 in-use} with its holders, {@link IsDefault} {@code 409 is-default}, {@link BuiltIn}
+	 * {@link InUse} {@code 409 in-use} with its holders and the first search folders in the way, {@link IsDefault} {@code 409 is-default}, {@link BuiltIn}
 	 * {@code 409 built-in}, and {@link Busy}, or a version check of the template lost to another store of it,
 	 * {@code 409 busy}, its {@code detail} saying what held the change. Its other refusals go to the {@code ProblemMapper}, as {@code 409 refused}.
 	 */
@@ -425,7 +426,8 @@ public class AdminPropertiesResource {
 			WordUse use = e.use();
 			throw ApiProblem.conflict("in-use", e.getMessage()).with("documents", use.documents())
 					.with("folders", use.folders()).with("searchFolders", use.searchFolders())
-					.with("inTrash", use.inTrash());
+					.with("inTrash", use.inTrash())
+					.with("searchFolderNames", e.rules().first().stream().map(NamedSearchFolder::of).toList());
 		} catch (IsDefault e) {
 			throw ApiProblem.conflict("is-default", e.getMessage());
 		} catch (BuiltIn e) {

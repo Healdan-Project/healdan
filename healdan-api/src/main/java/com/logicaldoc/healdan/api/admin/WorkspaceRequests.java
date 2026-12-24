@@ -9,14 +9,17 @@ import java.util.Locale;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.folder.Folder;
+import com.logicaldoc.healdan.admin.FieldRefusal;
 import com.logicaldoc.healdan.admin.workspace.WorkspaceAdmin;
 import com.logicaldoc.healdan.api.ApiProblem;
 import com.logicaldoc.healdan.api.Caller;
 import com.logicaldoc.healdan.api.FolderChanges;
 import com.logicaldoc.healdan.api.FolderResource;
+import com.logicaldoc.healdan.api.admin.RuleConditions.ConditionBody;
 import com.logicaldoc.healdan.api.model.FieldError;
 import com.logicaldoc.healdan.rules.StoredRows;
 import com.logicaldoc.healdan.rules.StoredRows.FolderRow;
+import com.logicaldoc.healdan.searchfolder.RuleCondition;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule;
 import com.logicaldoc.util.spring.Context;
 
@@ -31,10 +34,12 @@ public final class WorkspaceRequests {
 	}
 
 	/**
-	 * A search folder's rule as a body sends it, {@code openapi-admin.yaml}'s {@code SearchFolderRule}, each member
-	 * read as JSON so that one left out (null here) is told apart from one sent as null ({@code NullNode}).
+	 * A search folder's rule as a body sends it, {@code openapi-admin.yaml}'s {@code SearchFolderRuleChange}, each
+	 * member read as JSON so that one left out (null here) is told apart from one sent as null ({@code NullNode}); its
+	 * conditions are null for both.
 	 */
-	public record RuleBody(JsonNode days, JsonNode onlyMine, JsonNode kind, JsonNode docClass, JsonNode docSubclass) {
+	public record RuleBody(JsonNode days, JsonNode onlyMine, JsonNode kind, JsonNode docClass, JsonNode docSubclass,
+			List<ConditionBody> conditions) {
 	}
 
 	/**
@@ -123,12 +128,15 @@ public final class WorkspaceRequests {
 			throw ApiProblem.badRequest("Give the rule's kind as all, documents or emails.");
 		text(rule.docClass(), "Give the rule's docClass as text, or null for any.");
 		text(rule.docSubclass(), "Give the rule's docSubclass as text, or null for any.");
+		RuleConditions.checkTypes(rule.conditions());
 	}
 
 	/**
 	 * @param rule a rule whose types {@link #checkTypes} has checked; null for none
-	 * @param errors where to add {@code rule}, or each member of it, {@code required}
-	 * @return the rule; null when one of those is missing
+	 * @param errors where to add {@code rule}, or each member of it but {@code days} and {@code conditions},
+	 *        {@code required}, and what {@link RuleConditions#read} refuses
+	 * @return the rule, with no window for no {@code days} and no conditions for no {@code conditions}; null when an
+	 *         error was added
 	 */
 	static SearchFolderRule rule(RuleBody rule, List<FieldError> errors) {
 		if (rule == null) {
@@ -136,16 +144,32 @@ public final class WorkspaceRequests {
 			return null;
 		}
 		int before = errors.size();
-		required(errors, "rule.days", present(rule.days()), "Say how many days back the rule looks.");
 		required(errors, "rule.onlyMine", present(rule.onlyMine()), "Say whether only the viewer's changes count.");
 		required(errors, "rule.kind", present(rule.kind()), "Say which documents the rule lists.");
 		required(errors, "rule.docClass", rule.docClass() != null, "Give the Class, or null for any.");
 		required(errors, "rule.docSubclass", rule.docSubclass() != null, "Give the Subclass, or null for any.");
+		List<RuleCondition> conditions = RuleConditions.read(rule.conditions(), errors);
 		if (errors.size() > before)
 			return null;
-		return new SearchFolderRule(0L, rule.days().intValue(), rule.onlyMine().booleanValue(),
+		return new SearchFolderRule(0L, present(rule.days()) ? rule.days().intValue() : null, rule.onlyMine().booleanValue(),
 				kind(rule.kind().textValue()), text(rule.docClass(), null), text(rule.docSubclass(), null),
-				List.of());
+				conditions);
+	}
+
+	/**
+	 * Saves a search folder's rule, the service's refusal of its conditions, a {@link FieldRefusal}, answered on each
+	 * field. Any other refusal goes to the {@code ProblemMapper}.
+	 *
+	 * @param save the change, which returns what it made
+	 * @return what it returned
+	 * @throws ApiProblem {@code 422 validation} for the conditions it refused
+	 */
+	static <T> T saveRule(PeopleRequests.Call<T> save) throws PersistenceException {
+		try {
+			return save.run();
+		} catch (FieldRefusal e) {
+			throw PeopleRequests.validation(e);
+		}
 	}
 
 	private static void required(List<FieldError> errors, String field, boolean given, String detail) {
@@ -154,7 +178,7 @@ public final class WorkspaceRequests {
 	}
 
 	/** A member that's there and not null */
-	private static boolean present(JsonNode node) {
+	static boolean present(JsonNode node) {
 		return node != null && !node.isNull();
 	}
 

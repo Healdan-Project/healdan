@@ -3117,8 +3117,10 @@ paths:
         (by title unless `sort` says otherwise). Hidden folders and aliases
         are left out, and an alias asked for by its own id is `404`. A search
         folder gives its documents, newest change first unless `sort` says
-        otherwise, at most 1000. `total` is the full count, after the
-        filters, and `documents` the documents among them.
+        otherwise, at most 1000: when its rule matches more, the newest 1000,
+        with `more`, among which it sorts, filters and counts. `total` is the
+        full count, after the filters, and `documents` the documents among
+        them.
 
         The filters keep documents: with any of them, the subfolders are left
         out. Values of one filter are alternatives (`type=pdf&type=word`),
@@ -5875,6 +5877,16 @@ components:
                     document: '#/components/schemas/DocumentView'
             facets:
               $ref: '#/components/schemas/Facets'
+            more:
+              type: boolean
+              const: true
+              description: |
+                A search folder's rule matches more documents the caller can
+                read than the newest 1000 it lists. It's about the rule: it
+                stays when the filters leave fewer of the 1000, or none, and
+                on every page, and a document past the 1000 is in no filter's
+                answer. Left out when the 1000 are all, with `type=folder`,
+                and in every other folder.
       unevaluatedProperties: false
     Facets:
       type: object

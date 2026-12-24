@@ -7,6 +7,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -74,6 +75,40 @@ public class ContractTest {
 				() -> Contract.check("GET", path, json(200, answer.formatted(", \"classes\": []"))));
 		assertThrows(AssertionError.class, () -> Contract.check("GET", path, json(200, "{\"columns\": []}")));
 		assertThrows(AssertionError.class, () -> Contract.check("GET", path, json(200, "{\"limited\": false}")));
+	}
+
+	/** A search folder's list says there are more, or says nothing */
+	@Test
+	public void testMoreIsTrueOrLeftOut() {
+		String path = "/api/v1/folders/5/children";
+		String page = "{\"items\": [], \"offset\": 0, \"limit\": 1, \"total\": 0, \"documents\": 0%s}";
+
+		Contract.check("GET", path, json(200, page.formatted("")));
+		Contract.check("GET", path, json(200, page.formatted(", \"more\": true")));
+		for (String wrong : List.of("false", "null", "1"))
+			assertThrows(AssertionError.class,
+					() -> Contract.check("GET", path, json(200, page.formatted(", \"more\": " + wrong))));
+	}
+
+	/** An answer's rule has all its members, and each condition what draws it */
+	@Test
+	public void testASearchFoldersRule() {
+		String path = "/api/v1/admin/search-folders/5";
+		String answer = """
+				{"id": 5, "name": "Unpaid", "rule": {"days": null, "onlyMine": false, "kind": "all", "docClass": null,
+				 "docSubclass": null, "conditions": [%s]}}""";
+		String condition = """
+				{"property": "p.approver", "label": "Approver", "type": "user", "list": false, "values": ["alee"],
+				 "people": [{"username": "alee", "displayName": "Ann Lee"}]}""";
+
+		Contract.check("GET", path, json(200, answer.formatted("")));
+		Contract.check("GET", path, json(200, answer.formatted(condition)));
+		for (String wrong : List.of(answer.formatted("").replace(", \"conditions\": []", ""),
+				answer.formatted("").replace("\"days\": null, ", ""), answer.formatted("").replace("null,", "0,"),
+				answer.formatted(condition.replace("\"label\": \"Approver\", ", "")),
+				answer.formatted(condition.replace("p.approver", "approver")),
+				answer.formatted(String.join(",", Collections.nCopies(11, condition)))))
+			assertThrows(wrong, AssertionError.class, () -> Contract.check("GET", path, json(200, wrong)));
 	}
 
 	@Test

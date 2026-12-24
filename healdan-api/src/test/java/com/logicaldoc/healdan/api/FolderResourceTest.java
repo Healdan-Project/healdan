@@ -709,9 +709,14 @@ public class FolderResourceTest extends ApiTestCase {
 
 	/** A search folder of every document of the last week */
 	private Folder searchFolder() throws Exception {
+		return searchFolder(7);
+	}
+
+	/** A search folder of every document, changed within the days if there are any */
+	private Folder searchFolder(Integer days) throws Exception {
 		Folder search = fx.searchFolder(workspace, "Recent");
 		SearchFolderRuleDAO.get().save(
-				new SearchFolderRule(search.getId(), 7, false, SearchFolderRule.Kind.ALL, null, null, List.of()));
+				new SearchFolderRule(search.getId(), days, false, SearchFolderRule.Kind.ALL, null, null, List.of()));
 		return search;
 	}
 
@@ -890,6 +895,61 @@ public class FolderResourceTest extends ApiTestCase {
 		assertEquals("word", sorted.path("facets").path("type").get(0).path("value").textValue());
 		assertEquals(2, sorted.path("facets").path("type").get(0).path("count").asInt());
 		assertEquals(0, get(base + "?type=pdf").token(signIn(clerk)).send().json().path("total").asInt());
+	}
+
+	/** The flag is the rule's, whatever the panel's filters and the page leave of the list */
+	@Test
+	public void testASearchFolderOverTheLimitSaysMore() throws Exception {
+		copies(fx.upload(documents, "first.docx", "aa", boss), 1000);
+		String base = "/api/v1/folders/" + searchFolder(null).getId() + "/children";
+		String token = signIn(clerk);
+
+		JsonNode page = children(base + "?limit=2&facets=type", token);
+		assertEquals(1000, page.path("total").asInt());
+		assertEquals(1000, page.path("documents").asInt());
+		assertEquals(2, page.path("items").size());
+		assertTrue(page.path("more").isBoolean() && page.path("more").booleanValue());
+		assertEquals(1000, page.path("facets").path("type").get(0).path("count").asInt());
+
+		for (String narrowed : List.of("?type=pdf", "?offset=999", "?sort=title&order=desc&limit=1")) {
+			page = children(base + narrowed, token);
+			assertTrue(narrowed, page.path("more").booleanValue());
+		}
+		assertEquals(0, children(base + "?type=pdf", token).path("total").asInt());
+		// The subfolders alone: a search folder has none, and its rule isn't run
+		assertFalse(children(base + "?type=folder", token).has("more"));
+		// Another folder lists all it has
+		JsonNode plain = children("/api/v1/folders/" + documents.getId() + "/children?limit=1", token);
+		assertEquals(1001, plain.path("total").asInt());
+		assertFalse(plain.has("more"));
+	}
+
+	@Test
+	public void testASearchFolderUnderTheLimitDoesNot() throws Exception {
+		copies(fx.upload(documents, "first.docx", "aa", boss), 999);
+		String base = "/api/v1/folders/" + searchFolder(null).getId() + "/children";
+
+		JsonNode page = children(base + "?limit=1", signIn(clerk));
+
+		assertEquals(1000, page.path("total").asInt());
+		assertFalse(page.has("more"));
+	}
+
+	private JsonNode children(String uri, String token) throws Exception {
+		ApiResponse response = get(uri).token(token).send();
+		assertEquals(response.toString(), 200, response.status());
+		return response.json();
+	}
+
+	/** Makes so many copies of the document's row beside it, without its properties */
+	private void copies(Document document, int count) throws Exception {
+		awaitAsyncWork();
+		jdbc().update("""
+				insert into ld_document
+				select (jsonb_populate_record(d, jsonb_build_object('ld_id', n, 'ld_customid', cast(n as text),
+				        'ld_filename', 'copy' || n || '.docx'))).*
+				  from ld_document d cross join generate_series(50000001, 50000000 + ?) n
+				 where d.ld_id = ?""", count, document.getId());
 	}
 
 	@Test

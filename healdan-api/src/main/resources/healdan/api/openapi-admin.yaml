@@ -411,9 +411,11 @@ tags:
       - The codes of this area, beside `refused`: `409 in-use` for removing
         a word, or a custom property, that something holds, with how many
         of each hold it (`documents`, `folders` and `searchFolders` not in
-        the Trash, and `inTrash`, which the lists' counts leave out); `409
-        is-default` for removing the Default Class, which the Firm settings
-        page sets; `409 built-in` for a custom property's route naming one of
+        the Trash, and `inTrash`, which the lists' counts leave out), and,
+        for a custom property, a choice of one and a change of its Classes,
+        up to five of the search folders whose rules name it
+        (`searchFolderNames`); `409 is-default` for removing the Default
+        Class, which the Firm settings page sets; `409 built-in` for a custom property's route naming one of
         the profile's own; and `409 busy` when what the change needs was
         held throughout its short wait, so nothing changed and the same
         change can be tried again: its `detail` is a sentence to show, which
@@ -424,7 +426,9 @@ tags:
         a document or a folder, in the Trash or not, or, for a Class or a
         Subclass, a search folder's rule. A word held can't be removed, so
         the page offers Remove only where `held` is false; the counts it
-        shows are of documents not in the Trash.
+        shows are of documents not in the Trash. `held` leaves out the search
+        folders whose rules name a custom property or a choice, which refuse
+        its removal all the same.
       - A rename gives every holder of the old word the new one, in one
         transaction: documents and folders (in the Trash too, and workspace
         templates' folders), search folders' rules, and the Default Class.
@@ -1739,18 +1743,39 @@ paths:
         it's stored as sent, with the whitespace at either end taken off. It
         follows its parent's permissions, and its rule runs each time
         someone opens it in the User app: in a matter, the documents of that
-        matter changed in the rule's window that the person can read, newest
+        matter that match the rule and the person can read, newest change
         first; in a template, it's copied with its rule into each matter made
         from it.
 
         - `404 not-found` for a folder outside a workspace, the Templates
           Store among them.
+        - `400 bad-request` for a member of the wrong type, or one the route
+          doesn't take, such as a condition's `label`, which only an answer
+          has.
         - `422 validation` for the name, as `FolderName` says, and for
-          `rule`, or a member of it, missing (`required`).
+          `rule`, or a member of it but `days` and `conditions`, missing
+          (`required`).
+        - `422 validation`, by field, for the rule's conditions, every one
+          that's wrong at once. First their form: `rule.conditions[i].property`
+          (`i` from 0) missing (`required`) or not a column id (`invalid`),
+          and a `min`, `max`, `from` or `to` that isn't a number or a day
+          (`invalid`), named with the fields above. Then, with the rest right,
+          `not-an-option` for a `property` the rule's Class doesn't offer (with
+          no Class, one that isn't of every Class) and for `values` with an
+          option or a username there isn't (a person removed since may stay
+          in the search folder's own condition); `invalid` for a property
+          named twice, a member its kind doesn't take, `values` of a `boolean`
+          but `yes` and `no`, `none` beside a text or a range, and a range
+          that ends before it starts (on `max` or `to`); `too-long` for a
+          `text` over 200 characters; `rule.conditions[i]` itself `required`
+          when it asks for nothing; and `rule.conditions[10]` `invalid`,
+          alone, for more than 10. `rule.docClass` and `rule.docSubclass` no
+          list offers are `not-an-option`, before the conditions.
         - `409 refused` for a search folder, which holds no folders; for a
           name another folder or search folder there has, compared without
-          regard to case; for `rule.days` below 1; for a `docSubclass`
-          without a `docClass`; and for what Healdan's rules refuse.
+          regard to case; for `rule.days` below 1; for `rule.onlyMine` with
+          no `days`; for a `docSubclass` without a `docClass`; and for what
+          Healdan's rules refuse.
 
         Recorded as `search-folder.created`, with its name, the folder it's
         in and its rule.
@@ -1822,7 +1847,8 @@ paths:
       description: |
         Changes a search folder's rule, through `SearchFolderService.update`
         with the name it has, and answers it (Admin app spec section 8.4).
-        The `rule` sent replaces the whole rule, as `GET` gives it. A search
+        The `rule` sent replaces the whole rule, so one with no `days` has no
+        window afterwards, and one with no `conditions` has none. A search
         folder is renamed only as a folder is, through
         `PATCH /v1/admin/folders/{id}`, so a body with `name` is
         `400 bad-request`, as any member the route doesn't take is. A
@@ -1830,10 +1856,30 @@ paths:
         afterwards.
 
         - `404 not-found` for anything but a search folder of a workspace.
+        - `400 bad-request` for a member of the wrong type, or one the route
+          doesn't take, such as a condition's `label`, which only an answer
+          has.
         - `422 validation` for a `rule` that's missing or null, or a member
-          of it missing (`required`).
-        - `409 refused` for `rule.days` below 1; for a `docSubclass` without
-          a `docClass`; and for what Healdan's rules refuse.
+          of it but `days` and `conditions` missing (`required`).
+        - `422 validation`, by field, for the rule's conditions, every one
+          that's wrong at once. First their form: `rule.conditions[i].property`
+          (`i` from 0) missing (`required`) or not a column id (`invalid`),
+          and a `min`, `max`, `from` or `to` that isn't a number or a day
+          (`invalid`), named with the fields above. Then, with the rest right,
+          `not-an-option` for a `property` the rule's Class doesn't offer (with
+          no Class, one that isn't of every Class) and for `values` with an
+          option or a username there isn't (a person removed since may stay
+          in the search folder's own condition); `invalid` for a property
+          named twice, a member its kind doesn't take, `values` of a `boolean`
+          but `yes` and `no`, `none` beside a text or a range, and a range
+          that ends before it starts (on `max` or `to`); `too-long` for a
+          `text` over 200 characters; `rule.conditions[i]` itself `required`
+          when it asks for nothing; and `rule.conditions[10]` `invalid`,
+          alone, for more than 10. `rule.docClass` and `rule.docSubclass` no
+          list offers are `not-an-option`, before the conditions.
+        - `409 refused` for `rule.days` below 1; for `rule.onlyMine` with no
+          `days`; for a `docSubclass` without a `docClass`; and for what
+          Healdan's rules refuse.
 
         Recorded as `search-folder.rule-changed`, with the rule's values
         that changed, before and after. A change that changes nothing isn't
@@ -8400,12 +8446,14 @@ paths:
           case, or two alike (rename one at a time to swap two); and for
           `classes`, as Add Property refuses them.
         - `409 built-in` for one of the profile's own; `409 in-use`, with
-          its holders, for a choice removed that something holds;
+          its holders, for a choice removed that something holds, a search
+          folder's rule among them, and for a change of the Classes that a
+          search folder's rule needs, counting those search folders alone;
           `409 busy` while people file or the settings are being saved.
 
         Recorded as `property.changed`, with the label, the choices and the
-        Classes before and after, and for a rename how many documents, folders and
-        items in the Trash followed it.
+        Classes before and after, and for a rename how many documents,
+        folders, search folders and items in the Trash followed it.
       tags: [Properties]
       parameters:
         - $ref: '#/components/parameters/PropertiesName'
@@ -8441,14 +8489,15 @@ paths:
       summary: Remove a custom property
       description: |
         Removes the custom property `name`, with its choices, when no
-        document or folder holds a value of it. Its internal name is never
-        made again.
+        document or folder holds a value of it and no search folder's rule
+        names it. Its internal name is never made again.
 
         - `400 bad-request` without `name`.
         - `404 not-found` when no custom property has the internal name.
         - `409 built-in` for one of the profile's own; `409 in-use`, with
-          its holders, while anything holds a value of it; `409 busy` while
-          people file or the settings are being saved.
+          its holders, while anything holds a value of it or a search
+          folder's rule names it; `409 busy` while people file or the
+          settings are being saved.
 
         Recorded as `property.removed`.
       tags: [Properties]
@@ -10230,20 +10279,22 @@ components:
     SearchFolderRule:
       type: object
       description: |
-        Which documents a search folder lists: those of its matter changed
-        within the window, that match the rest, which whoever opens it can
-        read, newest change first. Sent back as `GET` gives it, every member
-        given.
+        Which documents a search folder lists: those of its matter that match
+        every member, which whoever opens it can read, newest change first, at
+        most 1,000. An answer's; `SearchFolderRuleChange` is what's sent.
       additionalProperties: false
-      required: [days, onlyMine, kind, docClass, docSubclass]
+      required: [days, onlyMine, kind, docClass, docSubclass, conditions]
       properties:
         days:
-          type: integer
+          type: [integer, 'null']
           minimum: 1
-          description: The window, documents changed in the last so many days, counted back from when it's opened
+          description: |
+            The window, documents changed in the last so many days, counted
+            back from when it's opened; null for no window, whenever they
+            changed
         onlyMine:
           type: boolean
-          description: True when only the changes of whoever opens it count
+          description: True when only the changes of whoever opens it count, in the window
         kind:
           type: string
           description: '`all` documents, `documents` only (not emails), or `emails` only (`.eml` and `.msg` files)'
@@ -10261,6 +10312,165 @@ components:
             The Subclass the documents must have, only with a `docClass`; null
             for any. The editor offers the `docsubclass` property's `options`
             whose `class` is the chosen Class
+        conditions:
+          type: array
+          maxItems: 10
+          description: |
+            What the documents' custom properties must have, all of them met,
+            in the order they were given; empty for none
+          items:
+            $ref: '#/components/schemas/SearchFolderCondition'
+    SearchFolderCondition:
+      type: object
+      description: |
+        A condition of a search folder's rule on one custom property, with
+        what draws it. A member it doesn't hold is left out. A document's
+        value counts only where the property applies to its own Class;
+        elsewhere it has none.
+      additionalProperties: false
+      required: [property, label, type, list]
+      properties:
+        property:
+          type: string
+          pattern: '^p\.[a-z0-9]+$'
+          description: The property's column id, `p.` and its internal name (`PropertyColumn.id`)
+          examples: [p.invoiceno]
+        label:
+          type: string
+          description: The name people see
+          examples: [Invoice No]
+        type:
+          type: string
+          enum: [string, integer, decimal, date, boolean, user]
+          description: 'The type of its values, as `PropertyColumn.type`: a List is `string`'
+        list:
+          type: boolean
+          description: Whether it is a List, whose value is one of its options, rather than a Text
+        values:
+          type: array
+          minItems: 1
+          description: |
+            For a List, its options; for a `user`, usernames; for a
+            `boolean`, `yes` or `no`: any of them meets it
+          items:
+            type: string
+        none:
+          type: boolean
+          const: true
+          description: |
+            A document with no value meets it: beside `values`, or alone; for
+            a Text, a number and a `date` always alone
+        text:
+          type: string
+          description: For a Text, what the value contains, ignoring case
+        min:
+          type: string
+          description: For an `integer` or a `decimal`, the least, included, written plainly
+          examples: ['1250.5']
+        max:
+          type: string
+          description: For an `integer` or a `decimal`, the greatest, included
+        from:
+          type: string
+          format: date
+          description: For a `date`, the first day, in UTC, included
+          examples: ['2026-03-01']
+        to:
+          type: string
+          format: date
+          description: For a `date`, the last day, in UTC, included
+        people:
+          type: array
+          minItems: 1
+          description: |
+            Only for a `user` with `values`: the person each names, in their
+            order
+          items:
+            type: object
+            additionalProperties: false
+            required: [username, displayName]
+            properties:
+              username:
+                type: string
+              displayName:
+                type: string
+                description: The person's name; the username when they've been removed since
+    SearchFolderRuleChange:
+      type: object
+      description: |
+        A search folder's rule as it's sent, the whole of it: what's left out
+        isn't kept as it was
+      additionalProperties: false
+      required: [onlyMine, kind, docClass, docSubclass]
+      properties:
+        days:
+          type: [integer, 'null']
+          minimum: 1
+          description: The window, as `SearchFolderRule.days`; null or left out for none, which `onlyMine` doesn't take
+        onlyMine:
+          type: boolean
+          description: True when only the changes of whoever opens it count, in the window
+        kind:
+          type: string
+          description: As `SearchFolderRule.kind`
+          enum: [all, documents, emails]
+        docClass:
+          type: [string, 'null']
+          description: The Class the documents must have; null for any
+        docSubclass:
+          type: [string, 'null']
+          description: The Subclass the documents must have, only with a `docClass`; null for any
+        conditions:
+          type: [array, 'null']
+          maxItems: 10
+          description: The conditions, all to be met; empty, null or left out for none
+          items:
+            $ref: '#/components/schemas/SearchFolderConditionChange'
+    SearchFolderConditionChange:
+      type: object
+      description: |
+        A condition as it's sent: the property, and what its kind takes. A List
+        and a `user` take `values`, `none` or both, and so does a `boolean`; a
+        Text takes `text`, a number `min`, `max` or both, a `date` `from`, `to`
+        or both, and each of these three `none` instead. A member null is as
+        left out. `label`, `type`, `list` and `people` are an answer's alone:
+        sent, they're `400`.
+      additionalProperties: false
+      required: [property]
+      properties:
+        property:
+          type: string
+          pattern: '^p\.[a-z0-9]+$'
+          description: |
+            The property's column id, one the rule's Class offers, or with no
+            Class one of every Class; each property once
+        values:
+          type: [array, 'null']
+          description: A List's options, usernames, or `yes` and `no`
+          items:
+            type: string
+        none:
+          type: [boolean, 'null']
+          description: True for a document with no value to meet it
+        text:
+          type: [string, 'null']
+          description: The text to find, ignoring case; 200 characters at most, the whitespace at either end taken off
+        min:
+          type: [string, 'null']
+          description: |
+            The least, as text: a plain decimal with no exponent, such as
+            `1250.5`, of 30 characters at most
+        max:
+          type: [string, 'null']
+          description: The greatest, as `min`, and not below it
+        from:
+          type: [string, 'null']
+          format: date
+          description: The first day, `YYYY-MM-DD`, of the years 0001 to 9999
+        to:
+          type: [string, 'null']
+          format: date
+          description: The last day, as `from`, and not before it
     SearchFolder:
       type: object
       description: A search folder of a workspace, with its rule
@@ -10283,7 +10493,7 @@ components:
         name:
           $ref: '#/components/schemas/FolderName'
         rule:
-          $ref: '#/components/schemas/SearchFolderRule'
+          $ref: '#/components/schemas/SearchFolderRuleChange'
     SearchFolderChange:
       type: object
       description: |
@@ -10293,7 +10503,7 @@ components:
       required: [rule]
       properties:
         rule:
-          $ref: '#/components/schemas/SearchFolderRule'
+          $ref: '#/components/schemas/SearchFolderRuleChange'
     TemplateInfo:
       type: object
       description: A workspace template
@@ -14512,7 +14722,36 @@ components:
                 For `in-use`, documents, folders and search folders in the
                 Trash or among removed items that hold it, which a restore
                 would bring back
+            searchFolderNames:
+              type: array
+              maxItems: 5
+              description: |
+                For `in-use`, the first of the search folders counted, those
+                not in the Trash first, for a custom property, a choice of one
+                or a change of its Classes. Empty for none, and for a Class or
+                a Subclass, whose search folders are only counted
+              items:
+                $ref: '#/components/schemas/NamedSearchFolder'
       unevaluatedProperties: false
+    NamedSearchFolder:
+      type: object
+      description: A search folder whose rule names what a change would take away
+      additionalProperties: false
+      required: [id, name, in, trash]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        in:
+          type: [string, 'null']
+          description: |
+            The name of the matter's own folder, or of the template, it's in;
+            null when a folder between them is gone
+        trash:
+          type: boolean
+          description: Whether it's in the Trash, or among removed items, where its rule still counts
     PropertiesPage:
       type: object
       description: The Properties settings page, its four tabs

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.metadata.Template;
 import com.logicaldoc.healdan.api.PropertyValues;
 import com.logicaldoc.healdan.api.model.OptionView;
@@ -109,12 +110,14 @@ public final class WorkspaceView {
 	 * @param kind {@code all}, {@code documents} or {@code emails}
 	 * @param docClass the Class the documents must have; null for any
 	 * @param docSubclass the Subclass the documents must have; null for any
+	 * @param conditions what their custom properties must have, all to be met; empty for none
 	 */
-	public record Rule(Integer days, boolean onlyMine, String kind, String docClass, String docSubclass) {
+	public record Rule(Integer days, boolean onlyMine, String kind, String docClass, String docSubclass,
+			List<RuleConditions.Condition> conditions) {
 
-		static Rule of(SearchFolderRule rule) {
+		static Rule of(SearchFolderRule rule) throws PersistenceException {
 			return new Rule(rule.days(), rule.onlyMine(), rule.kind().name().toLowerCase(Locale.ROOT), rule.docClass(),
-					rule.docSubclass());
+					rule.docSubclass(), RuleConditions.views(rule.conditions()));
 		}
 	}
 }

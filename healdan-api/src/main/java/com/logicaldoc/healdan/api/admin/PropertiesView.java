@@ -11,6 +11,7 @@ import com.logicaldoc.healdan.admin.properties.BuiltInProperty;
 import com.logicaldoc.healdan.admin.properties.ChoiceRow;
 import com.logicaldoc.healdan.admin.properties.ClassRow;
 import com.logicaldoc.healdan.admin.properties.CustomProperty;
+import com.logicaldoc.healdan.admin.properties.NamingRules;
 import com.logicaldoc.healdan.admin.properties.SubclassRow;
 import com.logicaldoc.healdan.api.ApiViews;
 import com.logicaldoc.healdan.api.model.PropertyColumnView;
@@ -104,6 +105,21 @@ public final class PropertiesView {
 			return new CustomView(property.name(), property.label(), property.kind().name(),
 					property.documentsWithValue(), property.held(), choices.stream().map(ChoiceView::of).toList(),
 					property.classes(), property.heldByClass(), property.hiddenClearable());
+		}
+	}
+
+	/**
+	 * {@code NamedSearchFolder}: a search folder an {@code in-use} refusal names, whose rule names what would go
+	 *
+	 * @param id the search folder
+	 * @param name its name
+	 * @param in the name of the matter's own folder, or of the template, it's in; null when a folder between them is gone
+	 * @param trash whether it's in the Trash, or among removed items
+	 */
+	public record NamedSearchFolder(long id, String name, String in, boolean trash) {
+
+		static NamedSearchFolder of(NamingRules.Named folder) {
+			return new NamedSearchFolder(folder.id(), folder.name(), folder.in(), folder.inTrash());
 		}
 	}
 
