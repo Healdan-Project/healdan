@@ -749,13 +749,63 @@ describe("A search folder's rule", () => {
     await userEvent.click(within(rule).getByRole('button', { name: 'Save Rule' }))
     await waitFor(() =>
       expect(api.callsTo('PATCH /v1/admin/search-folders/119').map((call) => call.body)).toEqual([
-        { rule: { days: 7, onlyMine: true, kind: 'all', docClass: 'Evidence', docSubclass: 'Witness Statements' } },
+        { rule: { days: 7, onlyMine: true, kind: 'all', docClass: 'Evidence', docSubclass: 'Witness Statements', conditions: [] } },
       ]),
     )
   })
 
+  describe('that holds what the form has no field for', () => {
+    const conditions: A['SearchFolderCondition'][] = [
+      { property: 'p.status', label: 'Status', type: 'string', list: true, values: ['Late', 'Open'], none: true },
+      { property: 'p.reference', label: 'Reference', type: 'string', list: false, text: 'north' },
+      { property: 'p.amountdue', label: 'Amount Due', type: 'decimal', list: false, min: '-0.5', max: '1250.5' },
+      { property: 'p.due', label: 'Due', type: 'date', list: false, from: '2026-01-01', to: '2026-01-31' },
+      { property: 'p.approver', label: 'Approver', type: 'user', list: false, values: ['alee'], people: [{ username: 'alee', displayName: 'Ann Lee' }] },
+    ]
+    const sentConditions: A['SearchFolderConditionChange'][] = [
+      { property: 'p.status', values: ['Late', 'Open'], none: true },
+      { property: 'p.reference', text: 'north' },
+      { property: 'p.amountdue', min: '-0.5', max: '1250.5' },
+      { property: 'p.due', from: '2026-01-01', to: '2026-01-31' },
+      { property: 'p.approver', values: ['alee'] },
+    ]
+    const stored: A['SearchFolderRule'] = { days: null, onlyMine: false, kind: 'all', docClass: null, docSubclass: null, conditions }
+    const PATCH = 'PATCH /v1/admin/search-folders/119'
+
+    async function openRule() {
+      const answer: A['SearchFolder'] = { id: 119, name: 'My Recent Docs Here', rule: stored }
+      const { api } = await openWorkspace({ 'GET /v1/admin/search-folders/119': answer, [PATCH]: answer })
+      await choose('My Recent Docs Here')
+      const rule = await within(panel()).findByRole('region', { name: 'Rule' })
+      const days = (await within(rule).findByRole('textbox', { name: /Changed Within/ })) as HTMLInputElement
+      const save = within(rule).getByRole('button', { name: 'Save Rule' })
+      return { api, rule, days, save }
+    }
+
+    it('sends its conditions back as the route takes them, and no window as none', async () => {
+      const { api, rule, days, save } = await openRule()
+      expect(days.value).toBe('')
+      expect(save.hasAttribute('disabled')).toBe(true)
+      await userEvent.selectOptions(within(rule).getByRole('combobox', { name: 'Kind' }), 'emails')
+      await userEvent.click(save)
+      await waitFor(() => expect(api.callsTo(PATCH).map((call) => call.body)).toEqual([{ rule: { days: null, onlyMine: false, kind: 'emails', docClass: null, docSubclass: null, conditions: sentConditions } }]))
+    })
+
+    it('takes a window that is typed, and still none once it is cleared', async () => {
+      const { api, days, save } = await openRule()
+      await userEvent.type(days, '7')
+      expect(save.hasAttribute('disabled')).toBe(false)
+      await userEvent.clear(days)
+      // As it was stored: nothing to save
+      expect(save.hasAttribute('disabled')).toBe(true)
+      await userEvent.type(days, '7')
+      await userEvent.click(save)
+      await waitFor(() => expect(api.callsTo(PATCH).map((call) => call.body)).toEqual([{ rule: { days: 7, onlyMine: false, kind: 'all', docClass: null, docSubclass: null, conditions: sentConditions } }]))
+    })
+  })
+
   it('makes a search folder in the folder chosen, its name checked as a folder’s is', async () => {
-    const { api } = await openWorkspace({ 'POST /v1/admin/folders/115/search-folders': { id: 130, name: 'Advice Emails', rule: { days: 30, onlyMine: false, kind: 'emails', docClass: null, docSubclass: null } } })
+    const { api } = await openWorkspace({ 'POST /v1/admin/folders/115/search-folders': { id: 130, name: 'Advice Emails', rule: { days: 30, onlyMine: false, kind: 'emails', docClass: null, docSubclass: null, conditions: [] } } })
     await choose('Privileged')
     await userEvent.click(within(main()).getByRole('button', { name: 'New Search Folder' }))
     const dialog = await screen.findByRole('dialog', { name: 'New Search Folder in Privileged' })
@@ -768,7 +818,7 @@ describe("A search folder's rule", () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create' }))
     await waitFor(() =>
       expect(api.callsTo('POST /v1/admin/folders/115/search-folders').map((call) => call.body)).toEqual([
-        { name: 'Advice Emails', rule: { days: 30, onlyMine: false, kind: 'emails', docClass: null, docSubclass: null } },
+        { name: 'Advice Emails', rule: { days: 30, onlyMine: false, kind: 'emails', docClass: null, docSubclass: null, conditions: [] } },
       ]),
     )
   })

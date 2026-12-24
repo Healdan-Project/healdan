@@ -3,9 +3,9 @@
 
 import { createMemoryHistory } from '@tanstack/react-router'
 import { describe, expect, it } from 'vitest'
+import type { PropertyColumn } from '@healdan/shell'
 import { createAppRouter } from '../router'
 import { zone } from '../test/fakeApi'
-import type { PropertyColumn } from './propertyFilters'
 import { activeCount, filterParams, filterSearch, noFilters, readFilters } from './useFilters'
 
 const SUPPLIER: PropertyColumn = { id: 'p.supplier', label: 'Supplier', type: 'string', list: true }

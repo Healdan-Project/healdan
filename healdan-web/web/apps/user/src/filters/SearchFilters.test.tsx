@@ -5,11 +5,10 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { components } from '@healdan/api'
-import { TYPING_DELAY_MS } from '@healdan/shell'
+import { TYPING_DELAY_MS, type PropertyColumn } from '@healdan/shell'
 import { expectNoAxeViolations } from '../test/axe'
 import { document, problem, type FakeApi, type Routes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
-import type { PropertyColumn } from './propertyFilters'
 
 type S = components['schemas']
 type Query = Record<string, unknown> | undefined

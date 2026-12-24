@@ -3,11 +3,10 @@
 
 import { useId, type ReactNode } from 'react'
 import type { components } from '@healdan/api'
-import { CheckGroup, FilterRow, formatDay, formatList, formatNumber, NumberRange, t, TextField } from '@healdan/ui'
+import { filterKind, LONGEST_TEXT, MOST_PROPERTIES, type NumberProblems, type PropertyColumn, type PropertyFilterValue } from '@healdan/shell'
+import { CheckGroup, DayRange, FilterRow, formatDay, formatList, formatNumber, NumberRange, t, TextField, useDayRange } from '@healdan/ui'
 import { choicesFor } from './choices'
-import { DayRange, useDayRange } from './DayRange'
-import { filterKind, LONGEST_TEXT, MOST_PROPERTIES, type PropertyColumn, type PropertyFilterValue } from './propertyFilters'
-import { useTypedFilter, type TypedProblems } from './useTypedFilter'
+import { useTypedFilter } from './useTypedFilter'
 import styles from './filters.module.css'
 
 type S = components['schemas']
@@ -168,7 +167,7 @@ function TicksRow({ facets, busy, ...row }: RowProps & { facets?: S['Facets']; b
   )
 }
 
-const problemText = (problem: TypedProblems['max']) => problem && t(`filters.number.${problem}`)
+const problemText = (problem: NumberProblems['max']) => problem && t(`filters.number.${problem}`)
 
 // The draft is the row's, not the control's, so what was typed just before the row closed is still sent
 function TypedRow({ clears, ...row }: RowProps & { clears: number }) {

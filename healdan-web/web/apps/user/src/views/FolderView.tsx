@@ -4,13 +4,13 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useRef } from 'react'
 import { ApiError } from '@healdan/api'
+import type { PropertyColumn } from '@healdan/shell'
 import { folderIcon, Icon, Menu, MenuItem, t, Table, type TableSort } from '@healdan/ui'
 import { FilterChips } from '../filters/FilterChips'
 import { FiltersButton } from '../filters/FiltersButton'
 import { FiltersPanel } from '../filters/FiltersPanel'
 import { useAuthorNames } from '../filters/useAuthorNames'
 import { useFacets, useUnfilteredDocuments } from '../filters/useFacets'
-import type { PropertyColumn } from '../filters/propertyFilters'
 import { useFilters } from '../filters/useFilters'
 import { useMatterNames } from '../filters/useMatterNames'
 import { usePeopleNames } from '../filters/usePeopleNames'
@@ -44,7 +44,7 @@ import { isUnofferedSort } from './propertyColumns'
 import { useAllPropertyColumns } from './useAllPropertyColumns'
 import { addressDirection, classLayout, useDocumentListColumns } from './useListColumns'
 import { useRowSelection } from './useRowSelection'
-import { childKey, isPropertySort, isSortColumn, useListing, type ListingOrder, type ListSort } from './useListing'
+import { childKey, isPropertySort, isSortColumn, useListing, type Listing, type ListingOrder, type ListSort } from './useListing'
 import styles from './views.module.css'
 
 // One array for every render, so what is made from it is made once
@@ -198,7 +198,7 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
           <>
             <Toolbar
               label={t('folder.actions')}
-              count={listing.isStale ? undefined : countOf(listing.documents, active > 0, unfiltered)}
+              count={listing.isStale ? undefined : countOf(listing, active > 0, unfiltered)}
               end={<FiltersButton ref={funnel} open={filtersOpen} active={active} onPress={toggleFilters} />}
             >
               <UploadButton place={place} />
@@ -259,12 +259,15 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
   )
 }
 
-/** What the count says: all the documents, or, with filters in use, how many pass of how many there are. */
-function countOf(documents: number | undefined, filtered: boolean, unfiltered: { data?: number; isError: boolean }): ListCount | undefined {
+/**
+ * What the count says: all the documents, or, with filters in use, how many pass of how many there are. Where a search
+ * folder has more than it lists, those are the newest.
+ */
+function countOf({ documents, more }: Pick<Listing, 'documents' | 'more'>, filtered: boolean, unfiltered: { data?: number; isError: boolean }): ListCount | undefined {
   if (documents === undefined) return undefined
-  if (!filtered) return { documents }
+  if (!filtered) return { documents, more }
   // Nothing says "3 of ?" while the other count comes; if it never does, the count is the filtered one alone
   if (unfiltered.data === undefined) return unfiltered.isError ? { documents } : undefined
-  return { documents, of: unfiltered.data }
+  return { documents, of: unfiltered.data, more }
 }
 

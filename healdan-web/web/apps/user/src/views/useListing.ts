@@ -58,6 +58,8 @@ export interface Listing {
   total?: number
   /** How many of them are documents */
   documents?: number
+  /** A search folder's rule matches more documents than the newest it lists, whatever the filters leave of those */
+  more: boolean
   /** Loads the next page; undefined once every row is loaded, and while the rows are stale */
   loadMore?: () => void
   isLoadingMore: boolean
@@ -99,6 +101,7 @@ export function useListing({ folderId, sort, filters = noFilters, enabled = true
     rows,
     total: last?.total ?? undefined,
     documents: last?.documents,
+    more: last?.more === true,
     ...pagedState(query, enabled),
   }
 }

@@ -15,21 +15,26 @@ import styles from './Workspace.module.css'
 
 type A = adminComponents['schemas']
 type Rule = A['SearchFolderRule']
+type RuleChange = A['SearchFolderRuleChange']
 
-/** A rule as its fields hold it, the days as typed and no Class as empty */
+/** A rule as its fields hold it, the days as typed and no Class as empty, with what they don't show, which is sent back as it was read */
 export interface RuleDraft {
   days: string
+  /** The rule was read with no window, so no days typed is none rather than a mistake */
+  noWindow: boolean
   onlyMine: boolean
   kind: Rule['kind']
   docClass: string
   docSubclass: string
+  conditions: Rule['conditions']
 }
 
 /** A new search folder's rule: everything changed in the last 30 days, by anyone */
-export const NEW_RULE: RuleDraft = { days: '30', onlyMine: false, kind: 'all', docClass: '', docSubclass: '' }
+export const NEW_RULE: RuleDraft = { days: '30', noWindow: false, onlyMine: false, kind: 'all', docClass: '', docSubclass: '', conditions: [] }
 
 export function draftOfRule(rule: Rule): RuleDraft {
-  return { days: String(rule.days), onlyMine: rule.onlyMine, kind: rule.kind, docClass: rule.docClass ?? '', docSubclass: rule.docSubclass ?? '' }
+  const { days, onlyMine, kind, docClass, docSubclass, conditions } = rule
+  return { days: days === null ? '' : String(days), noWindow: days === null, onlyMine, kind, docClass: docClass ?? '', docSubclass: docSubclass ?? '', conditions }
 }
 
 /** The days as a whole number from 1, or undefined */
@@ -38,12 +43,24 @@ function daysOf(text: string): number | undefined {
   return days !== undefined && days >= 1 ? days : undefined
 }
 
+/** A condition as the route takes it, without what only its answer says: the property's label and type, and the people's names */
+function conditionOf({ property, values, none, text, min, max, from, to }: A['SearchFolderCondition']): A['SearchFolderConditionChange'] {
+  return { property, values, none, text, min, max, from, to }
+}
+
 /** The rule the fields say, every member given, or undefined while the days aren't a whole number from 1 */
-export function ruleOf(draft: RuleDraft): Rule | undefined {
-  const days = daysOf(draft.days)
+export function ruleOf(draft: RuleDraft): RuleChange | undefined {
+  const days = draft.noWindow && draft.days.trim() === '' ? null : daysOf(draft.days)
   if (days === undefined) return undefined
   const docClass = draft.docClass.trim() === '' ? null : draft.docClass.trim()
-  return { days, onlyMine: draft.onlyMine, kind: draft.kind, docClass, docSubclass: docClass === null || draft.docSubclass.trim() === '' ? null : draft.docSubclass.trim() }
+  return {
+    days,
+    onlyMine: draft.onlyMine,
+    kind: draft.kind,
+    docClass,
+    docSubclass: docClass === null || draft.docSubclass.trim() === '' ? null : draft.docSubclass.trim(),
+    conditions: draft.conditions.map(conditionOf),
+  }
 }
 
 /** The Classes and Subclasses a rule can name: the profile's, as a workspace's top folder lists them; none asked while not `enabled` */
@@ -73,7 +90,7 @@ export function RuleFields({ draft, onChange, classes, subclasses }: RuleFieldsP
   const within = (subclasses ?? []).filter((option) => option.class === null || option.class === draft.docClass)
   return (
     <>
-      <TextField label={t('admin.searchFolder.days')} inputMode="numeric" required value={draft.days} error={daysError} onChange={(days) => set({ days })} />
+      <TextField label={t('admin.searchFolder.days')} inputMode="numeric" required={!draft.noWindow} value={draft.days} error={daysError} onChange={(days) => set({ days })} />
       <CheckField label={t('admin.searchFolder.onlyMine')} checked={draft.onlyMine} onChange={(onlyMine) => set({ onlyMine })} />
       <SelectField
         label={t('admin.searchFolder.kind')}

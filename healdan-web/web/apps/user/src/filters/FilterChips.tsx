@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useRef } from 'react'
+import type { PropertyColumn } from '@healdan/shell'
 import { Button, formatDay, formatList, IconButton, t } from '@healdan/ui'
 import { typeLabel } from './FiltersPanel'
 import { summaryOf } from './PropertyFilterRows'
-import type { PropertyColumn } from './propertyFilters'
 import { activeCount, type Filters } from './useFilters'
 import styles from './filters.module.css'
 

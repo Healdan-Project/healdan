@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useState } from 'react'
-import { DatePicker, t } from '@healdan/ui'
-import styles from './filters.module.css'
+import { t } from '../strings'
+import { DatePicker } from './DatePicker'
+import styles from './DayRange.module.css'
 
 /** Days, as 2026-11-02; either end may be open */
 export interface Days {
@@ -14,10 +15,10 @@ export interface Days {
 const keyOf = ({ from, to }: Days) => `${from ?? ''}|${to ?? ''}`
 
 /**
- * A range of days being edited, Edit Date's or a date property's. It is the panel's own until it is a good one: typing a
- * month goes through others on the way, and one end can pass the other for a moment. Only a good range is sent to the
- * address, which takes a render or two to answer, so neither field is ever shown from the address while it is being typed
- * in. `onCleared` is told, during the render, when the range goes from outside.
+ * A range of days being edited, such as Edit Date's or a date property's. It is the form's own until it is a good one:
+ * typing a month goes through others on the way, and one end can pass the other for a moment. Only a good range is sent,
+ * as to an address, which takes a render or two to answer, so neither field is ever shown from the address while it is
+ * being typed in. `onCleared` is told, during the render, when the range goes from outside.
  */
 export function useDayRange({ from, to }: Days, send: (days: Days) => void, onCleared?: () => void) {
   const [draft, setDraft] = useState<Days>({ from, to })
@@ -44,7 +45,7 @@ export function useDayRange({ from, to }: Days, send: (days: Days) => void, onCl
 export function DayRange({ draft, change }: ReturnType<typeof useDayRange>) {
   const reversed = Boolean(draft.from && draft.to && draft.from > draft.to)
   return (
-    <div className={styles.range}>
+    <div className={styles.dayRange}>
       <DatePicker label={t('filters.date.from')} value={draft.from} onChange={(from) => change({ ...draft, from })} />
       <DatePicker label={t('filters.date.to')} value={draft.to} error={reversed ? t('filters.date.reversed') : undefined} onChange={(to) => change({ ...draft, to })} />
     </div>

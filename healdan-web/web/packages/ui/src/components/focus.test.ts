@@ -18,6 +18,7 @@ describe('focus style', () => {
       './ComboBox.module.css',
       './CopyButton.module.css',
       './DatePicker.module.css',
+      './DayRange.module.css',
       './Dialog.module.css',
       './DialogButtons.module.css',
       './Fields.module.css',
@@ -55,11 +56,11 @@ describe('focus style', () => {
       // Aria's parts, so they take :focus-visible
       if (['./NavPane.module.css', './Breadcrumbs.module.css', './PlainTable.module.css'].includes(file)) rules.push(...css.matchAll(/([^{}]*:focus-visible[^{}]*)\{([^}]*)\}/g))
       // ButtonGroup, IconButton and Tooltip size and join Buttons, which draw their own focus, as CopyButton lays one out
-      const unfocused = ['Dialog', 'Overlay', 'Tray', 'VisuallyHidden', 'ProgressBar', 'StatusDot', 'GroupChip', 'ButtonGroup', 'IconButton', 'Tooltip', 'CopyButton', 'SandboxedHtml', 'PageHead', 'DialogButtons', 'Notice', 'NumberRange'].map((name) => `./${name}.module.css`)
+      const unfocused = ['Dialog', 'Overlay', 'Tray', 'VisuallyHidden', 'ProgressBar', 'StatusDot', 'GroupChip', 'ButtonGroup', 'IconButton', 'Tooltip', 'CopyButton', 'SandboxedHtml', 'PageHead', 'DialogButtons', 'Notice', 'NumberRange', 'DayRange'].map((name) => `./${name}.module.css`)
       if (unfocused.includes(file)) {
         // The dialog and the tray hold focusable parts, not focus of their own; hidden text, a progress bar, a status and a
         // group's chip are never focused, a frame's own page takes the focus, not the frame, and a page's heading takes the
-        // style of the page that moves the focus to it; a number range holds text fields, which draw their own
+        // style of the page that moves the focus to it; a number range holds text fields and a day range date pickers, which draw their own
         expect(rules).toHaveLength(0)
         return
       }

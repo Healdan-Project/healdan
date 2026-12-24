@@ -158,7 +158,7 @@ export function page<T>(items: T[]): { items: T[]; offset: number; limit: number
 type Child = S['FolderView'] | S['DocumentView']
 
 /** A folder's children as GET /folders/{id}/children answers: `documents` counts the documents among them. */
-export function children(items: Child[], over: { offset?: number; limit?: number; total?: number; documents?: number } = {}) {
+export function children(items: Child[], over: { offset?: number; limit?: number; total?: number; documents?: number; more?: true } = {}) {
   const documents = items.filter((item) => item.type === 'document').length
   return { items, offset: 0, limit: 100, total: items.length, documents, ...over } satisfies PageOf<Child> & { documents: number }
 }

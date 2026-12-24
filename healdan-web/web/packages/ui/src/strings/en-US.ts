@@ -7,6 +7,9 @@ export const enUS = {
   'common.cancel': 'Cancel',
   'toast.region': 'Notifications',
   'toast.dismiss': 'Dismiss',
+  // A search folder's list, when its rule matches more than the newest it shows; the second, once filters leave some of those out
+  'list.count.newestOf': 'The newest {count} of more',
+  'list.count.ofNewest': '{shown} of the newest {count}',
   'filters.title': 'Filters',
   'filters.button': 'Filters',
   'filters.buttonInUse': 'Filters {n} in Use',

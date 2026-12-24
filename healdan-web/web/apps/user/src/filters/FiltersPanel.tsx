@@ -3,9 +3,8 @@
 
 import { useState } from 'react'
 import type { components } from '@healdan/api'
-import { CheckGroup, IconButton, RadioChoices, t, type Choice, type StringKey } from '@healdan/ui'
+import { CheckGroup, DayRange, IconButton, RadioChoices, t, useDayRange, type Choice, type StringKey } from '@healdan/ui'
 import { choicesFor } from './choices'
-import { DayRange, useDayRange } from './DayRange'
 import { PropertyFilterRows, type PropertyFilterRowsProps } from './PropertyFilterRows'
 import { datePresets, fileTypes, type Filters, type MultiFilter } from './useFilters'
 import styles from './filters.module.css'

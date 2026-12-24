@@ -31,7 +31,7 @@ export interface FolderNameDialogProps {
   /** For New Search Folder: its rule's fields too, under the name; the workspace's top folder lists the Classes */
   rule?: { rootFolderId: number }
   /** Sends what was asked for; a refusal it throws stays in the dialog */
-  send: (name: string, rule?: A['SearchFolderRule']) => Promise<void>
+  send: (name: string, rule?: A['SearchFolderRuleChange']) => Promise<void>
   /** The dialog closes: Cancel, Esc, a click outside, or once done. The caller stops drawing it. */
   onClose: () => void
 }

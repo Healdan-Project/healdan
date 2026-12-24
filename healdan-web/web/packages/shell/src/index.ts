@@ -83,6 +83,21 @@ export {
   textOf,
   type FieldsPage,
 } from './properties/propertyValues'
+export {
+  filterKind,
+  isDay,
+  isFilterDay,
+  isFilterNumber,
+  isReversedNumbers,
+  LONGEST_TEXT,
+  MOST_PROPERTIES,
+  numberProblems,
+  ungrouped,
+  type NumberProblems,
+  type PropertyColumn,
+  type PropertyFilterValue,
+  type PropertyKindOfFilter,
+} from './properties/filterValues'
 export { PropertyControl, type PropertyControlProps } from './properties/PropertyControl'
 export { FieldsForm, type FieldsFormProps } from './properties/FieldsForm'
 export { PropertiesForm, type PropertiesFormProps } from './properties/PropertiesForm'

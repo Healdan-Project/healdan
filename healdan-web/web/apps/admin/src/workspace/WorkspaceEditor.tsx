@@ -122,7 +122,7 @@ function Editor({ root, kind, matterId, problems }: { root: WorkspaceNode; kind:
   const changed = () => workspaceChanged(queryClient, root.id, kind)
   const close = () => setOpen(null)
 
-  async function create(into: WorkspaceNode, name: string, rule?: A['SearchFolderRule']) {
+  async function create(into: WorkspaceNode, name: string, rule?: A['SearchFolderRuleChange']) {
     const made = rule
       ? await api.send<A['SearchFolder']>('POST', apiPath`/v1/admin/folders/${into.id}/search-folders`, { name, rule } satisfies A['NewSearchFolder'])
       : await api.send<A['WorkspaceNode']>('POST', apiPath`/v1/admin/folders/${into.id}/children`, { name } satisfies A['NewWorkspaceFolder'])

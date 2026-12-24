@@ -15,6 +15,7 @@ export { COLUMN_TYPE, Table, type TableColumn, type TableColumnChoice, type Tabl
 export { CheckGroup, type Choice, type CheckGroupProps } from './components/CheckGroup'
 export { FilterRow, type FilterRowProps } from './components/FilterRow'
 export { NumberRange, type NumberRangeProps } from './components/NumberRange'
+export { DayRange, useDayRange, type Days } from './components/DayRange'
 export { ColumnsChooser, type ColumnsChooserProps } from './components/ColumnsChooser'
 export { ColumnsPanel, type ColumnsPanelProps } from './components/ColumnsPanel'
 export { RadioChoices, type RadioChoice, type RadioChoicesProps } from './components/RadioChoices'
