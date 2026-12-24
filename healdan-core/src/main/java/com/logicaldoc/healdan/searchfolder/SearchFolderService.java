@@ -18,6 +18,8 @@ import java.util.concurrent.Callable;
 import javax.sql.DataSource;
 
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -25,6 +27,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.logicaldoc.core.PersistenceException;
+import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
@@ -35,9 +38,17 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.HealdanOperation;
 import com.logicaldoc.healdan.HealdanRuleException;
+import com.logicaldoc.healdan.listing.FolderListing;
+import com.logicaldoc.healdan.listing.PropertyFilter;
+import com.logicaldoc.healdan.listing.PropertySql;
 import com.logicaldoc.healdan.matter.FolderPosition;
 import com.logicaldoc.healdan.matter.MatterLocator;
+import com.logicaldoc.healdan.profile.OfferedColumns;
+import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.rules.FilingRules;
+import com.logicaldoc.healdan.security.AccessChecks;
+import com.logicaldoc.healdan.security.FolderReads;
+import com.logicaldoc.healdan.trash.TrashRecorder;
 import com.logicaldoc.healdan.util.StorableText;
 import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.util.spring.Context;
@@ -57,9 +68,12 @@ import com.logicaldoc.util.spring.Context;
  * is built here, and an edit changes the name and the rule, never the type or
  * where the permissions come from.
  * <p>
- * The rule runs each time the folder is opened ({@link #evaluate}): the
- * documents of the search folder's own matter with a change in the window,
- * newest change first, that the viewer can read.
+ * The rule runs each time the folder is opened ({@link #newest}, and
+ * {@link #evaluate} for ids alone): the documents of the search folder's own
+ * matter that match it, with a change in its window if it has one, newest
+ * change first, that the viewer can read. A rule that can't be applied whole,
+ * such as one naming a property its Class isn't offered, lists nothing and
+ * logs why: no part of a rule is ever skipped.
  */
 @Component
 public class SearchFolderService {
@@ -84,7 +98,9 @@ public class SearchFolderService {
 
 	static final String SUBCLASS_WITHOUT_CLASS = "A search folder can't filter by Subclass without a Class.";
 
-	/** Large id lists are queried in chunks */
+	private static final Logger log = LoggerFactory.getLogger(SearchFolderService.class);
+
+	/** Large id lists are queried in chunks, and {@link #newest} reads as many documents at a time */
 	private static final int CHUNK = 500;
 
 	private final SearchFolderRuleDAO rules;
@@ -209,14 +225,92 @@ public class SearchFolderService {
 	 *
 	 * @param folderId the search folder
 	 * @param viewer who opens it
-	 * @return the documents of the search folder's matter changed within the
-	 *         window (by the viewer, if the rule says so) that match the rule
-	 *         and the viewer can read, newest change first; none if the folder
-	 *         is not a live search folder in a matter or the viewer can't read
-	 *         it
+	 * @return the documents of the search folder's matter that match the rule
+	 *         (with a window, those changed within it, by the viewer if the
+	 *         rule says so) and the viewer can read, by their latest change,
+	 *         newest first, or by their Edit Date where they have none; none
+	 *         if the folder is not a live search folder in a matter, the viewer
+	 *         can't read it or the rule can't be applied whole
 	 * @throws PersistenceException error at data layer
 	 */
 	public List<Long> evaluate(long folderId, User viewer) throws PersistenceException {
+		return readable(matching(folderId, viewer), new FolderReads(viewer)).stream().map(Match::docId).toList();
+	}
+
+	/**
+	 * The newest documents a search folder shows
+	 *
+	 * @param documents the documents, in the rule's order
+	 * @param more true if the search folder has more than these
+	 */
+	public record Found(List<Document> documents, boolean more) {
+
+		public Found {
+			documents = List.copyOf(documents);
+		}
+	}
+
+	/**
+	 * Runs a search folder's rule as {@link #evaluate} does, for a list: it
+	 * also leaves out what no list shows the user, a document that isn't
+	 * published to them, a legacy shortcut and one with no doc #. The documents
+	 * are loaded in order, {@value #CHUNK} at a time, only until the limit is
+	 * passed, so a large matter isn't loaded whole.
+	 *
+	 * @param searchFolder the search folder
+	 * @param user who opens it, with its groups
+	 * @param limit the most documents to give
+	 * @return the newest of the documents, and whether there are more
+	 * @throws PersistenceException error at data layer
+	 */
+	public Found newest(Folder searchFolder, User user, int limit) throws PersistenceException {
+		FolderReads reads = new FolderReads(user);
+		List<Document> documents = new ArrayList<>();
+		for (List<Match> batch : chunks(matching(searchFolder.getId(), user))) {
+			List<Match> readable = readable(batch, reads);
+			if (readable.isEmpty())
+				continue;
+			Map<Long, Document> loaded = new HashMap<>();
+			for (Document document : load(readable.stream().map(Match::docId).toList()))
+				loaded.put(document.getId(), document);
+			for (Match match : readable) {
+				Document document = loaded.get(match.docId());
+				if (document == null || !shows(document, match, user))
+					continue;
+				if (documents.size() == limit)
+					return new Found(documents, true);
+				documents.add(document);
+			}
+		}
+		return new Found(documents, false);
+	}
+
+	/**
+	 * @return whether a list shows the user a document they may read, as the
+	 *         API's {@code ApiViews.shows} decides. One deleted or moved since
+	 *         the rule ran isn't shown: it may have left the matter, and its
+	 *         READ was asked of the folder it was in.
+	 */
+	private static boolean shows(Document document, Match match, User user) {
+		return document.getDeleted() == 0 && document.getFolder().getId() == match.folderId()
+				&& AccessChecks.visible(document, user) && document.getDocRef() == null
+				&& TrashRecorder.docNumber(document.getCustomId()) != null;
+	}
+
+	/**
+	 * @param docIds documents, at most {@value #CHUNK}
+	 * @return those that aren't deleted, in any order
+	 */
+	List<Document> load(List<Long> docIds) throws PersistenceException {
+		return DocumentDAO.get().findByWhere("_entity.id in (:ids)", Map.of("ids", docIds), null, null);
+	}
+
+	/**
+	 * @return the documents that match the search folder's rule, in its order,
+	 *         whether or not the viewer can read them; none if the folder is
+	 *         not a live search folder in a matter that the viewer can read
+	 */
+	private List<Match> matching(long folderId, User viewer) throws PersistenceException {
 		FolderDAO folders = FolderDAO.get();
 		Folder folder = folders.findById(folderId);
 		if (folder == null || folder.getType() != HealdanConstants.FOLDER_TYPE_SEARCH
@@ -226,39 +320,41 @@ public class SearchFolderService {
 		FolderPosition position = locator.locate(folder);
 		if (rule.isEmpty() || !position.isInsideMatter())
 			return List.of();
-
-		List<Change> changes = changed(rule.get(), subtree(position.workspaceId()), viewer.getId());
-		// As DocumentDAO.getAllowedPermissions decides: a document with its own ACL rows for the viewer's
-		// groups is asked one by one, any other takes its folder's permissions, asked once per folder
-		Set<Long> ownAcl = withOwnAcl(changes, viewer.getId());
-		DocumentDAO documents = DocumentDAO.get();
-		Map<Long, Boolean> readableFolders = new HashMap<>();
-		List<Long> readable = new ArrayList<>();
-		for (Change change : changes) {
-			boolean read;
-			if (ownAcl.contains(change.docId()))
-				read = documents.isReadAllowed(change.docId(), viewer.getId());
-			else {
-				Boolean folderRead = readableFolders.get(change.folderId());
-				if (folderRead == null) {
-					folderRead = folders.isReadAllowed(change.folderId(), viewer.getId());
-					readableFolders.put(change.folderId(), folderRead);
-				}
-				read = folderRead;
-			}
-			if (read)
-				readable.add(change.docId());
+		if (rule.get().onlyMine() && rule.get().days() == null) {
+			log.warn("The search folder #{} lists nothing: its rule asks for the viewer's own changes with no window",
+					folderId);
+			return List.of();
 		}
+		Optional<Offered> offered = offered(rule.get());
+		if (offered.isEmpty())
+			return List.of();
+		return matching(rule.get(), offered.get(), subtree(position.workspaceId()), viewer.getId());
+	}
+
+	/**
+	 * @return the documents the viewer can read, in the order given. As
+	 *         DocumentDAO.getAllowedPermissions decides: a document with its own
+	 *         ACL rows for the viewer's groups is asked one by one, any other
+	 *         takes its folder's permissions, asked once per folder
+	 */
+	private List<Match> readable(List<Match> matches, FolderReads reads) throws PersistenceException {
+		long viewerId = reads.user().getId();
+		Set<Long> ownAcl = withOwnAcl(matches, viewerId);
+		List<Match> readable = new ArrayList<>();
+		for (Match match : matches)
+			if (ownAcl.contains(match.docId()) ? DocumentDAO.get().isReadAllowed(match.docId(), viewerId)
+					: reads.readable(match.folderId()))
+				readable.add(match);
 		return readable;
 	}
 
 	/**
-	 * @return the documents among the changes that have ACL rows of their own
+	 * @return the documents among the matches that have ACL rows of their own
 	 *         for one of the user's groups
 	 */
-	private Set<Long> withOwnAcl(List<Change> changes, long userId) {
+	private Set<Long> withOwnAcl(List<Match> matches, long userId) {
 		Set<Long> ids = new HashSet<>();
-		for (List<Long> chunk : chunks(changes.stream().map(Change::docId).toList()))
+		for (List<Long> chunk : chunks(matches.stream().map(Match::docId).toList()))
 			ids.addAll(jdbc.queryForList("""
 					select distinct ld_docid from ld_document_acl
 					 where ld_docid in (:ids)
@@ -289,48 +385,127 @@ public class SearchFolderService {
 	}
 
 	/**
-	 * @return the latest changes of the live documents in the folders with a
-	 *         change in the rule's window that match the rule, newest change
-	 *         first (and the higher id first between equals)
+	 * A rule's conditions as filters on the properties its Class is offered
+	 *
+	 * @param filters the filters, all to be met
+	 * @param limited the Classes of those that are limited to some, by the
+	 *        property's name
 	 */
-	private List<Change> changed(SearchFolderRule rule, List<Long> folderIds, long viewerId) {
-		StringBuilder sql = new StringBuilder("""
-				select h.ld_docid, d.ld_folderid, max(h.ld_date)
-				  from ld_history h
-				  join ld_document d on d.ld_id = h.ld_docid
-				 where h.ld_deleted = 0
-				   and h.ld_event in (:events)
-				   and h.ld_date >= :since
-				   and d.ld_deleted = 0
-				   and d.ld_folderid in (:folders)
-				   and %s
-				""".formatted(HealdanConstants.NOT_LINK_REMOVED.formatted("h.")));
-		MapSqlParameterSource params = new MapSqlParameterSource("events", HealdanConstants.CHANGE_EVENT_KEYS)
-				// From the start of the epoch at the earliest, whatever the window, and with none
-				.addValue("since", new Timestamp(rule.days() == null ? 0L
-						: Math.max(0L, System.currentTimeMillis() - rule.days() * HealdanConstants.DAY)));
-		if (rule.onlyMine()) {
-			sql.append(" and h.ld_userid = :viewer");
-			params.addValue("viewer", viewerId);
+	private record Offered(List<PropertyFilter> filters, Map<String, List<String>> limited) {
+	}
+
+	/**
+	 * Finds each condition's property among those the rule's Class is offered,
+	 * reading the properties and their Classes once
+	 *
+	 * @return the conditions as filters; empty, and logged, if one names a
+	 *         property that isn't offered, or has a form its kind doesn't take
+	 */
+	private static Optional<Offered> offered(SearchFolderRule rule) {
+		if (rule.conditions().isEmpty())
+			return Optional.of(new Offered(List.of(), Map.of()));
+		Map<String, OfferedColumns.Offered> columns = new HashMap<>();
+		for (OfferedColumns.Offered column : PropertyScope.get()
+				.offeredFor(rule.docClass() == null ? List.of() : List.of(rule.docClass())).columns())
+			columns.put(column.column().name(), column);
+
+		List<PropertyFilter> filters = new ArrayList<>();
+		Map<String, List<String>> limited = new HashMap<>();
+		for (RuleCondition condition : rule.conditions()) {
+			OfferedColumns.Offered column = columns.get(condition.property());
+			if (column == null) {
+				log.warn("The search folder #{} lists nothing: its rule names the property {}, which its Class"
+						+ " isn't offered", rule.folderId(), condition.property());
+				return Optional.empty();
+			}
+			try {
+				// Everything the condition holds, so that a part its kind doesn't take is refused, not dropped
+				filters.add(new PropertyFilter(column.column(), condition.values(), condition.none(),
+						condition.text(), condition.min(), condition.max(), condition.from(), condition.to()));
+			} catch (IllegalArgumentException e) {
+				log.warn("The search folder #{} lists nothing: its rule's condition on the property {} can't be"
+						+ " applied: {}", rule.folderId(), condition.property(), e.getMessage());
+				return Optional.empty();
+			}
+			if (column.classes() != null)
+				limited.put(condition.property(), column.classes());
 		}
+		return Optional.of(new Offered(filters, limited));
+	}
+
+	/**
+	 * @return the live documents in the folders that match the rule, by their
+	 *         latest change, newest first (and the higher id first between
+	 *         equals). With a window, those with a change in it; with none, all
+	 *         of them, one with no change by its Edit Date.
+	 */
+	private List<Match> matching(SearchFolderRule rule, Offered offered, List<Long> folderIds, long viewerId) {
+		MapSqlParameterSource params = new MapSqlParameterSource("events", HealdanConstants.CHANGE_EVENT_KEYS);
+		StringBuilder joins = new StringBuilder();
+		StringBuilder where = new StringBuilder();
 		if (rule.kind() != SearchFolderRule.Kind.ALL) {
-			sql.append(rule.kind() == SearchFolderRule.Kind.EMAILS ? " and lower(d.ld_type) in (:emails)"
+			where.append(rule.kind() == SearchFolderRule.Kind.EMAILS ? " and lower(d.ld_type) in (:emails)"
 					: " and (d.ld_type is null or lower(d.ld_type) not in (:emails))");
 			params.addValue("emails", HealdanConstants.EMAIL_EXTENSIONS);
 		}
-		appendValue(sql, params, "docclass", HealdanConstants.ATTR_DOCCLASS, rule.docClass());
-		appendValue(sql, params, "docsubclass", HealdanConstants.ATTR_DOCSUBCLASS, rule.docSubclass());
-		sql.append(" group by h.ld_docid, d.ld_folderid");
+		// A document with no Class stored is of the Default Class, but has no Subclass of it
+		if (rule.docClass() != null && rule.docSubclass() == null
+				&& rule.docClass().equals(PropertyScope.get().classOf(null)))
+			appendDefaultClass(where, params, rule.docClass());
+		else
+			appendValue(where, params, "docclass", HealdanConstants.ATTR_DOCCLASS, rule.docClass());
+		appendValue(where, params, "docsubclass", HealdanConstants.ATTR_DOCSUBCLASS, rule.docSubclass());
+		for (int i = 0; i < offered.filters().size(); i++) {
+			PropertySql.Condition condition = PropertySql.condition(offered.filters().get(i), "d", "p" + i, params,
+					offered.limited());
+			joins.append(condition.join());
+			where.append(" and ").append(condition.where());
+		}
+
+		String isChange = "h.ld_deleted = 0 and h.ld_event in (:events) and "
+				+ HealdanConstants.NOT_LINK_REMOVED.formatted("h.");
+		String inFolders = " where d.ld_deleted = 0 and d.ld_folderid in (:folders)";
+		String sql;
+		if (rule.days() == null)
+			// The history is read for the order alone, by document, once the rest has decided
+			sql = "select d.ld_id, d.ld_folderid, coalesce((select max(h.ld_date) from ld_history h"
+					+ " where h.ld_docid = d.ld_id and " + isChange + "), " + FolderListing.EDIT_DATE + ")"
+					+ " from ld_document d" + joins + inFolders + where;
+		else {
+			// From the start of the epoch at the earliest, whatever the window
+			params.addValue("since", new Timestamp(
+					Math.max(0L, System.currentTimeMillis() - rule.days() * HealdanConstants.DAY)));
+			if (rule.onlyMine()) {
+				where.append(" and h.ld_userid = :viewer");
+				params.addValue("viewer", viewerId);
+			}
+			sql = "select h.ld_docid, d.ld_folderid, max(h.ld_date) from ld_history h"
+					+ " join ld_document d on d.ld_id = h.ld_docid" + joins + inFolders + " and " + isChange
+					+ " and h.ld_date >= :since" + where + " group by h.ld_docid, d.ld_folderid";
+		}
 
 		// A document is in one folder, so each chunk finds other documents
-		List<Change> changes = new ArrayList<>();
+		List<Match> matches = new ArrayList<>();
 		for (List<Long> chunk : chunks(folderIds)) {
 			params.addValue("folders", chunk);
-			changes.addAll(jdbc.query(sql.toString(), params,
-					(rs, i) -> new Change(rs.getLong(1), rs.getLong(2), rs.getTimestamp(3).getTime())));
+			matches.addAll(jdbc.query(sql, params,
+					(rs, i) -> new Match(rs.getLong(1), rs.getLong(2), rs.getTimestamp(3).getTime())));
 		}
-		changes.sort(Comparator.comparingLong(Change::last).thenComparingLong(Change::docId).reversed());
-		return changes;
+		matches.sort(Comparator.comparingLong(Match::last).thenComparingLong(Match::docId).reversed());
+		return matches;
+	}
+
+	/**
+	 * Restricts the query to the documents of the Default Class: those that
+	 * {@link #appendValue} would keep, and those with no Class or a blank one,
+	 * as {@link PropertyScope} takes them
+	 */
+	private static void appendDefaultClass(StringBuilder sql, MapSqlParameterSource params, String docClass) {
+		String stored = "(select x.ld_stringvalue from ld_document_ext x"
+				+ " where x.ld_docid = d.ld_id and x.ld_name = :docclassname)";
+		sql.append(" and (trim(%s) = :docclass or %s)".formatted(stored, PropertyScope.isBlank(stored)));
+		params.addValue("docclassname", HealdanConstants.ATTR_DOCCLASS).addValue("docclass", docClass)
+				.addValue(PropertyScope.BLANK_PARAM, PropertyScope.BLANK);
 	}
 
 	/**
@@ -354,19 +529,19 @@ public class SearchFolderService {
 	}
 
 	/**
-	 * A document's latest change
+	 * A document that matches a rule
 	 *
 	 * @param docId the document
 	 * @param folderId the folder it is in
-	 * @param last when, in milliseconds
+	 * @param last when it last changed, or its Edit Date, in milliseconds
 	 */
-	private record Change(long docId, long folderId, long last) {
+	private record Match(long docId, long folderId, long last) {
 	}
 
-	private static List<List<Long>> chunks(List<Long> ids) {
-		List<List<Long>> chunks = new ArrayList<>();
-		for (int i = 0; i < ids.size(); i += CHUNK)
-			chunks.add(ids.subList(i, Math.min(ids.size(), i + CHUNK)));
+	private static <T> List<List<T>> chunks(List<T> all) {
+		List<List<T>> chunks = new ArrayList<>();
+		for (int i = 0; i < all.size(); i += CHUNK)
+			chunks.add(all.subList(i, Math.min(all.size(), i + CHUNK)));
 		return chunks;
 	}
 

@@ -710,8 +710,9 @@ public class FolderListing {
 	 * sets at create and at check-in). Not {@code ld_lastmodified}, which CE
 	 * sets on every store, so the Indexer, a change of properties, a rename and
 	 * a move all move it. The creation date stands in for a document with none.
+	 * For any query whose {@code ld_document} is {@code d}, as a search folder's.
 	 */
-	static final String EDIT_DATE = "coalesce(d.ld_date, d.ld_creation)";
+	public static final String EDIT_DATE = "coalesce(d.ld_date, d.ld_creation)";
 
 	/**
 	 * The days, in the time zone they were given in (the server's without one),
