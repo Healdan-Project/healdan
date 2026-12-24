@@ -9,7 +9,8 @@ package com.logicaldoc.healdan.admin.properties;
  *
  * @param documents documents not in the Trash, whose value is the word
  * @param folders folders not in the Trash, workspace templates' folders included, whose value is the word
- * @param searchFolders search folders not in the Trash whose rule names the word (a Class or a Subclass only)
+ * @param searchFolders search folders not in the Trash whose rule names it: a Class or a Subclass, a custom
+ *        property or its choice
  * @param inTrash documents, folders and search folders in the Trash or among removed items that hold it, which a
  *        restore would bring back
  */

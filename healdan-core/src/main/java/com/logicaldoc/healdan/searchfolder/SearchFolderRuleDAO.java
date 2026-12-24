@@ -100,22 +100,46 @@ public class SearchFolderRuleDAO {
 	/**
 	 * Saves a rule, replacing the search folder's rule if it has one, its conditions whole, in the caller's
 	 * transaction, under the lists' lock shared: a Class or Subclass renamed meanwhile is saved renamed, and one the
-	 * rule brings that no list offers is refused. The conditions are saved as given.
+	 * rule brings that no list offers is refused ({@link #follow}). A List's option renamed meanwhile is saved renamed
+	 * too; else the conditions are saved as given, as {@link SearchFolderService} checks them.
 	 *
-	 * @param rule the rule
+	 * @param given the rule
 	 * @throws com.logicaldoc.healdan.profile.NotOffered ({@code rule.docClass} or {@code rule.docSubclass}) for a word
 	 *         no list offers that the stored rule doesn't hold
 	 * @throws com.logicaldoc.healdan.profile.ListsChanging if a change of a list held the lock throughout
 	 */
-	public void save(SearchFolderRule rule) throws PersistenceException {
+	public void save(SearchFolderRule given) throws PersistenceException {
+		SearchFolderRule rule = follow(given);
+		int updated = jdbc.update(
+				"update hd_searchfolder set hd_days = ?, hd_onlymine = ?, hd_kind = ?, hd_docclass = ?, hd_docsubclass = ? where hd_folderid = ?",
+				rule.days(), rule.onlyMine() ? 1 : 0, rule.kind().name(), rule.docClass(), rule.docSubclass(),
+				rule.folderId());
+		if (updated == 0)
+			jdbc.update(
+					"insert into hd_searchfolder (hd_folderid, hd_days, hd_onlymine, hd_kind, hd_docclass, hd_docsubclass) values (?, ?, ?, ?, ?, ?)",
+					rule.folderId(), rule.days(), rule.onlyMine() ? 1 : 0, rule.kind().name(), rule.docClass(),
+					rule.docSubclass());
+		saveConditions(rule);
+	}
+
+	/**
+	 * Takes the lists' lock shared until the caller's transaction ends, gives the rule the words renamed while the
+	 * caller held it, and checks its Class and Subclass, as {@link #save} does: for a caller that checks the rest of the
+	 * rule before it saves it, against properties and lists that then can't change.
+	 *
+	 * @param rule the rule, with its search folder's id; 0 for a new one
+	 * @return the rule in the words of now
+	 * @throws com.logicaldoc.healdan.profile.NotOffered as {@link #save} throws it
+	 * @throws com.logicaldoc.healdan.profile.ListsChanging if a change of a list held the lock throughout
+	 */
+	SearchFolderRule follow(SearchFolderRule rule) throws PersistenceException {
 		// A Class or Subclass renamed while the caller held it is written as renamed (ListWords)
 		ListWords words = ListWords.get();
 		words.share();
 		String docClass = words.followClass(rule.docClass());
 		String docSubclass = words.followSubclass(docClass, rule.docSubclass());
-		if (!Objects.equals(docClass, rule.docClass()) || !Objects.equals(docSubclass, rule.docSubclass()))
-			rule = new SearchFolderRule(rule.folderId(), rule.days(), rule.onlyMine(), rule.kind(), docClass,
-					docSubclass, rule.conditions());
+		SearchFolderRule followed = new SearchFolderRule(rule.folderId(), rule.days(), rule.onlyMine(), rule.kind(),
+				docClass, docSubclass, rule.conditions().stream().map(condition -> follow(words, condition)).toList());
 		// Only words the lists offer, where the rule brings them: one kept as it was, or that the firm holds, is never
 		// refused (ListWords.held)
 		SearchFolderRule stored = find(rule.folderId()).orElse(null);
@@ -127,16 +151,16 @@ public class SearchFolderRuleDAO {
 				&& !words.subclassOffered(docClass, docSubclass)
 				&& !words.heldPair(docClass, docSubclass))
 			throw ListWords.subclassNotOffered(SUBCLASS_FIELD, docClass, docSubclass);
-		int updated = jdbc.update(
-				"update hd_searchfolder set hd_days = ?, hd_onlymine = ?, hd_kind = ?, hd_docclass = ?, hd_docsubclass = ? where hd_folderid = ?",
-				rule.days(), rule.onlyMine() ? 1 : 0, rule.kind().name(), rule.docClass(), rule.docSubclass(),
-				rule.folderId());
-		if (updated == 0)
-			jdbc.update(
-					"insert into hd_searchfolder (hd_folderid, hd_days, hd_onlymine, hd_kind, hd_docclass, hd_docsubclass) values (?, ?, ?, ?, ?, ?)",
-					rule.folderId(), rule.days(), rule.onlyMine() ? 1 : 0, rule.kind().name(), rule.docClass(),
-					rule.docSubclass());
-		saveConditions(rule);
+		return followed;
+	}
+
+	/** @return the condition with each value a List's option was renamed from as the option is now, held once */
+	private static RuleCondition follow(ListWords words, RuleCondition condition) {
+		Set<String> values = new LinkedHashSet<>();
+		for (String value : condition.values())
+			values.add(words.followChoice(condition.property(), value));
+		return new RuleCondition(condition.property(), values, condition.none(), condition.text(), condition.min(),
+				condition.max(), condition.from(), condition.to());
 	}
 
 	/** Replaces a rule's conditions, after its own row, whose lock keeps two saves of one rule from mixing theirs */
@@ -203,7 +227,9 @@ public class SearchFolderRuleDAO {
 
 	/**
 	 * Renames a value in every condition on a property that holds it, in the caller's transaction (Settings &gt;
-	 * Properties' rename of a List's option). A condition that holds the new value too then holds it once.
+	 * Properties' rename of a List's option). A condition that holds the new value too then holds it once. It reads the
+	 * conditions, then writes them, so the caller holds the lists' lock exclusive ({@link ListWords#tryHoldForChange}),
+	 * which no save of a rule shares meanwhile.
 	 *
 	 * @param property the property's internal name
 	 * @param from the old value
@@ -232,16 +258,31 @@ public class SearchFolderRuleDAO {
 	}
 
 	/**
+	 * A search folder whose rule has a condition on a property
+	 *
+	 * @param folderId the search folder
+	 * @param docClass its rule's Class; null for any
+	 * @param values the values the condition holds
+	 * @param inTrash whether it's in the Trash, or removed and not yet destroyed
+	 */
+	public record Naming(long folderId, String docClass, Set<String> values, boolean inTrash) {
+	}
+
+	/**
 	 * @param property a property's internal name
 	 * @return the search folders whose rule has a condition on it, by id: those not in the Trash, and those in the
 	 *         Trash or removed, as {@link #countNaming} counts for a Class
 	 */
-	public List<Long> naming(String property) {
-		return jdbc.queryForList("""
-				select p.hd_folderid from hd_searchfolder_property p join ld_folder f on f.ld_id = p.hd_folderid
+	public List<Naming> naming(String property) {
+		return jdbc.query("""
+				select p.hd_folderid, s.hd_docclass, p.hd_values, f.ld_deleted
+				  from hd_searchfolder_property p
+				  join hd_searchfolder s on s.hd_folderid = p.hd_folderid
+				  join ld_folder f on f.ld_id = p.hd_folderid
 				 where p.hd_property = ?
 				 order by p.hd_folderid
-				""", Long.class, property);
+				""", (rs, i) -> new Naming(rs.getLong(1), rs.getString(2), read(rs.getString(3)), rs.getInt(4) != 0),
+				property);
 	}
 
 	/**

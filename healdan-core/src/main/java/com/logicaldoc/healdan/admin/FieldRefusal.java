@@ -42,7 +42,8 @@ public class FieldRefusal extends HealdanRuleException {
 	 *
 	 * @param name the field, as the form names it, such as {@code username}
 	 * @param code why: {@link #REQUIRED}, {@link #TOO_LONG}, {@link #INVALID}, {@link #OUT_OF_RANGE},
-	 *        {@link #TAKEN} or {@link #NOT_EDITABLE}
+	 *        {@link #TAKEN} or {@link #NOT_EDITABLE}, or
+	 *        {@link com.logicaldoc.healdan.profile.NotOffered#CODE} for a value no list offers
 	 * @param message an English sentence that says what's wrong, which the form shows as it is
 	 */
 	public record Field(String name, String code, String message) {

@@ -10,8 +10,11 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,6 +45,7 @@ import com.logicaldoc.healdan.profile.ProfileView.ProfileField;
 import com.logicaldoc.healdan.profile.ProfileView.Source;
 import com.logicaldoc.healdan.profile.PropertyKind;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
+import com.logicaldoc.healdan.searchfolder.RuleCondition;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule.Kind;
 import com.logicaldoc.healdan.security.AclMath;
@@ -538,6 +542,55 @@ public class WorkspaceAdminTest extends AbstractRulesTestCase {
 				"search-folder.rule-changed search-folder %d Standard/Letters/Recent Mail ".formatted(created)
 						+ "{\"days\":{\"before\":\"14\",\"after\":\"30\"},\"docSubclass\":{\"before\":\"Sub1\",\"after\":null}}"),
 				events);
+	}
+
+	@Test
+	public void testTheAuditRecordsTheConditions() throws Exception {
+		CustomProperties properties = CustomProperties.get();
+		String status = properties.add("Status", PropertyKind.LIST, List.of("Open", "Late"), null, admin).name();
+		String amount = properties.add("Amount Due", PropertyKind.NUMBER, null, null, admin).name();
+		String due = properties.add("Due", PropertyKind.DATE, null, null, admin).name();
+		String reference = properties.add("Reference", PropertyKind.TEXT, null, null, admin).name();
+		String paid = properties.add("Paid", PropertyKind.YES_NO, null, null, admin).name();
+		RuleCondition open = new RuleCondition(status, new LinkedHashSet<>(List.of("Open", "Late")), true, null, null,
+				null, null, null);
+		RuleCondition large = new RuleCondition(amount, null, false, null, new BigDecimal("500"), null, null, null);
+		long id = admins.createSearchFolder(letters.getId(), "Unpaid", conditional(30, open), admin);
+
+		// The window goes, and the conditions change
+		assertTrue(admins.changeRule(id, conditional(null, open, large), admin));
+		// The conditions alone
+		assertTrue(admins.changeRule(id, conditional(null,
+				new RuleCondition(due, null, false, null, null, null, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31)),
+				new RuleCondition(reference, null, false, "north", null, null, null, null),
+				new RuleCondition(paid, Set.of("no"), false, null, null, null, null, null),
+				new RuleCondition(amount, null, true, null, null, null, null, null)), admin));
+		// The same again records nothing
+		assertTrue(admins.changeRule(id, conditional(null, large), admin));
+		assertFalse(admins.changeRule(id, conditional(null, new RuleCondition(amount, null, false, null,
+				new BigDecimal("500.00"), null, null, null)), admin));
+		// A window again, and no condition
+		assertTrue(admins.changeRule(id, conditional(7), admin));
+
+		String four = "Due: 2026-01-01 to 2026-01-31; Reference: contains north; Paid: No; Amount Due: no value";
+		List<String> events = events("search-folder.");
+		assertEquals(5, events.size());
+		assertTrue(events.get(0), events.get(0).contains(
+				"{\"conditions\":{\"before\":null,\"after\":\"Status: Open, Late or no value\"},\"days\":"));
+		String changed = "search-folder.rule-changed search-folder %d Standard/Letters/Unpaid ".formatted(id);
+		assertEquals(changed + "{\"conditions\":{\"before\":\"Status: Open, Late or no value\","
+				+ "\"after\":\"Status: Open, Late or no value; Amount Due: at least 500\"},"
+				+ "\"days\":{\"before\":\"30\",\"after\":null}}", events.get(1));
+		assertEquals(changed + "{\"conditions\":{\"before\":\"Status: Open, Late or no value; Amount Due: at least 500\","
+				+ "\"after\":\"%s\"}}".formatted(four), events.get(2));
+		assertEquals(changed + "{\"conditions\":{\"before\":\"%s\",\"after\":\"Amount Due: at least 500\"}}"
+				.formatted(four), events.get(3));
+		assertEquals(changed + "{\"conditions\":{\"before\":\"Amount Due: at least 500\",\"after\":null},"
+				+ "\"days\":{\"before\":null,\"after\":\"7\"}}", events.get(4));
+	}
+
+	private static SearchFolderRule conditional(Integer days, RuleCondition... conditions) {
+		return new SearchFolderRule(0L, days, false, Kind.ALL, null, null, List.of(conditions));
 	}
 
 	@Test

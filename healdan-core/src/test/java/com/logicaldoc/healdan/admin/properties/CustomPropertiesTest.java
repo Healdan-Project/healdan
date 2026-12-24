@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -57,6 +58,11 @@ import com.logicaldoc.healdan.profile.ProfileTemplateLockTestHooks;
 import com.logicaldoc.healdan.profile.ProfileView;
 import com.logicaldoc.healdan.profile.ProfileView.ProfileField;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
+import com.logicaldoc.healdan.searchfolder.RuleCondition;
+import com.logicaldoc.healdan.searchfolder.SearchFolderRule;
+import com.logicaldoc.healdan.searchfolder.SearchFolderRule.Kind;
+import com.logicaldoc.healdan.searchfolder.SearchFolderRuleDAO;
+import com.logicaldoc.healdan.searchfolder.SearchFolderService;
 import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.setting.SettingRules;
@@ -575,7 +581,8 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		assertEquals(("property.changed property Privilege {\"choices\":{\"before\":\"None, Legal Advice, Litigation\","
 				+ "\"after\":\"None, Legal Advice, Disputes\"},\"documents\":{\"before\":null,\"after\":\"2\"},"
 				+ "\"folders\":{\"before\":null,\"after\":\"%d\"},\"inTrash\":{\"before\":null,\"after\":\"1\"},"
-				+ "\"renamed\":{\"before\":\"Litigation\",\"after\":\"Disputes\"}}").formatted(folders),
+				+ "\"renamed\":{\"before\":\"Litigation\",\"after\":\"Disputes\"},"
+				+ "\"searchFolders\":{\"before\":null,\"after\":\"0\"}}").formatted(folders),
 				events().get(1));
 
 		// The Trash's document comes back with the new word
@@ -1541,6 +1548,235 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		assertEquals(1, properties.clearHidden("privilege", null, admin));
 		assertTrue(events().get(events().size() - 1).contains("\"values\":{\"before\":\"1\",\"after\":\"0\"}"));
 		assertEquals(List.of(0L, 1L, 0L), properties.list().stream().map(CustomProperty::hiddenClearable).toList());
+	}
+
+	// Search folders' rules
+
+	@Test
+	public void testRemoveIsRefusedWhileARuleNamesIt() throws Exception {
+		String paid = properties.add("Paid", PropertyKind.YES_NO, null, null, admin).name();
+		Folder unpaid = fx.searchFolder(documents, "Unpaid");
+		Folder trashed = fx.searchFolder(documents, "Old");
+		Folder inTemplate = fx.searchFolder(fx.folder(template, "Accounts"), "To Pay");
+		int recorded = events().size();
+
+		// Each alone keeps it: a matter's, a template's and the Trash's
+		saveRule(unpaid, null, ticks(paid, true));
+		InUse live = assertThrows(InUse.class, () -> properties.remove(paid, admin));
+		assertEquals(new WordUse(0, 0, 1, 0), live.use());
+		assertEquals("Property Paid can't be removed: 1 search folder holds it. Search folders whose rules name it:"
+				+ " Unpaid (%s).".formatted(workspace.getName()), live.getMessage());
+		saveRule(unpaid, null);
+
+		saveRule(inTemplate, null, ticks(paid, true));
+		InUse template = assertThrows(InUse.class, () -> properties.remove(paid, admin));
+		assertEquals(new NamingRules(1, 0,
+				List.of(new NamingRules.Named(inTemplate.getId(), "To Pay", "Standard", false))), template.rules());
+		saveRule(inTemplate, null);
+
+		saveRule(trashed, null, ticks(paid, true));
+		folderDao.deleteTree(trashed.getId(), folderHistory(admin));
+		InUse inTrash = assertThrows(InUse.class, () -> properties.remove(paid, admin));
+		assertEquals(new WordUse(0, 0, 0, 1), inTrash.use());
+		assertEquals("Property Paid can't be removed: 1 item in the Trash holds it. Search folders whose rules name it:"
+				+ " Old (%s, in the Trash).".formatted(workspace.getName()), inTrash.getMessage());
+		assertEquals(recorded, events().size());
+		// The page's figures are of documents and folders alone
+		assertFalse(find(paid).held());
+
+		SearchFolderRuleDAO.get().save(new SearchFolderRule(trashed.getId(), 7, false, Kind.ALL, null, null,
+				List.of()));
+		properties.remove(paid, admin);
+		assertNull(ProfileSchema.get().template().getAttribute(paid));
+	}
+
+	@Test
+	public void testTheRefusalNamesUpToFiveFolders() throws Exception {
+		String paid = properties.add("Paid", PropertyKind.YES_NO, null, null, admin).name();
+		Folder old = fx.searchFolder(documents, "Old");
+		saveRule(old, null, ticks(paid, true));
+		folderDao.deleteTree(old.getId(), folderHistory(admin));
+		for (int i = 1; i <= 6; i++)
+			saveRule(fx.searchFolder(documents, "Unpaid " + i), null, ticks(paid, true));
+
+		InUse refused = assertThrows(InUse.class, () -> properties.remove(paid, admin));
+
+		// Those not in the Trash first; the count is of all
+		assertEquals(List.of("Unpaid 1", "Unpaid 2", "Unpaid 3", "Unpaid 4", "Unpaid 5"),
+				refused.rules().first().stream().map(NamingRules.Named::name).toList());
+		assertEquals(7, refused.rules().count());
+		assertEquals(new WordUse(0, 0, 6, 1), refused.use());
+		assertTrue(refused.getMessage(), refused.getMessage().startsWith("Property Paid can't be removed:"
+				+ " 6 search folders hold it, and 1 item in the Trash. "));
+		assertTrue(refused.getMessage(), refused.getMessage().endsWith("Unpaid 5 (%s) and 2 more."
+				.formatted(workspace.getName())));
+	}
+
+	@Test
+	public void testUntickingTheRulesClassIsRefused() throws Exception {
+		classes("Invoice", "Letter", "Memo");
+		String paid = properties.add("Paid", PropertyKind.YES_NO, null, List.of("Invoice", "Letter"), admin).name();
+		saveRule(search, "Invoice", ticks(paid, true));
+		int recorded = events().size();
+
+		InUse refused = assertThrows(InUse.class,
+				() -> properties.edit(paid, "Paid", null, Optional.of(List.of("Letter", "Memo")), admin));
+
+		assertEquals(new WordUse(0, 0, 1, 0), refused.use());
+		assertEquals("Property Paid can't stop applying to Class Invoice: 1 search folder names it. Search folders whose"
+				+ " rules name it: Recent (%s).".formatted(workspace.getName()), refused.getMessage());
+		assertEquals(List.of("Invoice", "Letter"), PropertyScope.get().classesOf(paid));
+		assertEquals(recorded, events().size());
+		// The Trash's counts too
+		folderDao.deleteTree(search.getId(), folderHistory(admin));
+		assertThrows(InUse.class,
+				() -> properties.edit(paid, "Paid", null, Optional.of(List.of("Letter", "Memo")), admin));
+		// Another Class may go
+		properties.edit(paid, "Paid", null, Optional.of(List.of("Invoice")), admin);
+		assertEquals(List.of("Invoice"), PropertyScope.get().classesOf(paid));
+	}
+
+	@Test
+	public void testLimitingAnEveryClassPropertyIsRefusedForARuleWithNoClass() throws Exception {
+		classes("Invoice", "Letter");
+		String paid = properties.add("Paid", PropertyKind.YES_NO, null, null, admin).name();
+		saveRule(search, null, ticks(paid, true));
+
+		InUse refused = assertThrows(InUse.class, () -> properties.edit(paid, "Paid", null,
+				Optional.of(List.of("Docs", "Invoice", "Letter")), admin));
+
+		assertEquals("Property Paid has to apply to every Class: 1 search folder names it. Search folders whose rules"
+				+ " name it: Recent (%s).".formatted(workspace.getName()), refused.getMessage());
+		assertNull(PropertyScope.get().classesOf(paid));
+		// Its label still changes
+		properties.edit(paid, "Settled", null, null, admin);
+	}
+
+	@Test
+	public void testLimitingItToClassesThatKeepTheRulesClassIsAllowed() throws Exception {
+		classes("Invoice", "Letter");
+		String paid = properties.add("Paid", PropertyKind.YES_NO, null, null, admin).name();
+		saveRule(search, "Invoice", ticks(paid, true));
+
+		assertThrows(InUse.class, () -> properties.edit(paid, "Paid", null, Optional.of(List.of("Letter")), admin));
+		properties.edit(paid, "Paid", null, Optional.of(List.of("Invoice")), admin);
+		assertEquals(List.of("Invoice"), PropertyScope.get().classesOf(paid));
+		properties.edit(paid, "Paid", null, Optional.empty(), admin);
+		assertNull(PropertyScope.get().classesOf(paid));
+	}
+
+	@Test
+	public void testARenamedOptionFollowsIntoConditions() throws Exception {
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, null, admin);
+		properties.add("Second", PropertyKind.LIST, PRIVILEGE, null, admin);
+		Folder trashed = fx.searchFolder(documents, "Old");
+		saveRule(search, null, ticks("privilege", true, "Litigation", "None"), ticks("second", false, "Litigation"));
+		saveRule(trashed, null, ticks("privilege", false, "Litigation"));
+		folderDao.deleteTree(trashed.getId(), folderHistory(admin));
+
+		properties.edit("privilege", "Privilege", List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Legal Advice"),
+				new ChoiceEdit("Litigation", "Disputes")), null, admin);
+
+		assertEquals(List.of(ticks("privilege", true, "Disputes", "None"), ticks("second", false, "Litigation")),
+				conditions(search));
+		assertEquals(List.of(ticks("privilege", false, "Disputes")), conditions(trashed));
+		String event = events().get(events().size() - 1);
+		assertTrue(event, event.contains("\"inTrash\":{\"before\":null,\"after\":\"1\"}"));
+		assertTrue(event, event.contains("\"searchFolders\":{\"before\":null,\"after\":\"1\"}"));
+	}
+
+	@Test
+	public void testARemovedOptionIsRefusedWhileAConditionHoldsIt() throws Exception {
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, null, admin);
+		saveRule(search, null, ticks("privilege", true, "Litigation"));
+
+		InUse refused = assertThrows(InUse.class, () -> properties.edit("privilege", "Privilege",
+				List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Legal Advice")), null, admin));
+		assertEquals(new WordUse(0, 0, 1, 0), refused.use());
+		assertEquals("Choice Litigation of Privilege can't be removed: 1 search folder holds it. Search folders whose"
+				+ " rules name it: Recent (%s).".formatted(workspace.getName()), refused.getMessage());
+		assertEquals(PRIVILEGE, find("privilege").choices());
+
+		// One the condition doesn't hold may go
+		properties.edit("privilege", "Privilege", List.of(ChoiceEdit.keep("Litigation")), null, admin);
+		assertEquals(List.of("Litigation"), find("privilege").choices());
+	}
+
+	/** As a Class renamed is followed (ClassOptionsTest#testARuleSavedBehindARenameEndsWithTheNewWord) */
+	@Test(timeout = 120_000)
+	public void testARuleSavedBehindAnOptionsRenameEndsWithTheNewWord() throws Exception {
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, null, admin);
+
+		behind(() -> properties.edit("privilege", "Privilege", List.of(ChoiceEdit.keep("None"),
+				ChoiceEdit.keep("Legal Advice"), new ChoiceEdit("Litigation", "Disputes")), null, admin), () -> {
+					SearchFolderService.get().update(search.getId(), search.getName(),
+							rule(search, null, ticks("privilege", false, "Litigation")), admin);
+					return null;
+				});
+
+		assertEquals(List.of(ticks("privilege", false, "Disputes")), conditions(search));
+	}
+
+	/** A rule checked against a property that goes before the rule is saved would name one that doesn't exist */
+	@Test(timeout = 120_000)
+	public void testARuleSavedBehindAPropertysRemovalIsRefused() throws Exception {
+		String paid = properties.add("Paid", PropertyKind.YES_NO, null, null, admin).name();
+
+		java.util.concurrent.ExecutionException failed = assertThrows(java.util.concurrent.ExecutionException.class,
+				() -> behind(() -> {
+					properties.remove(paid, admin);
+					return null;
+				}, () -> Transactions.run(new TransactionTemplate(Context.get(PlatformTransactionManager.class)), () -> {
+					// The save's session has the template from before
+					assertNotNull(ProfileSchema.get().template().getAttribute(paid));
+					SearchFolderService.get().update(search.getId(), search.getName(),
+							rule(search, null, ticks(paid, true)), admin);
+					return null;
+				})));
+
+		assertTrue(String.valueOf(failed.getCause()), ruleIn(failed) instanceof FieldRefusal);
+		assertEquals(List.of(), SearchFolderRuleDAO.get().naming(paid));
+	}
+
+	/** Runs the write while the change holds the lists' lock, which it waits for, then lets both end */
+	private void behind(java.util.concurrent.Callable<?> change, java.util.concurrent.Callable<?> write)
+			throws Exception {
+		CountDownLatch held = new CountDownLatch(1);
+		CountDownLatch go = new CountDownLatch(1);
+		CountDownLatch writeWaits = new CountDownLatch(1);
+		CustomProperties.beforeCommit = () -> {
+			held.countDown();
+			await(go);
+		};
+		ListWordsTestHooks.onBusyShare(writeWaits::countDown);
+		Future<?> changing = pool.submit(change);
+		try {
+			assertTrue(held.await(30, TimeUnit.SECONDS));
+			CustomProperties.beforeCommit = null;
+			Future<?> writing = pool.submit(write);
+			assertTrue("The write didn't wait for the change", writeWaits.await(30, TimeUnit.SECONDS));
+			go.countDown();
+			changing.get(60, TimeUnit.SECONDS);
+			writing.get(60, TimeUnit.SECONDS);
+		} finally {
+			go.countDown();
+		}
+	}
+
+	private static SearchFolderRule rule(Folder folder, String docClass, RuleCondition... conditions) {
+		return new SearchFolderRule(folder.getId(), null, false, Kind.ALL, docClass, null, List.of(conditions));
+	}
+
+	private void saveRule(Folder folder, String docClass, RuleCondition... conditions) throws Exception {
+		SearchFolderService.get().update(folder.getId(), folder.getName(), rule(folder, docClass, conditions), admin);
+	}
+
+	private static List<RuleCondition> conditions(Folder folder) {
+		return SearchFolderRuleDAO.get().find(folder.getId()).orElseThrow().conditions();
+	}
+
+	private static RuleCondition ticks(String property, boolean none, String... values) {
+		return new RuleCondition(property, Set.of(values), none, null, null, null, null, null);
 	}
 
 	private List<Long> clearable(String property) throws Exception {

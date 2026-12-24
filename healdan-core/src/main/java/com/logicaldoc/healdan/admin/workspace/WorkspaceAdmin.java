@@ -3,6 +3,7 @@
 
 package com.logicaldoc.healdan.admin.workspace;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Date;
@@ -47,6 +48,7 @@ import com.logicaldoc.healdan.profile.ProfileView.Source;
 import com.logicaldoc.healdan.rules.FilingRules;
 import com.logicaldoc.healdan.rules.StoredRows;
 import com.logicaldoc.healdan.rules.StoredRows.FolderRow;
+import com.logicaldoc.healdan.searchfolder.RuleCondition;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRuleDAO;
 import com.logicaldoc.healdan.searchfolder.SearchFolderService;
@@ -626,7 +628,8 @@ public class WorkspaceAdmin {
 
 	/**
 	 * @return the rule's members that differ, by the contract's names, as text: {@code kind} as {@code all},
-	 *         {@code documents} or {@code emails}
+	 *         {@code documents} or {@code emails}, {@code days} null for no window, and {@code conditions} in words
+	 *         ({@link #conditions}), null for none
 	 */
 	private static Map<String, Change> ruleChanges(SearchFolderRule before, SearchFolderRule after) {
 		Map<String, Change> changes = new HashMap<>();
@@ -636,6 +639,10 @@ public class WorkspaceAdmin {
 		change(changes, "kind", before != null ? kind(before) : null, kind(after));
 		change(changes, "docClass", before != null ? before.docClass() : null, after.docClass());
 		change(changes, "docSubclass", before != null ? before.docSubclass() : null, after.docSubclass());
+		List<RuleCondition> conditions = before != null ? before.conditions() : List.of();
+		// Compared as they are, not by their words
+		if (!conditions.equals(after.conditions()))
+			changes.put("conditions", new Change(conditions(conditions), conditions(after.conditions())));
 		return changes;
 	}
 
@@ -646,6 +653,48 @@ public class WorkspaceAdmin {
 
 	private static String days(SearchFolderRule rule) {
 		return rule.days() != null ? rule.days().toString() : null;
+	}
+
+	/**
+	 * @return the conditions as people read them, by the properties' labels as they are now:
+	 *         {@code Status: Open or no value; Amount: at least 500}; null for none
+	 */
+	private static String conditions(List<RuleCondition> conditions) {
+		if (conditions.isEmpty())
+			return null;
+		Template template = ProfileSchema.get().template();
+		return conditions.stream().map(condition -> {
+			Attribute property = template.getAttribute(condition.property());
+			String label = property == null ? condition.property()
+					: StringUtils.defaultIfBlank(property.getLabel(), condition.property());
+			boolean yesNo = property != null && property.getType() == Attribute.Type.BOOLEAN;
+			return label + ": " + words(condition, yesNo);
+		}).collect(Collectors.joining("; "));
+	}
+
+	private static String words(RuleCondition condition, boolean yesNo) {
+		if (condition.text() != null)
+			return "contains " + condition.text();
+		if (condition.min() != null || condition.max() != null)
+			return range(plain(condition.min()), plain(condition.max()), "at least ", "at most ");
+		if (condition.from() != null || condition.to() != null)
+			return range(Objects.toString(condition.from(), null), Objects.toString(condition.to(), null), "from ",
+					"up to ");
+		String values = condition.values().stream().map(value -> yesNo ? StringUtils.capitalize(value) : value)
+				.collect(Collectors.joining(", "));
+		if (!condition.none())
+			return values;
+		return values.isEmpty() ? "no value" : values + " or no value";
+	}
+
+	private static String range(String least, String most, String from, String upTo) {
+		if (least == null)
+			return upTo + most;
+		return most == null ? from + least : least + " to " + most;
+	}
+
+	private static String plain(BigDecimal number) {
+		return number != null ? number.toPlainString() : null;
 	}
 
 	private static String kind(SearchFolderRule rule) {

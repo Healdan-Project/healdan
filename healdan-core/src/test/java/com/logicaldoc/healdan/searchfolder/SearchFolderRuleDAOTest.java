@@ -31,6 +31,7 @@ import com.logicaldoc.healdan.db.HealdanMigrator;
 import com.logicaldoc.healdan.db.MigrationTestSupport;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule.Kind;
+import com.logicaldoc.healdan.searchfolder.SearchFolderRuleDAO.Naming;
 import com.logicaldoc.healdan.trash.TrashDestroyer;
 import com.logicaldoc.healdan.trash.TrashMember;
 import com.logicaldoc.healdan.trash.TrashRemoval;
@@ -150,8 +151,10 @@ public class SearchFolderRuleDAOTest extends AbstractRulesTestCase {
 		folderDao.deleteTree(trashed.getId(), folderHistory(admin));
 		destroy(destroyed);
 
-		assertEquals(List.of(search.getId(), trashed.getId(), inTemplate.getId()), rules.naming("status"));
-		assertEquals(List.of(another.getId()), rules.naming("office"));
+		assertEquals(List.of(search.getId(), trashed.getId(), inTemplate.getId()),
+				rules.naming("status").stream().map(Naming::folderId).toList());
+		assertEquals(List.of(false, true, false), rules.naming("status").stream().map(Naming::inTrash).toList());
+		assertEquals(List.of(another.getId()), rules.naming("office").stream().map(Naming::folderId).toList());
 		assertEquals(List.of(), rules.naming("stat"));
 	}
 
