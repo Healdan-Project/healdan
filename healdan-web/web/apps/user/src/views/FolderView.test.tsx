@@ -680,6 +680,18 @@ describe('FolderView', () => {
       await findRow(/Letter from Dunmere Pryce/)
       await waitFor(() => expect(count()).toBe('7 of the newest 1,000'))
     })
+
+    it("still says the list was cut when how many the newest are can't be had", async () => {
+      await renderApp(
+        '/folders/112?type=pdf',
+        routes({
+          'GET /v1/folders/112': finder,
+          [lists]: ({ query }: { query?: Record<string, unknown> }) => (query?.type ? children(seven, { more: true }) : problem(500, 'server-error')),
+        }),
+      )
+      await findRow(/Letter from Dunmere Pryce/)
+      await waitFor(() => expect(count()).toBe('7 of the newest documents'))
+    })
   })
 
   describe("a search folder's custom properties", () => {

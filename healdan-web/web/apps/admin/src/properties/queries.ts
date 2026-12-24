@@ -83,9 +83,6 @@ interface Holders {
   searchFolderNames?: A['NamedSearchFolder'][]
 }
 
-/** The most search folders an `in-use` refusal names */
-const NAMED_MOST = 5
-
 const count = (value: unknown) => (typeof value === 'number' && value > 0 ? value : 0)
 
 /**
@@ -110,11 +107,11 @@ export function inUseOf(error: unknown, name: string, change: 'removal' | 'class
     .map(([key, n]) => plural(key, n))
   if (parts.length === 0) return error
   const message = t(change === 'classes' ? 'admin.settings.properties.property.classesInUse' : 'admin.settings.properties.inUse', { name, holders: inWords(parts) })
-  return { code: 'in-use', message: [message, ...namedBy(holders)].join(' ') }
+  return { code: 'in-use', message: [message, ...namedBy(holders, change)].join(' ') }
 }
 
 /** The sentence that names the search folders, if any are named; how many there are in all is in the one before it */
-function namedBy({ searchFolderNames: named = [], searchFolders, inTrash }: Holders): string[] {
+function namedBy({ searchFolderNames: named = [], searchFolders, inTrash }: Holders, change: 'removal' | 'classes'): string[] {
   if (named.length === 0) return []
   const names = named
     .map((one) => {
@@ -122,9 +119,10 @@ function namedBy({ searchFolderNames: named = [], searchFolders, inTrash }: Hold
       return where === '' ? one.name : t('admin.settings.properties.named', { name: one.name, where })
     })
     .join(', ')
-  // The Trash's count takes in documents and folders too, so past five it's only known that there may be more
-  const more = named.length === NAMED_MOST && count(searchFolders) + count(inTrash) > NAMED_MOST
-  return [more ? t('admin.settings.properties.namedByFirst', { n: named.length, names }) : t('admin.settings.properties.namedBy', { names })]
+  // A removal's count of the Trash takes in documents and folders, so only the search folders outside it, which are named
+  // first, are sure to be more than those named. A change of the Classes counts search folders alone.
+  const known = count(searchFolders) + (change === 'classes' ? count(inTrash) : 0)
+  return [known > named.length ? t('admin.settings.properties.namedByFirst', { n: named.length, names }) : t('admin.settings.properties.namedBy', { names })]
 }
 
 /** A custom property's kind, as the page names it */

@@ -7,12 +7,14 @@ import styles from './views.module.css'
 
 /**
  * What a list's count says: all its documents, some of them once filters leave some out, "more than" a floor, or the
- * Trash's items, which are folders and documents. With `more`, a search folder's, they are the newest of more.
+ * Trash's items, which are folders and documents. With `more`, a search folder's, they are the newest of more; and
+ * `ofNewest` is how many of those pass the filters, when how many there are can't be had.
  */
-export type ListCount = { documents: number; of?: number; more?: boolean } | { atLeast: number } | { items: number }
+export type ListCount = { documents: number; of?: number; more?: boolean } | { ofNewest: number } | { atLeast: number } | { items: number }
 
 export function countText(count: ListCount): string {
   if ('atLeast' in count) return plural('documentsMoreThan', count.atLeast)
+  if ('ofNewest' in count) return t('list.count.ofNewestCut', { count: formatCount(count.ofNewest) })
   if ('items' in count) return plural('trash.items', count.items)
   if (count.more) {
     if (count.of === undefined) return t('list.count.newestOf', { count: formatCount(count.documents) })

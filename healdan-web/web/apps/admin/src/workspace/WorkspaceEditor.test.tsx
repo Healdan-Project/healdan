@@ -917,6 +917,43 @@ describe("A search folder's rule", () => {
       expect(within(rule).queryByRole('alert')).toBeNull()
     })
 
+    it('keeps a changed Class and what was typed when the server refuses a condition that stayed, and saves once it is mended', async () => {
+      const { ApiError } = await import('@healdan/api')
+      const detail = "Late isn't in Status's list any more. Choose another."
+      const refused = new ApiError(422, 'validation', 'No.', { code: 'validation', fields: [{ field: 'rule.conditions[1].values', code: 'not-an-option', detail }] })
+      const saved = ruleWith({ docClass: 'Correspondence', conditions: [{ ...reference, text: 'northgate' }, { ...status, values: ['Open'] }] })
+      let saves = 0
+      const { rule, save, sent, condition } = await openRule(ruleWith({ docClass: 'Evidence', conditions: [exhibit, reference, status] }), {
+        [PATCH]: () => (++saves === 1 ? refused : { id: 119, name: 'My Recent Docs Here', rule: saved }),
+      })
+      const docClass = () => (within(rule).getByRole('combobox', { name: 'Class' }) as HTMLSelectElement).value
+      await userEvent.type(within(condition('Reference')).getByRole('textbox'), 'gate')
+      await userEvent.selectOptions(within(rule).getByRole('combobox', { name: 'Class' }), 'Correspondence')
+      const question = await screen.findByRole('alertdialog', { name: 'Change the Class?' })
+      await userEvent.click(within(question).getByRole('button', { name: 'Change Class' }))
+      await waitFor(() => expect(within(rule).queryByRole('group', { name: 'Exhibit No Condition' })).toBeNull())
+      await userEvent.click(save)
+
+      // The second of the conditions as they were sent, the dropped one no longer among them
+      expect((await within(condition('Status')).findByRole('alert')).textContent).toBe(detail)
+      expect(within(rule).getAllByRole('alert')).toHaveLength(1)
+      expect(docClass()).toBe('Correspondence')
+      expect(within(rule).queryByRole('group', { name: 'Exhibit No Condition' })).toBeNull()
+      expect((within(condition('Reference')).getByRole('textbox') as HTMLInputElement).value).toBe('northgate')
+      expect((within(condition('Status')).getByRole('checkbox', { name: 'Late' }) as HTMLInputElement).checked).toBe(true)
+
+      await userEvent.click(within(condition('Status')).getByRole('checkbox', { name: 'Late' }))
+      expect(within(rule).queryByRole('alert')).toBeNull()
+      await userEvent.click(save)
+      await waitFor(() => expect(sent()).toHaveLength(2))
+      const text = { property: 'p.reference', text: 'northgate' }
+      expect(sent().map((one) => [one.docClass, one.conditions])).toEqual([
+        ['Correspondence', [text, { property: 'p.status', values: ['Late', 'Open'], none: true }]],
+        ['Correspondence', [text, { property: 'p.status', values: ['Open'], none: true }]],
+      ])
+      await waitFor(() => expect(isDisabled(save)).toBe(true))
+    })
+
     it('says a refusal that names no condition above Save, as before', async () => {
       const { rule, save, condition } = await openRule(ruleWith({ conditions: [reference] }), { [PATCH]: problem(409, 'refused', 'The rule was refused, for a reason.') })
       await userEvent.type(within(condition('Reference')).getByRole('textbox'), 'gate')

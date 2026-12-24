@@ -687,6 +687,27 @@ describe('Settings > Properties: the Classes a property applies to', () => {
     )
   })
 
+  it('says the first five only where more search folders than those five are known to hold it back', async () => {
+    const live = [unpaid, ...['A', 'B', 'C', 'D'].map((name, i) => ({ id: 60 + i, name, in: 'Litigation', trash: false }))]
+    const all = 'Unpaid (1001.1 – Charter Dispute), A (Litigation), B (Litigation), C (Litigation), D (Litigation)'
+    const removal = async (names: A['NamedSearchFolder'][], counts: { searchFolders?: number; inTrash?: number }) => {
+      const { inUseOf } = await import('../properties/queries')
+      return (inUseOf(await namedIn(names, counts), 'Paid') as { message: string }).message
+    }
+    const classes = async (counts: { searchFolders?: number; inTrash?: number }) => {
+      const { inUseOf } = await import('../properties/queries')
+      return (inUseOf(await namedIn(live, counts), 'Paid', 'classes') as { message: string }).message
+    }
+
+    // Exactly five, and what's in the Trash is documents and folders as far as anyone can tell
+    expect(await removal(live, { searchFolders: 5 })).toContain(`: 5 search folders. Search folders whose rules name it: ${all}.`)
+    expect(await removal(live, { searchFolders: 5, inTrash: 2 })).toContain(`: 5 search folders and 2 items in the Trash. Search folders whose rules name it: ${all}.`)
+    expect(await removal(live, { searchFolders: 6 })).toContain(`The first 5 search folders whose rules name it: ${all}.`)
+    // A change of the Classes counts search folders alone, in the Trash too
+    expect(await classes({ searchFolders: 5 })).toContain(` Search folders whose rules name it: ${all}.`)
+    expect(await classes({ searchFolders: 5, inTrash: 1 })).toContain(`The first 5 search folders whose rules name it: ${all}.`)
+  })
+
   it("says either when an Edit took away both a choice and a Class", async () => {
     const page = propertiesPage()
     Object.assign(page.custom[1]!, { classes: ['Agreements', 'Docs'], heldByClass: {}, choices: [propertiesChoice('None'), propertiesChoice('Legal Advice')] })

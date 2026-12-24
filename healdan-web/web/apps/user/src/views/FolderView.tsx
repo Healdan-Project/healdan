@@ -261,13 +261,16 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
 
 /**
  * What the count says: all the documents, or, with filters in use, how many pass of how many there are. Where a search
- * folder has more than it lists, those are the newest.
+ * folder has more than it lists, those are the newest, which the count says even when it can't say how many they are.
  */
 function countOf({ documents, more }: Pick<Listing, 'documents' | 'more'>, filtered: boolean, unfiltered: { data?: number; isError: boolean }): ListCount | undefined {
   if (documents === undefined) return undefined
   if (!filtered) return { documents, more }
   // Nothing says "3 of ?" while the other count comes; if it never does, the count is the filtered one alone
-  if (unfiltered.data === undefined) return unfiltered.isError ? { documents } : undefined
+  if (unfiltered.data === undefined) {
+    if (!unfiltered.isError) return undefined
+    return more ? { ofNewest: documents } : { documents }
+  }
   return { documents, of: unfiltered.data, more }
 }
 
