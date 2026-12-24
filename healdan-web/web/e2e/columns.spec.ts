@@ -207,6 +207,27 @@ test('resizes a column by its edge and by keys, and keeps it after a reload', as
   await expect.poll(() => widths(page)).toEqual(left)
 })
 
+test("the last heading's edge is its inner half, and a click beside it sorts", async ({ page }) => {
+  await openRecent(page)
+  // The last heading's edge has no next heading to lie over, so it is the 12 pixels inside its own end (or inside where the
+  // Columns button begins): the whole 24 took the middle of a narrow last heading's name
+  const lastUsed = heading(page, 'Last Used')
+  expect((await shown(page)).at(-1)).toBe('lastUsed')
+  const at = (await lastUsed.boundingBox())!
+  const box = (await edgeOf(lastUsed).boundingBox())!
+  expect(box.width).toBe(12)
+  expect(box.x).toBeGreaterThanOrEqual(at.x)
+  expect(box.x + box.width).toBeLessThanOrEqual(at.x + at.width + 1)
+  // Six pixels before the edge, which the edge used to cover, a click sorts: the list's own order, newest first, turns round
+  await expect(lastUsed).toHaveAttribute('aria-sort', 'descending')
+  await page.mouse.click(box.x - 6, box.y + box.height / 2)
+  await expect(lastUsed).toHaveAttribute('aria-sort', 'ascending')
+  await expect(edgeOf(lastUsed)).not.toHaveAttribute('data-resizing', 'true')
+  // On the edge itself a click still doesn't sort
+  await page.mouse.click(box.x + 6, box.y + box.height / 2)
+  await expect(lastUsed).toHaveAttribute('aria-sort', 'ascending')
+})
+
 test('adds Client from the Columns panel and moves it by drag and by Move Left', async ({ page }) => {
   await openRecent(page)
   const defaults = ['title', 'docNumber', 'version', 'matter', 'author', 'edited', 'lastUsed']

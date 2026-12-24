@@ -536,6 +536,8 @@ describe('Table resizing', () => {
     }
     // jsdom lays nothing out, so the rules are read: the target is 24 pixels, centred on the edge, with the accent's line on it
     expect(tableCss).toMatch(/\.resizer \{[^}]*inset-inline-end: -12px;[^}]*width: 24px;[^}]*cursor: col-resize/)
+    // The last heading's lies inside it, and is the inner half alone, so it leaves a narrow heading's name to its sort
+    expect(tableCss).toMatch(/\.resizer\[data-last\] \{\s*inset-inline-end: 0;\s*width: 12px;\s*\}/)
     expect(tableCss).toMatch(/\.resizer\[data-hovered\]::before,\s*\.resizer\[data-resizing\]::before \{[^}]*background: var\(--hd-accent-fill\)/)
     expect(tableCss).toMatch(/\.resizer::before \{[^}]*width: 2px/)
   })
