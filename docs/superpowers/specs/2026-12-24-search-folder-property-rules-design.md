@@ -70,6 +70,10 @@ A rule has zero to ten conditions. Each names one custom property, once, and has
 None means the document has no value of the property that applies to it. A document must meet every condition. A
 condition with nothing chosen is refused.
 
+None on a Text, Number or Date property is new with rules (the owner, after the builder's check): the filter rows of a
+folder and a search offer it for List, Person and Yes/No only, and stay so. For those three kinds a condition is either
+None or a text or range, not both.
+
 ### 4.3 Which Properties
 
 The properties a rule may name are those its Class offers: `PropertyScope.offeredFor` of the rule's Class, which is the
@@ -78,8 +82,21 @@ judged against the document's own Class as a filter's is, so a value hidden on a
 
 ### 4.4 The Default Class
 
-A rule whose Class is the Default Class also matches a document with no Class stored, through `PropertyScope`, and the
-Class is compared as `FolderListing` compares it. A rule with a Subclass is as today.
+A rule whose Class is the Default Class also matches a document with no Class stored, through `PropertyScope`. The
+stored word is still compared trimmed, as rules compare it today, so no existing rule loses a document. This is the one
+change to the rules that exist: one naming the Default Class gains the matter's documents that have no Class. A rule
+with a Subclass is as today.
+
+### 4.5 Order, and the Limit
+
+The list is newest change first, with or without a window: by the document's latest change event, the events the window
+counts, and by its Edit Date where it has none. With no window the rule therefore still reads the history, for the order
+alone.
+
+The limit of 1,000 stays, taken after the rule, the read rule and the publishing check, so the list is the newest 1,000
+that match. When more match, the folder's answer says so, and the User app's list says it shows the newest 1,000 of
+more, where it shows its count (the owner, after the builder's check). The documents are read in order, in batches, and
+the reading stops once the limit is passed, so a large matter isn't loaded whole on each page.
 
 ## 5. Keeping a Rule Whole
 
@@ -87,9 +104,14 @@ Class is compared as `FolderListing` compares it. A rule with a Subclass is as t
   List value the property doesn't have, a Person who doesn't exist, an eleventh condition, or a property twice.
 - **Removing a property** is refused while a rule names it, as it is while a document holds a value of it. The refusal
   says how many search folders name it, and names up to five with their matters or templates.
-- **Unticking a Class** in a property's **Applies To**, or setting it to No Class, is refused the same way while a rule of
-  that Class names the property; so is limiting a property of every Class to Classes that leave out a naming rule's
-  Class, or that leave out every Class when the naming rule has none.
+- **Unticking a Class** in a property's **Applies To** is refused the same way while a rule of that Class names the
+  property; so is limiting a property of every Class to Classes that leave out a naming rule's Class, or limiting it at
+  all when a naming rule has no Class. A property's last Class can't be unticked, and a Class a rule names can't be
+  removed, as today.
+- **A search folder in the Trash** counts: its rule blocks these changes until it is destroyed or restored, as it
+  already blocks removing its Class, and the refusal says it is in the Trash.
+- **A rule that names a property it isn't offered**, which these refusals should make impossible, lists nothing and is
+  logged. A condition is never skipped.
 - **A List option** renamed is renamed in the conditions that hold it, as it is on documents. One removed is refused
   while a condition holds it, as it is while a document does.
 - **A Class renamed** needs nothing new: a rule's conditions go by its Class, which already follows the rename.
@@ -105,17 +127,21 @@ The rule's form in the Workspace Editor (`workspace/SearchFolderPanel`) and in N
 - **Only Changes by Whoever Opens It:** disabled, and unticked, with At Any Time.
 - **Kind, Class, Subclass:** as today.
 - **Properties:** one row per condition, each with the property's label, its control by kind as the User app's filter rows
-  draw it (ticks with None; a text box; a least and a most; a first and a last day), and a button that removes it. Below,
+  draw it (ticks with None; a text box; a least and a most; a first and a last day), and a button that removes it. A
+  Text, Number or Date row also has **Has No Value**, which takes the place of its text or range. A List's ticks are
+  the property's options and a Person's are picked by name, as a form has no counts to draw them from. Below,
   **Add a Condition** lists the offered properties not yet named; with ten conditions it is disabled and says why. A line
   says a document has to meet every condition, and which properties are offered.
 - **Changing the Class** when a condition's property isn't offered by the new one asks first, naming the conditions it
   will drop.
 - The form's note says what the rule lists, with and without a window.
 - Problems are said before Save; the server's refusal is shown beside the condition it names.
-- The controls a filter row and a condition share are shared code in `@healdan/ui` or `@healdan/shell`, not a copy.
+- The controls and the validation a filter row and a condition share are shared code in `@healdan/ui` or
+  `@healdan/shell`, not a copy. The rows themselves aren't shared: a filter row draws counts and sends as it's typed, and
+  a condition waits for Save.
 
-The User app is unchanged, apart from its manual: a search folder's list, columns, sort and Filters panel are as #446
-left them.
+The User app changes in one place: a search folder's list says when it shows the newest 1,000 of more (§4.5). Its
+columns, sort and Filters panel are as #446 left them.
 
 ## 7. Approaches
 
@@ -131,7 +157,7 @@ left them.
 
 ## 8. The Server
 
-- **Flyway `V20`:** `hd_searchfolder_property` (the search folder's id, the property's internal name, and the condition's
+- **Flyway `V20`**, with `HealdanMigratorTest` and `PostgresMigrationsTest` brought up to it: `hd_searchfolder_property` (the search folder's id, the property's internal name, and the condition's
   values), keyed by folder and property; and `hd_searchfolder.hd_days` allowed to hold no window.
 - **`searchfolder`:** `SearchFolderRule` gains `conditions` and an optional `days`; the DAO reads, saves, copies and
   deletes them with the rule; `SearchFolderService` validates (§5) and evaluates (§4).
@@ -141,23 +167,25 @@ left them.
 - **API (`openapi-admin.yaml`):** `SearchFolderRule.days` may be null; `conditions` is an array of
   `{ property, values?, none?, text?, min?, max?, from?, to? }`, `property` a column id (`p.<name>`). An answer always
   carries `conditions`; a request without it means none. Refusals keep the route's codes: `422` naming
-  `rule.conditions[i]` and its field, `409 refused` for `onlyMine` without `days`. The property routes' refusals gain the
-  search folders' count and names.
+  `rule.conditions[i]` and its field, `409 refused` for `onlyMine` without `days`. The property routes' refusals stay
+  `409 in-use` with their count of search folders, and gain up to five names. An answer's Person values carry the
+  display name with the username. The folder route's answer for a search folder gains the flag of §4.5.
 - **Audit:** `WorkspaceAdmin` records a change to the conditions and to the window as it records the other fields.
-- The limit of 1,000 stays, applied after the rule, the read rule and the publishing check, as today.
+- The limit of 1,000 is taken as §4.5 says, in `FolderResource`'s reading of a search folder's documents.
 
 ## 9. Tests
 
 - Core: each form of condition; None; a hidden value never meets a condition; a rule with no window, with and without
   conditions; `onlyMine` without `days` refused; the Default Class and a blank Class; ten and eleven conditions; a
   condition for a property the Class doesn't offer; copy to a new matter; destroy; each refusal of §5; a List option
-  renamed; a matter with more than 1,000 matching documents still lists the newest 1,000 that match.
+  renamed; a matter with more than 1,000 matching documents lists the newest 1,000 that match and says there are more; None
+  on a Text, a Number and a Date; a search folder in the Trash blocks the changes.
 - API: the rule's JSON both ways, existing rules without `conditions`, each refusal's code and field, the audit, the
   contract tests.
 - Web (Admin): the form's choices, each control, Add a Condition and its limit, the Class change's question, the
   server's refusal shown beside its condition.
 - Browser: one test: an admin gives a matter's search folder a condition and no window, and a person opening it in the
-  User app sees the documents that meet it and not the others; removing the property is refused and names the folder.
+  User app sees the documents that meet it and not the others; unticking the Class from the property is refused and names the folder.
 
 ## 10. Docs
 
@@ -173,6 +201,18 @@ left them.
 
 - The table's columns for a condition's values, and whether no window is a null or a zero in `hd_days`.
 - How `FolderListing`'s property SQL is shared.
-- The order with no window: the document's date nearest to "last change" that the history query's order agrees with.
 - Which package holds the controls the filter rows and the conditions share.
-- The wording of the refusals and the form's note.
+- The wording of the refusals, the form's note and the list's line.
+- The name and place of the flag in the folder route's answer.
+
+## 12. Calls Made After the Builder's Check
+
+- The Class is still compared trimmed (§4.4); the first draft said as `FolderListing` does, which would have cost
+  existing rules documents.
+- The order with no window is by the latest change event, then Edit Date (§4.5); the first draft left it to the builder
+  and said the query wouldn't read the history.
+- A search folder in the Trash blocks the changes of §5, as it already blocks removing its Class.
+- A named property that isn't offered lists nothing (§5).
+- The documents are read in batches up to the limit (§4.5): today every match is loaded before the cut.
+- The browser test proves the refusal by unticking the Class, as the Admin app hides Remove while a document holds a
+  value.
