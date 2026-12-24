@@ -116,12 +116,14 @@ export interface SelectFieldProps extends FieldProps {
   labelHidden?: boolean
   /** For moving focus to the list, as when what had it goes */
   ref?: Ref<HTMLSelectElement>
+  /** Greyed out and taking nothing, as when there's nothing to pick: `description` says why */
+  disabled?: boolean
   /** A line under the list that says more of it, which a screen reader reads after its name, as a text field's does */
   description?: string
 }
 
 /** A pick from a list: it offers only its options, and `empty` if the field may have none. */
-export function SelectField({ label, value, onChange, options, empty, required, error, labelHidden = false, ref, description }: SelectFieldProps) {
+export function SelectField({ label, value, onChange, options, empty, required, error, labelHidden = false, ref, disabled, description }: SelectFieldProps) {
   const id = useId()
   const descriptionId = `${id}-description`
   const errorId = `${id}-error`
@@ -140,6 +142,7 @@ export function SelectField({ label, value, onChange, options, empty, required, 
         className={styles.input}
         value={value}
         required={required}
+        disabled={disabled}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy || undefined}
         onChange={(event) => onChange(event.target.value)}

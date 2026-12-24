@@ -30,6 +30,8 @@ export const workspaceKeys = {
   /** Every search folder's rule */
   searchFolders: ['admin', 'search-folders'] as const,
   searchFolder: (id: number) => ['admin', 'search-folders', id] as const,
+  /** Every custom property a search folder's rule can name, whatever its Classes */
+  propertyColumns: ['admin', 'property-columns'] as const,
   /** What a folder holds, through the public route a delete's question uses */
   contents: (id: number) => ['folders', id, 'contents'] as const,
 }
@@ -75,6 +77,20 @@ export function useFolderAccess(id: number) {
 
 export function useFolderProperties(id: number, enabled = true) {
   return useRead<A['FolderProperties']>(workspaceKeys.properties(id), apiPath`/v1/admin/folders/${id}/properties`, enabled)
+}
+
+/**
+ * Every custom property a search folder's rule can name, with its Classes, in the profile's order, through the public
+ * route, which leaves out those that are hidden or of No Class; a List's options are in useFolderProperties
+ */
+export function usePropertyColumns(enabled = true) {
+  const api = useApi()
+  return useQuery({
+    queryKey: workspaceKeys.propertyColumns,
+    queryFn: ({ signal }) => api.get<components['schemas']['OfferedPropertyColumns']>('/v1/properties/columns', { all: true }, { signal }),
+    enabled,
+    meta: ASK_ON_RETURN,
+  })
 }
 
 export function useSearchFolder(id: number) {

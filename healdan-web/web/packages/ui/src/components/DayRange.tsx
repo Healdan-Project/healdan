@@ -41,13 +41,13 @@ export function useDayRange({ from, to }: Days, send: (days: Days) => void, onCl
   return { draft, change }
 }
 
-/** From and To, one above the other, with what is wrong with the range under To. */
-export function DayRange({ draft, change }: ReturnType<typeof useDayRange>) {
-  const reversed = Boolean(draft.from && draft.to && draft.from > draft.to)
+/** From and To, one above the other, with what is wrong with the range under To, but not while it's greyed out. */
+export function DayRange({ draft, change, isDisabled }: ReturnType<typeof useDayRange> & { isDisabled?: boolean }) {
+  const reversed = !isDisabled && Boolean(draft.from && draft.to && draft.from > draft.to)
   return (
     <div className={styles.dayRange}>
-      <DatePicker label={t('filters.date.from')} value={draft.from} onChange={(from) => change({ ...draft, from })} />
-      <DatePicker label={t('filters.date.to')} value={draft.to} error={reversed ? t('filters.date.reversed') : undefined} onChange={(to) => change({ ...draft, to })} />
+      <DatePicker label={t('filters.date.from')} value={draft.from} isDisabled={isDisabled} onChange={(from) => change({ ...draft, from })} />
+      <DatePicker label={t('filters.date.to')} value={draft.to} isDisabled={isDisabled} error={reversed ? t('filters.date.reversed') : undefined} onChange={(to) => change({ ...draft, to })} />
     </div>
   )
 }

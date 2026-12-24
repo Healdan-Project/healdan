@@ -257,6 +257,7 @@ describe('Settings > Properties: Classes and Subclasses', () => {
       folders: 1,
       searchFolders: 0,
       inTrash: 2,
+      searchFolderNames: [],
     })
     const { api } = await openProperties('/settings/properties', { 'DELETE /v1/admin/properties/classes': holders })
     const reads = api.callsTo('GET /v1/admin/properties').length
@@ -650,6 +651,53 @@ describe('Settings > Properties: the Classes a property applies to', () => {
     await userEvent.click(within(again).getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Remove Invoice No?' })).toBeNull())
     expect(api.callsTo('DELETE /v1/admin/properties/custom')).toHaveLength(2)
+  })
+
+  /** The `in-use` a search folder's rule gives, over its counts */
+  async function namedIn(names: A['NamedSearchFolder'][], counts: { searchFolders?: number; inTrash?: number }) {
+    const { ApiError } = await import('@healdan/api')
+    return new ApiError(409, 'in-use', 'Held.', { code: 'in-use', documents: 0, folders: 0, searchFolders: 0, inTrash: 0, ...counts, searchFolderNames: names })
+  }
+  const unpaid = { id: 56, name: 'Unpaid', in: '1001.1 – Charter Dispute', trash: false }
+
+  it('names the search folders whose rules hold an Applies To change back, what was ticked kept', async () => {
+    const { api } = await openCustom(invoices(['Agreements', 'Docs']), {
+      'PUT /v1/admin/properties/custom': await namedIn([unpaid, { id: 57, name: 'Late', in: 'Litigation', trash: true }, { id: 58, name: 'Old', in: null, trash: true }, { id: 59, name: 'Lost', in: null, trash: false }], { searchFolders: 2, inTrash: 2 }),
+    })
+    const reads = api.callsTo('GET /v1/admin/properties').length
+    const dialog = await edit()
+    await tick(dialog, 'Docs')
+    await userEvent.click(save(dialog))
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(
+      "The rules of search folders name Invoice No where it would stop applying, so nothing was saved: 2 search folders and 2 items in the Trash. Search folders whose rules name it: Unpaid (1001.1 – Charter Dispute), Late (Litigation, in the Trash), Old (in the Trash), Lost.",
+    )
+    expect((within(dialog).getByRole('checkbox', { name: 'Docs' }) as HTMLInputElement).checked).toBe(false)
+    await waitFor(() => expect(api.callsTo('GET /v1/admin/properties').length).toBeGreaterThan(reads))
+  })
+
+  it('names five of the search folders that hold a removal back, and how many there are in all', async () => {
+    const names = [unpaid, ...['A', 'B', 'C', 'D'].map((name, i) => ({ id: 60 + i, name, in: 'Litigation', trash: false }))]
+    await openCustom(invoices(null), { 'DELETE /v1/admin/properties/custom': await namedIn(names, { searchFolders: 7 }) })
+    const dialog = await edit()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove Property…' }))
+    const question = await screen.findByRole('alertdialog', { name: 'Remove Invoice No?' })
+    await userEvent.click(within(question).getByRole('button', { name: 'Remove' }))
+    expect((await within(question).findByRole('alert')).textContent).toBe(
+      "Something holds Invoice No now, so it wasn't removed: 7 search folders. The first 5 search folders whose rules name it: Unpaid (1001.1 – Charter Dispute), A (Litigation), B (Litigation), C (Litigation), D (Litigation).",
+    )
+  })
+
+  it("says either when an Edit took away both a choice and a Class", async () => {
+    const page = propertiesPage()
+    Object.assign(page.custom[1]!, { classes: ['Agreements', 'Docs'], heldByClass: {}, choices: [propertiesChoice('None'), propertiesChoice('Legal Advice')] })
+    await openCustom(page, { 'PUT /v1/admin/properties/custom': await namedIn([unpaid], { searchFolders: 1 }) })
+    const dialog = await edit('Privilege')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove None' }))
+    await tick(dialog, 'Docs')
+    await userEvent.click(save(dialog))
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(
+      "Something holds a choice or a Class you removed now, so it wasn't removed: 1 search folder. Search folders whose rules name it: Unpaid (1001.1 – Charter Dispute).",
+    )
   })
 
   /** Privilege of Docs alone, two of its choices held hidden by Correspondence */

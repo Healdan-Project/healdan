@@ -152,8 +152,11 @@ export function PropertyDialog({ property, classes, onClose, onRemove }: Propert
       onClose()
     } catch (error) {
       if (editing && error instanceof ApiError && error.code === 'in-use') {
-        // An Edit is refused as in use only for a choice it removed that something holds now: named when it's the one
-        setFailure(inUseOf(error, removed.length === 1 ? removed[0]! : t('admin.settings.properties.property.aRemovedChoice')))
+        // An Edit is refused as in use for a choice it removed that something holds now, named when it's the one, or for
+        // a Class it took the property from that a search folder's rule needs; the answer doesn't say which of the two
+        if (removed.length === 0) setFailure(inUseOf(error, property.label, 'classes'))
+        else if (appliesChanged) setFailure(inUseOf(error, t('admin.settings.properties.property.aRemovedChoiceOrClass')))
+        else setFailure(inUseOf(error, removed.length === 1 ? removed[0]! : t('admin.settings.properties.property.aRemovedChoice')))
         // Read again, so what's held now shows; what was typed is kept
         await queryClient.refetchQueries({ queryKey: propertiesKeys.page, exact: true }).catch(() => undefined)
       } else setFailure(inUseOf(error, label.trim()))

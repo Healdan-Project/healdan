@@ -34,4 +34,8 @@ it('DayRange says under To that the range ends before it starts', () => {
   expect(screen.queryByText('The end date is before the start date.')).toBeNull()
   rerender(<DayRange draft={{ from: '2026-03-10', to: '2026-03-01' }} change={() => {}} />)
   expect(screen.getByText('The end date is before the start date.')).toBeTruthy()
+  // Greyed out, as where something else stands in for the range, it takes nothing and says nothing of it
+  rerender(<DayRange draft={{ from: '2026-03-10', to: '2026-03-01' }} change={() => {}} isDisabled />)
+  expect(screen.queryByText('The end date is before the start date.')).toBeNull()
+  expect(screen.getAllByRole('spinbutton').every((one) => one.getAttribute('aria-disabled') === 'true')).toBe(true)
 })

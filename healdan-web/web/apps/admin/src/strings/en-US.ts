@@ -394,9 +394,13 @@ export const adminEnUS = {
 
   // A search folder's rule (spec 8.4)
   'admin.searchFolder.title': 'Rule',
+  'admin.searchFolder.changed': 'Changed',
+  'admin.searchFolder.anyTime': 'At Any Time',
+  'admin.searchFolder.withinDays': 'Within a Number of Days',
   'admin.searchFolder.days': 'Changed Within (Days)',
   'admin.searchFolder.daysInvalid': 'The days have to be a whole number, 1 or more.',
   'admin.searchFolder.onlyMine': 'Only Changes by Whoever Opens It',
+  'admin.searchFolder.onlyMineNeedsDays': 'It counts changes within a number of days, so it needs one.',
   'admin.searchFolder.kind': 'Kind',
   'admin.searchFolder.kind.all': 'Everything',
   'admin.searchFolder.kind.documents': 'Documents, Not Emails',
@@ -405,9 +409,30 @@ export const adminEnUS = {
   'admin.searchFolder.subclass': 'Subclass',
   'admin.searchFolder.any': 'Any',
   'admin.searchFolder.about': "It lists its {matterLower}'s documents changed within the window that whoever opens it can read, newest first.",
+  'admin.searchFolder.aboutAnyTime': "It lists its {matterLower}'s documents that whoever opens it can read, whenever they changed, newest change first.",
   'admin.searchFolder.template': "It's copied, with its rule, into each new {matterLower} made from this template.",
   'admin.searchFolder.save': 'Save Rule',
   'admin.searchFolder.saved': 'Saved the rule of {name}',
+  // Its conditions on custom properties (search folder conditions spec §6)
+  'admin.searchFolder.properties': 'Properties',
+  'admin.searchFolder.everyCondition': 'A document has to meet every condition.',
+  'admin.searchFolder.offeredEvery': 'With no Class chosen, a rule can name the properties of every Class.',
+  'admin.searchFolder.offeredClass': 'A rule can name the properties of every Class, and those of {class}.',
+  'admin.searchFolder.condition': '{property} Condition',
+  'admin.searchFolder.removeCondition': 'Remove {property} Condition',
+  'admin.searchFolder.addCondition': 'Add a Condition',
+  'admin.searchFolder.chooseProperty': 'Choose a Property',
+  'admin.searchFolder.tenConditions': 'A rule takes ten conditions at most.',
+  'admin.searchFolder.noneLeft': 'There are no more properties to choose from.',
+  'admin.searchFolder.noValue': 'Has No Value',
+  'admin.searchFolder.addPerson': 'Add a Person',
+  'admin.searchFolder.emptyCondition': 'Say what {property} has to be, or remove the condition.',
+  'admin.searchFolder.notOfClass': "{property} isn't a property of {class}. Remove the condition, or choose another Class.",
+  'admin.searchFolder.notOfEveryClass': "{property} isn't a property of every Class. Remove the condition, or choose a Class that has it.",
+  'admin.searchFolder.dropTitle': 'Change the Class?',
+  'admin.searchFolder.dropConfirm': 'Change Class',
+  'admin.searchFolder.dropConditions': "Changing the Class removes the conditions on {properties}, which {class} doesn't have.",
+  'admin.searchFolder.dropConditionsNoClass': 'Taking the Class away removes the conditions on {properties}, as a rule with no Class has only the properties of every Class.',
 
   // New Folder, New Search Folder, Rename, Move To… and Delete in a workspace
   'admin.folderDialog.newTitle': 'New Folder in {name}',
@@ -2084,6 +2109,12 @@ export const adminEnUS = {
   'admin.settings.properties.removeConfirm': 'Remove',
   // A removal that met a holder the page didn't show: the counts, the Trash's apart, as the list's count leaves it out
   'admin.settings.properties.inUse': "Something holds {name} now, so it wasn't removed: {holders}.",
+  // After it, for a custom property, a choice or its Classes: the search folders whose rules name it, five at most, each
+  // with the matter or template it's in, where that's known, and whether it's in the Trash
+  'admin.settings.properties.namedBy': 'Search folders whose rules name it: {names}.',
+  'admin.settings.properties.namedByFirst': 'The first {n} search folders whose rules name it: {names}.',
+  'admin.settings.properties.named': '{name} ({where})',
+  'admin.settings.properties.namedInTrash': 'in the Trash',
   // Custom properties
   'admin.settings.properties.custom.about': 'Properties the firm adds. A folder can set one for everything filed in it.',
   'admin.settings.properties.custom.add': 'Add Property',
@@ -2105,6 +2136,9 @@ export const adminEnUS = {
   // Add Property and a property's Edit
   'admin.settings.properties.property.addTitle': 'Add Property',
   'admin.settings.properties.property.aRemovedChoice': 'a choice you removed',
+  'admin.settings.properties.property.aRemovedChoiceOrClass': 'a choice or a Class you removed',
+  // An Applies To change that a search folder's rule holds back
+  'admin.settings.properties.property.classesInUse': 'The rules of search folders name {name} where it would stop applying, so nothing was saved: {holders}.',
   'admin.settings.properties.property.editTitle': 'Edit {name}',
   'admin.settings.properties.property.nameNote': 'The name people see. At most 235 characters.',
   'admin.settings.properties.property.internal': "The name people see. Healdan's own name for it, {name}, never changes.",

@@ -8,8 +8,9 @@ import { Button, Dialog, DialogButtons, SelectField, TextField } from '@healdan/
 import { Confirm } from '../dialogs/Confirm'
 import { t } from '../strings'
 import { useRefusalFor } from '../strings/refusals'
+import { refusedConditions, saidBeside, stillRefused, type RefusedConditions } from './conditions'
 import { useFolderContents } from './queries'
-import { NEW_RULE, RuleFields, ruleOf, useClassOptions, type RuleDraft } from './SearchFolderPanel'
+import { NEW_RULE, RuleFields, ruleOf, useRuleOptions, type RuleDraft } from './SearchFolderPanel'
 import { holdsWhat, nameProblem } from './text'
 import { below, placed, type WorkspaceNode } from './tree'
 import { Refusal } from '../forms/Refusal'
@@ -43,27 +44,31 @@ export interface FolderNameDialogProps {
  */
 export function FolderNameDialog({ title, submit, initial = '', taken, rule, send, onClose }: FolderNameDialogProps) {
   const refusalFor = useRefusalFor()
-  const classOptions = useClassOptions(rule?.rootFolderId ?? -1, rule !== undefined)
+  const ruleOptions = useRuleOptions(rule?.rootFolderId ?? -1, rule !== undefined)
   const [name, setName] = useState(initial)
   const [draft, setDraft] = useState<RuleDraft>(NEW_RULE)
   const [failure, setFailure] = useState<unknown>()
+  // What a refusal said of the conditions, which stays beside each until it changes
+  const [refused, setRefused] = useState<RefusedConditions>()
   const [busy, setBusy] = useState(false)
 
   const trimmed = name.trim()
   const fields = fieldErrors(failure)
   const nameError = nameProblem(trimmed, taken) ?? fields.get('name')
-  const sentRule = rule ? ruleOf(draft) : undefined
-  const refusal = failure !== undefined && !fields.has('name') ? refusalFor(failure) : undefined
+  const sentRule = rule ? ruleOf(draft, ruleOptions.properties) : undefined
+  const refusal = failure !== undefined && !saidBeside(failure, refused?.sent.conditions ?? [], ['name']) ? refusalFor(failure) : undefined
   const ready = trimmed !== '' && trimmed !== initial && nameError === undefined && (rule === undefined || sentRule !== undefined)
 
   async function go() {
     setBusy(true)
     setFailure(undefined)
+    setRefused(undefined)
     try {
       await send(trimmed, sentRule)
       onClose()
     } catch (error) {
       setFailure(error)
+      setRefused(refusedConditions(error, draft))
     } finally {
       setBusy(false)
     }
@@ -93,9 +98,12 @@ export function FolderNameDialog({ title, submit, initial = '', taken, rule, sen
           {rule && (
             <RuleFields
               draft={draft}
-              classes={classOptions.classes}
-              subclasses={classOptions.subclasses}
+              options={ruleOptions}
+              refused={stillRefused(refused, draft)}
+              busy={busy}
               onChange={(next) => {
+                // Nothing changes while it's on its way, as its answer names the conditions sent
+                if (busy) return
                 setDraft(next)
                 setFailure(undefined)
               }}

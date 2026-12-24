@@ -130,6 +130,13 @@ describe('Fields', () => {
     await expectNoAxeViolations(container)
   })
 
+  it('greys a list out, its description saying why', () => {
+    render(<SelectField label="Class" value="" options={[]} onChange={() => {}} disabled description="There's nothing to pick." />)
+    const select = screen.getByRole('combobox', { name: 'Class' })
+    expect(select.matches(':disabled')).toBe(true)
+    expect(document.getElementById(select.getAttribute('aria-describedby')!)?.textContent).toBe("There's nothing to pick.")
+  })
+
   it('hands its list to a ref, so a form can move the focus to it', () => {
     const ref = createRef<HTMLSelectElement>()
     render(<SelectField label="Class" value="" options={[{ value: 'Letters', label: 'Letters' }]} onChange={() => {}} ref={ref} />)
