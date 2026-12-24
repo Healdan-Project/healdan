@@ -109,10 +109,10 @@
 
 /* A heading's edge, which resizes its column: a target 24 pixels wide (WCAG 2.5.8) centred on the edge, as the panes'
    dividers are, so half of it lies over the next heading, which React Aria stacks under it. The last heading's edge is the
-   list's, past which the header draws nothing, so its target lies inside it and is the inner half alone, 12 pixels: the
-   whole 24 took the middle of a narrow last heading's name, where a click then resized and didn't sort. The pointer
-   becomes a resize arrow over it, and stays one while it drags (React Aria lays a cover with the edge's cursor over the
-   page). */
+   list's, past which the header draws nothing, so its target lies inside it, and gives way where all 24 would take the
+   middle of the name, where a click then resized and didn't sort: down to 12 pixels, its inner half, on a heading under
+   106 wide, and always on one whose name is lined up at the end, beside the edge. The pointer becomes a resize arrow over
+   it, and stays one while it drags (React Aria lays a cover with the edge's cursor over the page). */
 .resizer {
   position: absolute;
   inset-block: 0;
@@ -126,6 +126,10 @@
 
 .resizer[data-last] {
   inset-inline-end: 0;
+  width: clamp(12px, 100% - 82px, 24px);
+}
+
+.column.end > .resizer[data-last] {
   width: 12px;
 }
 

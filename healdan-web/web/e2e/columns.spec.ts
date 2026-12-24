@@ -207,18 +207,28 @@ test('resizes a column by its edge and by keys, and keeps it after a reload', as
   await expect.poll(() => widths(page)).toEqual(left)
 })
 
-test("the last heading's edge is its inner half, and a click beside it sorts", async ({ page }) => {
+test("the last heading's edge lies inside it, narrows with it, and a click beside it sorts", async ({ page }) => {
   await openRecent(page)
-  // The last heading's edge has no next heading to lie over, so it is the 12 pixels inside its own end (or inside where the
-  // Columns button begins): the whole 24 took the middle of a narrow last heading's name
+  // The last heading's edge has no next heading to lie over, so it lies inside its own end (or inside where the Columns
+  // button begins): 24 pixels on a wide heading, and 12 on a narrow one, where the whole 24 took the middle of the name
   const lastUsed = heading(page, 'Last Used')
   expect((await shown(page)).at(-1)).toBe('lastUsed')
+  const wide = (await edgeOf(lastUsed).boundingBox())!
+  expect(wide.width).toBe(24)
+  // Dragged by it to its least width, which leaves the heading ending well before the button, so its edge is at its own end
+  await press(page, wide.x + 12, wide.y + wide.height / 2, -150)
+  await page.mouse.up()
+  await expect.poll(async () => Math.round(await width(lastUsed))).toBe(75)
+  await expect.poll(() => width(edgeOf(lastUsed))).toBe(12)
+  await expect.poll(async () => {
+    const [one, edge] = await Promise.all([lastUsed.boundingBox(), edgeOf(lastUsed).boundingBox()])
+    return Math.abs(edge!.x + edge!.width - (one!.x + one!.width))
+  }).toBeLessThanOrEqual(1)
   const at = (await lastUsed.boundingBox())!
   const box = (await edgeOf(lastUsed).boundingBox())!
-  expect(box.width).toBe(12)
   expect(box.x).toBeGreaterThanOrEqual(at.x)
   expect(box.x + box.width).toBeLessThanOrEqual(at.x + at.width + 1)
-  // Six pixels before the edge, which the edge used to cover, a click sorts: the list's own order, newest first, turns round
+  // Six pixels before the edge, which all 24 would cover, a click sorts: the list's own order, newest first, turns round
   await expect(lastUsed).toHaveAttribute('aria-sort', 'descending')
   await page.mouse.click(box.x - 6, box.y + box.height / 2)
   await expect(lastUsed).toHaveAttribute('aria-sort', 'ascending')
