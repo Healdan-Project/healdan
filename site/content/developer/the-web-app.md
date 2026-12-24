@@ -532,8 +532,8 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   server leaves the rest as the folder keeps them. A search folder's rule is `RuleFields` in `SearchFolderPanel.tsx`, which
   New Search Folder draws too, with its conditions in `RuleConditions.tsx` and what's sent of them, or wrong with them, in
   `conditions.ts`. The draft keeps everything as typed, and a refusal that names a condition is said beside it. The
-  properties a rule can name come from `GET /v1/properties/columns?all=true`. The owner's row on a matter's own folder is drawn at Full Access,
-  locked, and sent with all 25 permissions, whatever the folder holds.
+  properties a rule can name come from `GET /v1/properties/columns?all=true`. The owner's row on a matter's own folder
+  is drawn at Full Access, locked, and sent with all 25 permissions, whatever the folder holds.
 - **Leaving the page.** `workspace/LeavePageQuestion.tsx` holds the Leave question, which the Workspace Editor and a
   Store's page (over **Who Can See It**, whose `StoreAccessPanel` reports through the same `useEditState`) both draw:
   while anything is dirty or saving, TanStack Router's `useBlocker` (with `withResolver`) asks it before the page's path
@@ -898,7 +898,8 @@ documents and emails, Checked Out to Me, a search folder and the page of one doc
 - **A search folder** has no Class layout, so it uses the plain `folder` layout, which the folders whose Class has no
   layout share. It has no filter rows for properties, as the server ignores those filters there. When its answer has `more`,
   its rule finds more than the 1,000 it lists, and the count (`countText` in `views/Toolbar.tsx`) says "The newest 1,000 of
-  more", or "7 of the newest 1,000" with a filter in use.
+  more", or "7 of the newest 1,000" with a filter in use. When the count without the filter fails, it's "7 of the newest
+  documents".
 - **The page of one document** draws its row from the document's own cache entry. The answers to a check-out, a check-in, a
   release and a restore carry no `properties`, so they go into the cache through `showDocument` (`actions/refresh.ts`),
   which keeps the values the page had until the document is read again. Put any new change's answer there the same way.

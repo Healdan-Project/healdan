@@ -154,10 +154,10 @@ a folder, with the same limit of ten, and a hidden value never matches there eit
 
 ### Search Folders' Rules
 
-An administrator can have a [search folder's rule](../../top-level-folders/#conditions-on-properties) choose documents by
-custom properties, such as the invoices with no Paid Date. A rule names the properties that apply to **Every Class**, and
-those of its own Class. So that no search folder ever shows more than its rule says, Healdan refuses a change that would
-take away what a rule names:
+An administrator can have a [search folder's rule](../../top-level-folders/#conditions-on-properties) choose documents
+by custom properties, such as the invoices with no Paid Date. A rule names the properties that apply to **Every Class**,
+and those of its own Class, but not the [few old properties](#list-columns) that can't be columns or filters. So that no
+search folder ever shows more than its rule says, Healdan refuses a change that would take away what a rule names:
 
 - **Removing the property.** **Remove Property…** can still show, as it goes only by the values documents and folders
   hold. Healdan then refuses, and says which search folders name the property.
@@ -170,9 +170,14 @@ The refusal names up to five of the search folders, each with its matter or work
 whose rules name it: Unpaid (1001.1 – Charter Dispute)." Change their rules in
 [the Workspace Editor](../../top-level-folders/#a-search-folders-rule), then make your change again.
 
-- **A search folder in the Trash counts,** and so does one among the removed items, as either could come back. The
-  refusal says "in the Trash" beside it. Restore it, where it can be, and change its rule, or remove it from the
-  Trash and wait until Healdan destroys it (see [The Trash and Removed Items](../../the-trash-and-removed-items/)).
+- **Remove the conditions from a search folder's rule before you delete the search folder,** above all in a workspace
+  template. One in the Trash still counts, and so does one among the removed items, until Healdan destroys it, and its
+  rule can't be changed there.
+- **When the refusal says "in the Trash"** beside a search folder, restore it and change its rule. One deleted from a
+  template can't be restored on its own; only a whole deleted template comes back, from [Deleted
+  Templates](../../workspace-templates/#deleted-templates). Remove such a search folder from the Trash and wait until
+  Healdan destroys it: until then it blocks these changes (see [The Trash and Removed
+  Items](../../the-trash-and-removed-items/)).
 - **A renamed choice is renamed in the rules too,** as a renamed Class or Subclass is, and a new name for the property
   changes no rule. The search folders list the same documents as before.
 

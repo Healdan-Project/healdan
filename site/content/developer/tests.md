@@ -643,10 +643,10 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   kind, the hidden ones left out and the queries counted, and `FolderListingTest` the sort by each kind, both ways, empty
   and hidden values last. `PropertySortOverIdsTest` checks the same sort over a list of ids, as a search and a search folder
   use it: hidden values and none last both ways, with a property filter and a Class set, and No before Yes.
-  `PropertyFilterTest` checks a filter by each kind, None, text with `%` and `_` in it, a value
-  read by its property's type, a hidden value never matching, and two properties limited to different Classes filtered
-  together, and `PropertyCountsTest` the options' counts: none and hidden values, a property's own filter left out, and
-  only documents the person can read, over a folder and over a list of ids, more than one chunk of them included.
+  `PropertyFilterTest` checks a filter by each kind, None, text with `%` and `_` in it, a value read by its property's
+  type, a hidden value of each kind never matching, and two properties limited to different Classes filtered together,
+  and `PropertyCountsTest` the options' counts: none and hidden values, a property's own filter left out, and only
+  documents the person can read, over a folder and over a list of ids, more than one chunk of them included.
   `ClassFilterBlankTest` checks that a document with no Class stored filters and counts as the Default Class, in a folder
   and over ids, with the setting blank (Docs) too, and that the Class filter agrees with a limited property's. In
   `healdan-api`, `FolderPropertyFiltersTest` checks each form of the `p.` parameters, each refusal and what it names, the
@@ -670,12 +670,14 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
 - **A search folder's rule** (search folder property rules spec, §9). In `healdan-core`, `RuleConditionsTest` checks what
   a rule lists: each kind's condition, no value among them, a hidden value meeting none, a rule with no window, by the
   latest change and then the Edit Date, the Default Class with a blank Class, a rule that can't be applied whole listing
-  nothing, and `newest`, which checks READ before the limit, stops loading at it and says when there are more.
+  nothing, and `newest`, which checks READ before the limit, a document's own permissions before its folder's, stops
+  loading at the limit, leaves out a document moved or deleted meanwhile and says when there are more.
   `SearchFolderServiceTest` checks the window, the kind, the Class and the permissions, and each refusal of a rule when it's
   saved; `SearchFolderRuleDAOTest` the conditions kept in order, replaced, copied, destroyed and renamed, which rules name
   a property, the Trash's included, and a row from before `V20`. `CustomPropertiesTest` checks what a rule holds back: the
   property's removal, its Classes and a List's choice, up to five search folders named, a renamed choice followed, and a
-  rule saved while a rename or a removal is on its way. `WorkspaceAdminTest` checks the audit of the conditions.
+  rule saved while a rename or a removal is on its way, or a removal or a change of Classes that waits for a rule's save.
+  `WorkspaceAdminTest` checks the audit of the conditions.
   - In `healdan-api`, `AdminWorkspaceResourceTest` checks a rule's JSON both ways and each refusal's field and code,
     `AdminPropertiesResourceTest` the search folders an `in-use` names, and `FolderResourceTest` the `more` of a list that
     was cut.
@@ -1412,12 +1414,12 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     opens it and sees the one document that meets the rule, and "1 document". Then **Edit…** of the List property, with the
     second Class ticked in place of the first, is refused, and the refusal names the search folder and its matter. It ends
     by emptying the search folder's rule, which counts in the Trash too, and removing the search folder, the three
-    documents and the List property. The admin then ticks
-    the second Class in place of the first: **Edit…** says how many values that hides, the details show the value no
-    more, **Edit…** offers no **Remove Property…**, and **Clear Hidden Values…** asks, removes the value and brings
-    **Remove Property…** back, which removes the property. Last, the document is deleted and the Classes removed.
-    `afterAll` does the same through the APIs, each step on its own whatever the run got to, the search folder and then the
-    folder's Class first, and deletes the run's folder. Both properties apply only to the run's Classes, so no other spec's form shows them.
+    documents and the List property. The admin then ticks the second Class in place of the first: **Edit…** says how
+    many values that hides, the details show the value no more, **Edit…** offers no **Remove Property…**, and **Clear
+    Hidden Values…** asks, removes the value and brings **Remove Property…** back, which removes the property. Last, the
+    document is deleted and the Classes removed. `afterAll` does the same through the APIs, each step on its own
+    whatever the run got to, the search folder and then the folder's Class first, and deletes the run's folder. Both
+    properties apply only to the run's Classes, so no other spec's form shows them.
   - `admin-about.spec.ts` walks Stage 2's Indexing, About and Detail Levels (Admin app Stage 2 spec §6.1, §7.8, §7.9,
     §7.13). As `admin`, it finds **Indexing** and **About** under **Settings** after **Properties**; About shows the
     version the Dashboard's Server tile ends with, its two cards, read-only, and its three tabs, each in the address,

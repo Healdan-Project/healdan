@@ -173,7 +173,8 @@ removes it. What the row asks for depends on the property's kind:
 - **A document has to meet every condition,** as well as the rest of the rule. A rule takes ten at most, one for each
   property.
 - **The rule's Class decides which properties are offered:** those that apply to every Class, and those of the Class
-  chosen. With the Class at **Any**, only those that apply to every Class.
+  chosen. With the Class at **Any**, only those that apply to every Class. The
+  [few old properties](../settings/properties/#list-columns) that can't be columns or filters aren't offered.
 - **Changing the Class** when the new one doesn't have a condition's property asks first: "Change the Class?" names the
   conditions it removes, **Change Class** removes them, and **Cancel** keeps the Class as it was.
 - **A value people can't see never counts.** A [hidden value](../settings/properties/#hidden-values) is the same as no

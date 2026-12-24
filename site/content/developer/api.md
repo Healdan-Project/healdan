@@ -1949,8 +1949,9 @@ the open and late invoices of at least 500 that Ann approved and that have no pa
   Yes or No `values`, `yes` and `no`: any of them meets it, and `"none": true` beside them, or alone, lets a document with
   no value meet it too. A Text takes `text`, 1 to 200 characters its value contains, ignoring case; a Number `min`,
   `max` or both; and a Date `from`, `to` or both; or, instead, `"none": true`. Both ends of a range are included.
-- **Numbers are text**, a plain decimal such as `"1250.5"`, with no exponent and 30 characters at most. A day is
-  `YYYY-MM-DD`, of the years 0001 to 9999.
+- **Numbers are text**, a plain decimal such as `"1250.5"`, with no exponent and 30 characters at most, as typed. An
+  answer leaves out the zero before the point, as in `".5"`, only where the number would be longer than that with it. A
+  day is `YYYY-MM-DD`, of the years 0001 to 9999.
 - **An answer always has `conditions`**, and each has the property's `label`, `type` and `list` too, as a
   `propertyColumns` entry has, so a client can draw it without another request. A Person's has `people`,
   `{ "username", "displayName" }` for each of its `values`, the name being the username for someone removed since. What
@@ -1972,12 +1973,13 @@ the open and late invoices of at least 500 that Ann approved and that have no pa
 
   | Field | `code` | When |
   |---|---|---|
-  | `rule.conditions[i].property` | `not-an-option` | The rule's Class doesn't offer it |
+  | `rule.conditions[i].property` | `not-an-option` | The rule's Class doesn't offer it, or it no longer exists |
   | `rule.conditions[i].property` | `invalid` | An earlier condition is on it |
   | `rule.conditions[i]` | `required` | It asks for nothing |
   | `rule.conditions[i].<member>` | `invalid` | The property's kind doesn't take the member |
   | `rule.conditions[i].none` | `invalid` | It's beside a text or a range |
   | `rule.conditions[i].values` | `not-an-option` | An option the List doesn't have, or a username nobody has; someone removed since may stay in the condition that already named them |
+  | `rule.conditions[i].values` | `required` | One of a List's or a Person's is blank |
   | `rule.conditions[i].values` | `invalid` | A Yes or No's isn't `yes` or `no` |
   | `rule.conditions[i].text` | `too-long` | Over 200 characters |
   | `rule.conditions[i].max`, `.to` | `invalid` | The range ends before it starts |

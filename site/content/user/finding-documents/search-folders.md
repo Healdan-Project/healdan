@@ -27,13 +27,15 @@ and the main area lists its documents, as a folder's list does, with their **Tit
 - **At most 1,000 documents.** The count above the list says how many there are. When the folder's rule finds more
   than it can list, the count says "The newest 1,000 of more": you see the 1,000 changed last, and the older ones aren't
   in the list. Sorting puts those 1,000 in another order, and the **Filters** panel narrows them, so with a filter in use
-  the count reads "7 of the newest 1,000". To find an older document, [search](../searching/) instead.
+  the count reads "7 of the newest 1,000", or "7 of the newest documents" while Healdan can't say how many there are
+  without the filter. To find an older document, [search](../searching/) instead.
 
 ## What a Search Folder Shows
 
 - **Only its own matter.** A search folder looks at its matter's workspace and everything in it.
-- **What its rule says.** A rule can go by when documents changed, their Class and Subclass, whether they're emails, and
-  your firm's own properties, such as a Status or a Paid Date. A document has to meet all of it.
+- **What its rule says.** A rule can go by when documents changed, whose changes count (anyone's, or only yours), their
+  Class and Subclass, whether they're emails, and your firm's own properties, such as a Status or a Paid Date. A document
+  has to meet all of it.
 - **Changes in a window, if it has one,** such as the last 30 days. A change is filing a document, a new version or
   snapshot, a property edit, a rename, or a move into the matter. Checking a document out or locking it doesn't count.
   A search folder with no window lists its documents however long ago they changed.
