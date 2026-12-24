@@ -708,6 +708,16 @@ describe('Settings > Properties: the Classes a property applies to', () => {
     expect(await classes({ searchFolders: 5, inTrash: 1 })).toContain(`The first 5 search folders whose rules name it: ${all}.`)
   })
 
+  it("blames a choice, not Applies To, when another administrator's new choice is held and only the name was changed", async () => {
+    const { ApiError } = await import('@healdan/api')
+    const held = new ApiError(409, 'in-use', 'Held.', { code: 'in-use', documents: 1, folders: 0, searchFolders: 0, inTrash: 0, searchFolderNames: [] })
+    await openCustom(propertiesPage(), { 'PUT /v1/admin/properties/custom': held })
+    const dialog = await edit('Privilege')
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /^Name/ }), ' Kind')
+    await userEvent.click(save(dialog))
+    expect((await within(dialog).findByRole('alert')).textContent).toBe("Something holds a choice you removed now, so it wasn't removed: 1 document.")
+  })
+
   it("says either when an Edit took away both a choice and a Class", async () => {
     const page = propertiesPage()
     Object.assign(page.custom[1]!, { classes: ['Agreements', 'Docs'], heldByClass: {}, choices: [propertiesChoice('None'), propertiesChoice('Legal Advice')] })
