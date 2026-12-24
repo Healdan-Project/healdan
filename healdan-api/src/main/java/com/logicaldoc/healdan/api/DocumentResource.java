@@ -53,6 +53,7 @@ import com.logicaldoc.healdan.api.model.RenameRequest;
 import com.logicaldoc.healdan.api.model.TrashItem;
 import com.logicaldoc.healdan.docnumber.LegacyDocNumbers;
 import com.logicaldoc.healdan.email.MediaTypes;
+import com.logicaldoc.healdan.listing.DocumentPropertyValues;
 import com.logicaldoc.healdan.listing.FileKinds;
 import com.logicaldoc.healdan.navigation.RecentDocuments;
 import com.logicaldoc.healdan.navigation.RecentDocuments.RecentDocument;
@@ -256,9 +257,12 @@ public class DocumentResource {
 			}
 			// What the rows show in one go, not a query a row
 			ApiViews.RowReads rows = ApiViews.rows(documents);
+			Map<Long, Map<String, Object>> values = DocumentPropertyValues.get()
+					.of(documents.stream().map(Document::getId).toList());
 			List<DocumentView> views = new ArrayList<>();
 			for (Document document : documents)
-				views.add(ApiViews.document(document, caller, rows).withLastUsed(lastUsed.get(document.getId())));
+				views.add(ApiViews.withProperties(ApiViews.document(document, caller, rows), document, values)
+						.withLastUsed(lastUsed.get(document.getId())));
 			return Page.whole(views);
 		} catch (PersistenceException e) {
 			throw new IllegalStateException("Can't list recent documents", e);
@@ -267,14 +271,17 @@ public class DocumentResource {
 
 	/**
 	 * @param docNumber the doc #
-	 * @return the document
+	 * @return the document, with its custom properties' values, as the page of
+	 *         one document draws it as a list's row
 	 */
 	@GET
 	@Path("{docNumber: [0-9]+}")
 	public DocumentView get(@PathParam("docNumber") long docNumber) {
 		User caller = Caller.current().user();
 		try {
-			return ApiViews.document(readable(docNumber, caller), caller);
+			Document document = readable(docNumber, caller);
+			return ApiViews.withProperties(ApiViews.document(document, caller), document,
+					DocumentPropertyValues.get().of(List.of(document.getId())));
 		} catch (PersistenceException e) {
 			throw new IllegalStateException("Can't read document #" + docNumber, e);
 		}

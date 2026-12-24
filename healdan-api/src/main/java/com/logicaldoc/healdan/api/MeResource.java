@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.apache.commons.lang3.StringUtils;
@@ -29,6 +30,7 @@ import com.logicaldoc.healdan.api.model.HoldView;
 import com.logicaldoc.healdan.api.model.NewFavorite;
 import com.logicaldoc.healdan.api.model.Page;
 import com.logicaldoc.healdan.api.model.UserView;
+import com.logicaldoc.healdan.listing.DocumentPropertyValues;
 import com.logicaldoc.healdan.navigation.Favorites;
 import com.logicaldoc.healdan.navigation.MyMatters;
 import com.logicaldoc.healdan.security.AccessChecks;
@@ -82,9 +84,11 @@ public class MeResource {
 			}
 			// What the rows show in one go, not a query a row
 			ApiViews.RowReads rows = ApiViews.rows(documents);
+			Map<Long, Map<String, Object>> values = DocumentPropertyValues.get()
+					.of(documents.stream().map(Document::getId).toList());
 			List<DocumentView> views = new ArrayList<>();
 			for (Document document : documents)
-				views.add(ApiViews.document(document, caller, rows));
+				views.add(ApiViews.withProperties(ApiViews.document(document, caller, rows), document, values));
 			views.sort(Comparator.comparing(MeResource::since, Comparator.nullsLast(Comparator.reverseOrder()))
 					.thenComparing(Comparator.comparingLong(DocumentView::docNumber).reversed()));
 			return Page.whole(views);

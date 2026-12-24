@@ -234,19 +234,8 @@ public class FolderResource {
 	 */
 	private static List<PropertyColumn> offered(Filters filters, MultivaluedMap<String, String> query,
 			FolderView view) throws PersistenceException {
-		return filters.namesAProperty(query) && hasClass(view) ? PropertyScope.get().columnsFor(docClass(view))
-				: List.of();
-	}
-
-	/**
-	 * @return the filters' query, sorted by the property they ask for if the
-	 *         folder offers it as a column. One it doesn't offer, as from a
-	 *         bookmark made before its Class was unticked, sorts as if no sort
-	 *         and no order were given.
-	 */
-	private static ListingQuery sorted(Filters filters, List<PropertyColumn> offered) {
-		return offered.stream().filter(column -> column.id().equals(filters.propertySort())).findFirst()
-				.map(column -> filters.query().sortedBy(column, filters.descending())).orElse(filters.query());
+		boolean named = filters.propertySort() != null || filters.narrowsByAProperty(query);
+		return named && hasClass(view) ? PropertyScope.get().columnsFor(docClass(view)) : List.of();
 	}
 
 	/**
@@ -334,8 +323,9 @@ public class FolderResource {
 	 *        to keep ({@link Filters})
 	 * @param sort what to sort the documents by; by title by default, and a
 	 *        search folder in its own order. A property column's id sorts by
-	 *        that property where the folder offers it, and as if no sort and no
-	 *        order were given where it doesn't
+	 *        that property where the folder offers it, a search folder
+	 *        offering every one, and as if no sort and no order were given
+	 *        where it doesn't
 	 * @param order {@code asc} or {@code desc}
 	 * @param author the Authors to keep, by username
 	 * @param docClass the classes to keep
@@ -367,7 +357,7 @@ public class FolderResource {
 			@QueryParam("limit") Integer limit, @Context UriInfo uri) {
 		Paging paging = Paging.of(offset, limit);
 		Filters filters = Filters.of(type, sort, order, author, docClass, client, matter, edited, from, to, facets,
-				zone, Clock.systemDefaultZone(), true);
+				zone, Clock.systemDefaultZone());
 
 		User caller = Caller.current().user();
 		try {
@@ -385,7 +375,7 @@ public class FolderResource {
 
 			List<PropertyColumn> offered = offered(filters, uri.getQueryParameters(), view);
 			Filters.OfProperties properties = filters.properties(uri.getQueryParameters(), offered);
-			ListingQuery query = sorted(filters, offered).withProperties(properties.filters());
+			ListingQuery query = filters.sortedAmong(offered).withProperties(properties.filters());
 			// A filter keeps documents; no subfolder has a type, an author or an edit date
 			List<Folder> subfolders = query.filtered() ? List.of() : subfolders(folder, caller);
 			ApiViews.AdminCheck admin = new ApiViews.AdminCheck(caller);
@@ -410,8 +400,8 @@ public class FolderResource {
 			ApiViews.RowReads rows = ApiViews.rows(page);
 			Map<Long, Map<String, Object>> values = DocumentPropertyValues.get().of(listed.docIds());
 			for (Document d : page)
-				items.add(ApiViews.document(d, caller, view.kind(), view.matter(), rows)
-						.withProperties(ApiViews.properties(values.getOrDefault(d.getId(), Map.of()))));
+				items.add(ApiViews.withProperties(ApiViews.document(d, caller, view.kind(), view.matter(), rows), d,
+						values));
 
 			FacetsView counts = filters.facets().isEmpty() ? null
 					: facetsView(FolderListing.get().facets(folder, caller, query, filters.facets()), caller);
@@ -428,7 +418,8 @@ public class FolderResource {
 
 	/**
 	 * A search folder's documents, at most 1000, filtered and sorted among
-	 * themselves
+	 * themselves. They have any Class, so they sort by any property
+	 * ({@link Filters#sortedByAny}); property filters and counts are ignored.
 	 */
 	private static FolderChildPage searchFolderChildren(long id, User caller, Filters filters, Paging paging)
 			throws PersistenceException {
@@ -437,14 +428,15 @@ public class FolderResource {
 		for (Document d : found)
 			byId.put(d.getId(), d);
 		List<Long> ids = found.stream().map(Document::getId).toList();
-		ListedPage listed = FolderListing.get().page(ids, filters.query().page(paging.offset(), paging.limit()));
+		ListedPage listed = FolderListing.get().page(ids, filters.sortedByAny().page(paging.offset(), paging.limit()));
 
 		// A search folder's documents are anywhere, so each finds its own matter
 		List<Document> page = listed.docIds().stream().map(byId::get).toList();
 		ApiViews.RowReads rows = ApiViews.rows(page);
+		Map<Long, Map<String, Object>> values = DocumentPropertyValues.get().of(listed.docIds());
 		List<Object> items = new ArrayList<>();
 		for (Document d : page)
-			items.add(ApiViews.document(d, caller, rows));
+			items.add(ApiViews.withProperties(ApiViews.document(d, caller, rows), d, values));
 		FacetsView counts = filters.facets().isEmpty() ? null
 				: facetsView(FolderListing.get().facets(ids, filters.query(), filters.facets()), caller);
 		return new FolderChildPage(items, paging.offset(), paging.limit(), listed.total(), listed.total(), counts);

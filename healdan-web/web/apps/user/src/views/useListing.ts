@@ -23,15 +23,18 @@ type ChildPage = Omit<S['FolderChildPage'], 'items'> & { items: Child[] }
  */
 export const sortColumns = ['title', 'docNumber', 'version', 'author', 'edited', 'matter', 'client', 'location', 'filed', 'size', 'type', 'class', 'subclass', 'typist', 'from', 'to', 'sent'] as const
 export type SortColumn = (typeof sortColumns)[number]
-/** A sort by a custom property, its column's id: only a folder's list takes one */
+/** A sort by a custom property, its column's id */
 export type PropertySort = `p.${string}`
-/** What a folder's list sorts by; the server sorts as usual by a property the folder doesn't offer */
-export type FolderSort = SortColumn | PropertySort
+/** What a folder's list and a document search's sort by; the server sorts as usual by a property the list doesn't offer */
+export type ListSort = SortColumn | PropertySort
 export type ListingOrder = 'asc' | 'desc'
 
 export function isSortColumn(value: unknown): value is SortColumn {
   return sortColumns.some((column) => column === value)
 }
+
+/** Whether a sort is by a property. It says nothing of whether the list offers that property. */
+export const isPropertySort = (value: unknown): value is PropertySort => typeof value === 'string' && /^p\.[a-z0-9]+$/.test(value)
 
 /** Rows come 100 at a time, as the end of the list comes into view (spec section 10.2). */
 export const PAGE_SIZE = 100
@@ -39,7 +42,7 @@ export const PAGE_SIZE = 100
 export interface ListingOptions {
   folderId: number
   /** None keeps the server's own order: by title, or a search folder's newest change first */
-  sort?: { column: FolderSort; direction: TableSort['direction'] }
+  sort?: { column: ListSort; direction: TableSort['direction'] }
   /** Only documents that pass them are listed, and counted */
   filters?: Filters
   /** False asks nothing, as for a Store, which has no list */

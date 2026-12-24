@@ -61,7 +61,7 @@ import com.logicaldoc.util.spring.Context;
  * document's own properties ({@code ld_document_ext}); Client sorts by the
  * name of the client whose number it holds. File Type is the document's
  * extension, and Location its folder's name. A document with no Class stored
- * is filtered and counted as one of the Default Class. A folder also sorts by a custom
+ * is filtered and counted as one of the Default Class. A listing also sorts by a custom
  * property, and filters and counts by any number of them, whose hidden values
  * ({@link PropertyScope}) count as none.
  */
@@ -204,8 +204,9 @@ public class FolderListing {
 	 * rule.
 	 *
 	 * @param docIds the documents, in their order; at most {@link #MAX_IDS}
-	 * @param query the order, the filters and the page; no sort keeps the
-	 *        order given, reversed when descending
+	 * @param query the order, the filters and the page; with neither a
+	 *        sort nor a property, the order given is kept, reversed when
+	 *        descending
 	 * @return the page of the documents that pass the filters, and how many
 	 *         pass them
 	 */
@@ -216,6 +217,8 @@ public class FolderListing {
 	}
 
 	private ListedPage page(Scope scope, List<Long> docIds, ListingQuery query) {
+		if (query.property() != null)
+			return pageOf(scope, query);
 		Select select = new Select(scope, query);
 		String order = query.sort() == null ? "" : order(select, query.sort(), query.descending());
 		List<Long> passed = jdbc.queryForList("select d.ld_id" + select.from() + order, select.params, Long.class);
@@ -259,8 +262,9 @@ public class FolderListing {
 	 *
 	 * @param docIds the documents, in their order; at most {@link #MAX_IDS}
 	 * @param user who looks, with its groups
-	 * @param query the order, the filters and the page; no sort keeps the
-	 *        order given, reversed when descending
+	 * @param query the order, the filters and the page; with neither a
+	 *        sort nor a property, the order given is kept, reversed when
+	 *        descending
 	 * @return the page of the documents that the user may read and that pass
 	 *         the filters, and how many do
 	 * @throws PersistenceException error at data layer
@@ -288,7 +292,7 @@ public class FolderListing {
 	/**
 	 * A page of documents anywhere, sorted, filtered and paged in one query,
 	 * applying the read rule as {@link #page(List, User, ListingQuery)} does:
-	 * a search's window sorted by a column.
+	 * a search's window sorted by a column or by a custom property.
 	 *
 	 * @param docIds the documents; at most {@link #MAX_SORTED_IDS}
 	 * @param reads who looks, and the folders' READ known so far
@@ -296,12 +300,13 @@ public class FolderListing {
 	 * @return the page of the documents the user may read that pass the
 	 *         filters, in the order asked, and how many pass
 	 * @throws PersistenceException error at data layer
-	 * @throws IllegalArgumentException with no sort, or too many ids
+	 * @throws IllegalArgumentException with neither a sort nor a property to
+	 *         sort by, or too many ids
 	 */
 	public ListedPage sortedPage(List<Long> docIds, FolderReads reads, ListingQuery query)
 			throws PersistenceException {
-		if (query.sort() == null)
-			throw new IllegalArgumentException("A sorted page needs a sort");
+		if (query.sort() == null && query.property() == null)
+			throw new IllegalArgumentException("A sorted page needs a sort or a property");
 		if (docIds.isEmpty())
 			return new ListedPage(List.of(), 0);
 		return pageOf(readable(docIds, reads, MAX_SORTED_IDS), query);

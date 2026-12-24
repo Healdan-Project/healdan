@@ -5,6 +5,7 @@ import type { components } from '@healdan/api'
 import { describe, expect, it } from 'vitest'
 import { compareRows, sortRows } from './compareRows'
 import { rowOf, type ListRow } from './listColumns'
+import type { PropertyColumn } from './propertyColumns'
 
 type S = components['schemas']
 
@@ -168,5 +169,21 @@ describe('sortRows', () => {
     const rows = [doc(1, { size: 5 }), doc(2, { size: 5 }), doc(3, { size: 1 }), doc(4, { size: 5 })]
     expect(ids(sortRows(rows, { column: 'size', direction: 'ascending' }))).toEqual([3, 1, 2, 4])
     expect(ids(sortRows(rows, { column: 'size', direction: 'descending' }))).toEqual([1, 2, 4, 3])
+  })
+})
+
+describe('sortRows by a property', () => {
+  const amount: PropertyColumn = { id: 'p.amount', label: 'Amount', type: 'integer', list: false }
+  const paid = (n: number, properties?: S['DocumentView']['properties']) => doc(n, properties && { properties })
+  const rows = [paid(1), paid(2, { amount: 10 }), paid(3, { amount: 9 }), paid(4, {}), paid(5, { amount: 10 }), paid(6, { amount: 0 })]
+
+  it("sorts by the property's values, those with none last both ways, ties and those in the list's own order", () => {
+    expect(ids(sortRows(rows, { column: 'p.amount', direction: 'ascending' }, [amount]))).toEqual([6, 3, 2, 5, 1, 4])
+    expect(ids(sortRows(rows, { column: 'p.amount', direction: 'descending' }, [amount]))).toEqual([2, 5, 3, 6, 1, 4])
+  })
+
+  it("leaves the list's own order for a property it isn't given", () => {
+    expect(ids(sortRows(rows, { column: 'p.gone', direction: 'ascending' }, [amount]))).toEqual([1, 2, 3, 4, 5, 6])
+    expect(ids(sortRows(rows, { column: 'p.amount', direction: 'ascending' }))).toEqual([1, 2, 3, 4, 5, 6])
   })
 })

@@ -636,11 +636,14 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   and administrators on the web session only.
 - **The property columns' tests.** In `healdan-core`, `PropertyScopeTest` checks which Classes a property applies to,
   the columns a Class's properties make, what a set of Classes offers a search (none, one, two, one that's gone) and when
-  `limited` is true, and that the rule asked in SQL agrees with the one in Java. `ClassColumnsTest`
+  `limited` is true, what a list of any Class offers (`allOffered`: the profile's order, each limited one's Classes, and
+  none that's built in, hidden or of No Class), and that the rule asked in SQL agrees with the one in Java. `ClassColumnsTest`
   checks a Class's layout: a property's column taken, refused for another Class, dropped from a read once the property no
   longer applies, back when it does, and gone after a save. `DocumentPropertyValuesTest` checks a page's values, each
   kind, the hidden ones left out and the queries counted, and `FolderListingTest` the sort by each kind, both ways, empty
-  and hidden values last. `PropertyFilterTest` checks a filter by each kind, None, text with `%` and `_` in it, a value
+  and hidden values last. `PropertySortOverIdsTest` checks the same sort over a list of ids, as a search and a search folder
+  use it: hidden values and none last both ways, with a property filter and a Class set, and No before Yes.
+  `PropertyFilterTest` checks a filter by each kind, None, text with `%` and `_` in it, a value
   read by its property's type, a hidden value never matching, and two properties limited to different Classes filtered
   together, and `PropertyCountsTest` the options' counts: none and hidden values, a property's own filter left out, and
   only documents the person can read, over a folder and over a list of ids, more than one chunk of them included.
@@ -649,11 +652,19 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   `healdan-api`, `FolderPropertyFiltersTest` checks each form of the `p.` parameters, each refusal and what it names, the
   ten at most, what is ignored, a search folder ignoring them all, and `facets.properties`. `SearchPropertyFiltersTest`
   checks the same of a search: each form, the Classes ticked deciding what filters, the refusals, the ten at most, the
-  scopes that take none, no sort by one, and the counts.
-  `PropertyColumnsResourceTest` checks what `GET /v1/properties/columns` offers for no, one and more Classes, `limited`,
-  the refusals, and that a folder's answer names no Classes. `FolderResourceTest` checks `propertyColumns`, the rows' `properties` and the
-  sort, a stale one among them, `SearchResourceTest` that a search refuses one, and `AdminPropertiesResourceTest` the
-  Classes' `propertyColumns` and a layout that holds one.
+  scopes that take none, and the counts. It also checks the hits' `properties` in each document scope, a sort by a property
+  whatever Classes are ticked, one not offered answered by relevance, and the scopes that refuse one.
+  `PropertyColumnsResourceTest` checks what `GET /v1/properties/columns` offers for no, one and more Classes, and with
+  `all`, `limited`, the refusals, and that a folder's answer names no Classes. `FolderResourceTest` checks
+  `propertyColumns`, the rows' `properties` and the sort, a stale one among them, and a search folder's rows and sort.
+  `DocumentResourceTest` checks the `properties` of Recent and of a document's own answer, `MeResourceTest` the
+  check-outs', `FavoritesResourceTest` that a favourite has none, and `AdminPropertiesResourceTest` the Classes'
+  `propertyColumns` and a layout that holds one.
+  - In the User app, `useAllPropertyColumns.test.tsx` checks that every property is asked for once, and is undefined when
+    that fails; `comparePropertyValues.test.ts` the browser's order for each type; and `SearchView`'s, `RecentView`'s,
+    `CheckedOutView`'s, `FolderView`'s and `DocResult`'s tests the columns and sorts of each list.
+    `refresh.test.ts` checks that `showDocument` keeps the page's values. `src/test/properties.ts` has the properties they
+    share.
 
 ### The Storage Tests
 
@@ -1369,7 +1380,13 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     ticks the first Class, which leaves its two documents and offers the property, and ticks an option, which leaves one
     document and shows a chip. A reload keeps both ticks, and the row starts open. With the Class's chip removed, the
     property's filter stops applying and all three are back. It ends by removing the three documents and the List
-    property. The admin then ticks
+    property. The next is of the columns of lists that mix Classes (property columns in mixed lists spec §6): three more
+    documents are filed with another word in their names, each with a value of the Text property, and one is then given the
+    second Class, which hides its value. `webuser` searches for the word and, with no Class ticked, adds the property from
+    the **Columns** panel, which names its Class beside it; reads the two values and the blank cell; sorts by the heading
+    both ways, the blank last in both; and reloads, which keeps the column and the sort. **Recent Documents**, whose layout
+    is its own, then takes the column, shows the same cells and sorts by it. It puts each list's columns back with **Reset
+    to Default** and removes the three documents. The admin then ticks
     the second Class in place of the first: **Edit…** says how many values that hides, the details show the value no
     more, **Edit…** offers no **Remove Property…**, and **Clear Hidden Values…** asks, removes the value and brings
     **Remove Property…** back, which removes the property. Last, the document is deleted and the Classes removed.

@@ -18,10 +18,9 @@ import { SearchView } from './views/SearchView'
 import { TrashView } from './views/TrashView'
 import { isTrashSort, isTrashView, type TrashSort, type TrashViewName } from './actions/trash'
 import { isScopeSort, scopeOf } from './search/scopes'
-import { isSortColumn, type FolderSort, type ListingOrder, type SortColumn } from './views/useListing'
+import { isPropertySort, isSortColumn, type ListingOrder, type ListSort } from './views/useListing'
 import { offeredFor } from './views/listColumns'
-import { isPropertySort } from './views/propertyColumns'
-import { sortSearch, type AddressSort } from './views/useListColumns'
+import { documentSortSearch, type AddressSort } from './views/useListColumns'
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
 
@@ -35,11 +34,12 @@ const rootRoute = createRootRoute({
 })
 
 // The lists the server sends whole keep the sort the browser gives them in the address too (list columns spec 4.2): only by
-// a column the list has, and none while it's in its own order.
+// a column the list has, and none while it's in its own order. A property's is kept by its form alone, as which are offered
+// is asked for by the list.
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  validateSearch: (search: Record<string, unknown>): AddressSort => sortSearch(search, offeredFor('recentDocuments')),
+  validateSearch: (search: Record<string, unknown>): AddressSort => documentSortSearch(search, offeredFor('recentDocuments')),
   component: function IndexRoute() {
     const { sort, order } = indexRoute.useSearch()
     return <RecentView kind="documents" sort={sort} order={order} />
@@ -50,7 +50,7 @@ const recentRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'recent/$kind',
   // The kind's own list leaves out a column another Recent list has
-  validateSearch: (search: Record<string, unknown>): AddressSort => sortSearch(search, RECENT_SORTS),
+  validateSearch: (search: Record<string, unknown>): AddressSort => documentSortSearch(search, RECENT_SORTS),
   component: function RecentRoute() {
     const { sort, order } = recentRoute.useSearch()
     return <RecentView kind={recentRoute.useParams().kind} sort={sort} order={order} />
@@ -60,7 +60,7 @@ const recentRoute = createRoute({
 const checkedOutRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'checked-out',
-  validateSearch: (search: Record<string, unknown>): AddressSort => sortSearch(search, offeredFor('checkedOut')),
+  validateSearch: (search: Record<string, unknown>): AddressSort => documentSortSearch(search, offeredFor('checkedOut')),
   component: function CheckedOutRoute() {
     const { sort, order } = checkedOutRoute.useSearch()
     return <CheckedOutView sort={sort} order={order} />
@@ -72,7 +72,7 @@ const checkedOutRoute = createRoute({
 const foldersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'folders/$id',
-  validateSearch: (search: Record<string, unknown>): { sort?: FolderSort; order?: ListingOrder } & Partial<BuiltInFilters> & ReturnType<typeof propertySearch> => ({
+  validateSearch: (search: Record<string, unknown>): { sort?: ListSort; order?: ListingOrder } & Partial<BuiltInFilters> & ReturnType<typeof propertySearch> => ({
     sort: isSortColumn(search.sort) || isPropertySort(search.sort) ? search.sort : undefined,
     order: search.order === 'asc' || search.order === 'desc' ? search.order : undefined,
     ...filterSearch(search),
@@ -102,10 +102,10 @@ const clientRoute = createRoute({
 const searchRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'search',
-  validateSearch: (search: Record<string, unknown>): { scope?: string; q?: string; sort?: SortColumn; order?: ListingOrder } & Partial<BuiltInFilters> & ReturnType<typeof propertySearch> => ({
+  validateSearch: (search: Record<string, unknown>): { scope?: string; q?: string; sort?: ListSort; order?: ListingOrder } & Partial<BuiltInFilters> & ReturnType<typeof propertySearch> => ({
     scope: text(search.scope),
     q: text(search.q),
-    // Only a sort the scope's search takes (list columns spec 5.2): a document's in the Matters scope is none, as an unknown one is
+    // Only a sort the scope's search takes (list columns spec 5.2), a property's by its form: a document's in the Matters scope is none, as an unknown one is
     sort: isScopeSort(scopeOf(text(search.scope)), search.sort) ? search.sort : undefined,
     order: search.order === 'asc' || search.order === 'desc' ? search.order : undefined,
     ...filterSearch(search),

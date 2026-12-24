@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
-import { ColumnsPanel, type TableColumnChoice, type TableResizing } from '@healdan/ui'
+import { ColumnsPanel, type ColumnsPanelProps, type TableColumnChoice, type TableResizing } from '@healdan/ui'
 import type { ColumnLayoutState } from './columnLayouts'
 
 /** What a Table takes so its columns resize, and Reset Columns puts them back */
@@ -54,10 +54,10 @@ export function useShownColumns(layout: ColumnLayoutState): string[] {
  * changes.
  *
  * @param shown the columns shown, from `useShownColumns`
- * @param names every column the list offers, by its heading, with its group in the panel's More Columns if it has one: the same array while they're the same
+ * @param names every column the list offers, by its heading, with its group in the panel's More Columns and its note there if it has them: the same array while they're the same
  * @param forLabel the panel's line under its title, such as "For Recent Documents"
  */
-export function useTableChoice(layout: ColumnLayoutState, shown: string[], names: { id: string; name: string; group?: string }[], forLabel: string): TableChoice {
+export function useTableChoice(layout: ColumnLayoutState, shown: string[], names: ColumnsPanelProps['offered'], forLabel: string): TableChoice {
   const { resized, resetWidth, show, hide, move, reset } = useSteady(layout)
   const { widths } = layout
   const resizing = useMemo<TableResizing>(() => ({ widths, onResizeEnd: resized, onReset: resetWidth }), [widths, resized, resetWidth])

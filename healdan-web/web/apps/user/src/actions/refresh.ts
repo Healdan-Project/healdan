@@ -3,11 +3,22 @@
 
 import type { Query, QueryClient } from '@tanstack/react-query'
 import type { components } from '@healdan/api'
+import { keys } from '../queries'
 
 // Everything that shows a document's state: the document and its properties and versions, a folder's list, search results
 // and Recent; My Favorites, which names documents; Recent Matters and Recent Clients, which a change to a document of
 // another matter can add to; and the Trash, which a delete adds to and a restore takes from
 const DOCUMENT_LISTS = ['documents', 'folders', 'search', 'favorites', 'matters', 'clients', 'trash']
+
+/**
+ * Shows a change's answer (a check-out, a release, a restore) as the document at once. Such an answer has no `properties`,
+ * so the ones the page had stay until the document is read again: the page of one document draws them as columns.
+ */
+export function showDocument(queryClient: QueryClient, answer: components['schemas']['DocumentView']): void {
+  queryClient.setQueryData<components['schemas']['DocumentView']>(keys.document(answer.docNumber), (before) =>
+    answer.properties === undefined && before?.properties !== undefined ? { ...answer, properties: before.properties } : answer,
+  )
+}
 
 /**
  * Asks again for everything that shows a document's state. Whatever changes a document (a check-out, a save of its

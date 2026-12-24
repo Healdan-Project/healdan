@@ -12,6 +12,7 @@ import { client, document, folder, matter, problem, zone, type Routes } from '..
 import { detailsRoutes } from '../test/details'
 import { bringObservedIntoView } from '../test/intersection'
 import { setListSize } from '../test/listSize'
+import { arrows, COLUMNS, headingNames, keepShown, lastCells, propertyRoutes, sortBy } from '../test/properties'
 import { renderApp } from '../test/renderApp'
 
 type S = components['schemas']
@@ -535,6 +536,71 @@ describe('SearchView', () => {
     act(() => bringObservedIntoView())
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(api.callsTo('GET /v1/search').map((call) => call.query?.offset)).toEqual([0, 100])
+  })
+
+  describe('the columns by custom property', () => {
+    const invoice = document({ docNumber: 10500, name: 'Invoice.pdf', docClass: 'Invoice', properties: { amount: 1250.5 } })
+    const letter = document({ docNumber: 10501, name: 'Letter.pdf', docClass: 'Letter', properties: {} })
+    const search = (over: Routes = {}) => routes({ ...propertyRoutes, 'GET /v1/search': hits([invoice, letter]), ...over })
+
+    it('are every property, whatever Classes are ticked, one limited to Classes naming them, and show each row its value', async () => {
+      const { api } = await renderApp('/search?scope=documents&q=charter&class=Letter', search())
+      await rows()
+      await userEvent.click(within(main()).getByRole('button', { name: 'Columns' }))
+      const group = await within(await screen.findByRole('dialog', { name: 'Columns' })).findByRole('group', { name: 'Properties' })
+      expect(within(group).getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))).toEqual(['Region', 'Amount', 'Due', 'Paid', 'Approver'])
+      expect(within(group).getByRole('checkbox', { name: 'Amount', description: 'Invoice, Credit Note' })).toBeTruthy()
+      expect(within(group).getByRole('checkbox', { name: 'Region' }).getAttribute('aria-describedby')).toBeNull()
+      await userEvent.click(within(group).getByRole('checkbox', { name: 'Amount' }))
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => expect(headingNames().at(-1)).toBe('Amount'))
+      expect(lastCells()).toEqual(['1250.5', ''])
+      // The filters still go by the ticked Classes, asked for apart
+      expect(api.callsTo(COLUMNS).map((call) => call.query)).toEqual(expect.arrayContaining([{ all: true }, { class: ['Letter'] }]))
+      expect(api.callsTo(COLUMNS)).toHaveLength(2)
+    })
+
+    it('leave the filter rows to the ticked Classes', async () => {
+      await renderApp('/search?scope=documents&q=charter', search())
+      await rows()
+      await userEvent.click(funnel())
+      const panel = await screen.findByRole('region', { name: 'Filters' })
+      expect(await within(panel).findByRole('button', { name: /^Region/ })).toBeTruthy()
+      expect(within(panel).queryByRole('button', { name: /^Amount/ })).toBeNull()
+    })
+
+    it('sort on the server, the sort in the address', async () => {
+      keepShown('documents', ['title', 'p.amount'])
+      const { api, router } = await renderApp('/search?scope=documents&q=charter', search())
+      await rows()
+      await waitFor(() => expect(headingNames()).toEqual(['Title', 'Amount']))
+      sortBy('Amount')
+      await waitFor(() => expect(api.callsTo('GET /v1/search').at(-1)?.query).toEqual({ scope: 'documents', q: 'charter', sort: 'p.amount', order: 'asc', zone, offset: 0, limit: 100 }))
+      expect(new URLSearchParams(router.history.location.search).get('sort')).toBe('p.amount')
+      await waitFor(() => expect(arrows()).toEqual([['Amount', 'ascending']]))
+      expect(within(main()).getByText('in Documents')).toBeTruthy()
+    })
+
+    it.each([
+      ['one not offered', propertyRoutes, 'p.gone'],
+      ["any while they can't be had", { [COLUMNS]: problem(500, 'internal') }, 'p.amount'],
+      ['any while they are asked for', { [COLUMNS]: () => new Promise(() => {}) }, 'p.amount'],
+    ])('a sort by %s is sent, and reads as by relevance', async (_, over, sort) => {
+      keepShown('documents', ['title', 'p.gone', 'docNumber'])
+      const { api } = await renderApp(`/search?scope=documents&q=charter&sort=${sort}&order=desc`, search(over))
+      expect(await rows()).toHaveLength(2)
+      expect(api.callsTo('GET /v1/search').map((call) => call.query)).toEqual([{ scope: 'documents', q: 'charter', sort, order: 'desc', zone, offset: 0, limit: 100 }])
+      expect(headingNames()).toEqual(['Title', 'Doc #'])
+      expect(arrows()).toEqual([])
+      expect(within(main()).getByText('in Documents, by relevance')).toBeTruthy()
+    })
+
+    it.each(['folders', 'matters', 'clients'])('are not asked for in the %s scope, which sends no sort by one', async (scope) => {
+      const { api } = await renderApp(`/search?scope=${scope}&q=1001&sort=p.amount&order=asc`, search({ 'GET /v1/search': hits([scope === 'folders' ? folder() : matter()], { total: null }) }))
+      await rows()
+      expect(api.callsTo('GET /v1/search').map((call) => call.query)).toEqual([{ scope, q: '1001', offset: 0, limit: 100 }])
+      expect(api.callsTo(COLUMNS)).toEqual([])
+    })
   })
 
   it('passes axe, with Filters open', async () => {

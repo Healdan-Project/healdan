@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
 import { detailsRoutes, letter, propertiesOf } from '../test/details'
 import { document as documentView, page, problem, versionRow, type Routes } from '../test/fakeApi'
+import { COLUMNS, headingNames, keepShown, lastCells, propertyRoutes } from '../test/properties'
 import { renderApp } from '../test/renderApp'
 
 function routes(over: Routes = {}): Routes {
@@ -52,6 +53,41 @@ describe('DocResult', () => {
     expect(within(grid).getAllByRole('columnheader').every((h) => h.getAttribute('aria-sort') === null)).toBe(true)
     await userEvent.click(within(main()).getByRole('button', { name: 'Columns' }))
     expect(await screen.findByRole('dialog', { name: 'Columns', description: 'For Documents Search' })).toBeTruthy()
+  })
+
+  describe('a custom property column kept for the Documents search', () => {
+    const invoice = { ...letter, properties: { amount: 1250.5 } }
+
+    it('draws the value from the one row', async () => {
+      keepShown('documents', ['title', 'p.amount'])
+      await renderApp('/doc/10388', routes({ ...propertyRoutes, 'GET /v1/documents/10388': invoice }))
+      await waitFor(() => expect(headingNames()).toEqual(['Title', 'Amount']))
+      expect(lastCells()).toEqual(['1250.5'])
+      expect(within(main()).getAllByRole('columnheader').every((one) => one.getAttribute('aria-sort') === null)).toBe(true)
+    })
+
+    it('keeps the value after a check-out, whose answer has no properties, until the document is read again', async () => {
+      keepShown('documents', ['title', 'p.amount'])
+      const held = { ...letter, hold: { kind: 'checkout' as const, by: { id: 5, name: 'Priya Nair' }, since: '2026-11-16T09:00:00Z', device: null, heldOn: null } }
+      let asked = 0
+      const { queryClient } = await renderApp(
+        '/doc/10388',
+        // The answer after the check-out never comes, so the row is the check-out's own
+        routes({ ...propertyRoutes, 'GET /v1/documents/10388': () => (asked++ === 0 ? invoice : new Promise(() => {})), 'POST /v1/documents/10388/checkout': held }),
+      )
+      await waitFor(() => expect(headingNames()).toEqual(['Title', 'Amount']))
+      // The toolbar's; the details have one too
+      await userEvent.click((await within(main()).findAllByRole('button', { name: 'Check Out' }))[0]!)
+      await waitFor(() => expect(queryClient.getQueryData(['documents', 10388])).toEqual({ ...held, properties: { amount: 1250.5 } }))
+      expect(lastCells()).toEqual(['1250.5'])
+    })
+
+    it("is left out when the columns can't be had", async () => {
+      keepShown('documents', ['title', 'p.amount', 'docNumber'])
+      await renderApp('/doc/10388', routes({ [COLUMNS]: problem(500, 'internal'), 'GET /v1/documents/10388': invoice }))
+      await within(await within(main()).findByRole('grid')).findByText('Letter from Dunmere Pryce.pdf')
+      expect(headingNames()).toEqual(['Title', 'Doc #'])
+    })
   })
 
   it('starts with the Documents search\'s default columns', async () => {

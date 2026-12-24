@@ -398,7 +398,7 @@ Lists take `offset` (0 to begin with) and `limit` (50 to begin with, from 1 to 2
 | The server and you | `GET /server`, `GET /me`, `GET /users?q=` for user fields such as Author |
 | Signing in | `POST /auth/tokens`, `GET /auth/tokens`, `DELETE /auth/tokens/current`, `DELETE /auth/tokens/{id}`; `DELETE /session` for the web session |
 | Matters and folders | `GET /matters/{id}`, `/matters/mine`, `/matters/recent`, `GET /clients/recent`, `/clients/{number}`, `/clients/{number}/matters`, `PUT` and `DELETE /me/matters/{folderId}`, `GET /folders/{id}`, `/folders/{id}/children`, `/folders/{id}/contents`, `/folders/recent`, `POST /folders`, `PATCH /folders/{id}` to rename, `POST /folders/{id}/move`, `POST /folders/{id}/copy` and `DELETE /folders/{id}`; `GET /stores` and `/stores/{id}/matters` for administrators only |
-| Finding | `GET /search?scope=&q=&within=`, with filters and `facets`, `GET /properties/columns?class=` for the custom properties it filters by, `GET /suggest?q=` for the search box as someone types, `GET /lookup?q=` for a typed doc #, `GET /documents?legacyDocNumber=` |
+| Finding | `GET /search?scope=&q=&within=`, with filters and `facets`, `GET /properties/columns?class=` for the custom properties it filters by, or with `all=true` those it sorts by, `GET /suggest?q=` for the search box as someone types, `GET /lookup?q=` for a typed doc #, `GET /documents?legacyDocNumber=` |
 | Filing | `GET /folders/{id}/form`, then `POST /documents` with the file |
 | A document | `GET /documents/{docNumber}`, `/content`, `/preview`, `/versions`, `/thumbnail`, `GET` and `PATCH /properties`, `GET /links` and `DELETE /links/{id}`; `GET /documents/recent`, with `?kind=email` for emails alone; `PATCH /documents/{docNumber}` to rename, `POST /documents/{docNumber}/move`, `POST /documents/{docNumber}/copy` and `DELETE /documents/{docNumber}` |
 | Permissions | `GET` and `PUT /folders/{id}/access` and `/documents/{docNumber}/access`, `GET /groups?q=` for groups to add |
@@ -479,7 +479,8 @@ The sections below say more about the parts a client needs to know before it sta
 - **Sorting.** `sort` and `order` take a folder's values (see [Listing a Folder](#listing-a-folder)), and sort the
   hits the caller can read the same way. A sorted search reads the engine's first 10,000 hits and sorts those, so
   past 10,000 hits it sorts the 10,000 most relevant, and answers `totalAtLeast`. Without `sort` the best hits come
-  first, and `order` alone is `400`.
+  first, and `order` alone is `400`. A custom property sorts too: see
+  [Custom Property Columns in Other Lists](#custom-property-columns-in-other-lists).
 - **Counts.** `facets=` adds the counts, as for a folder, each applying every filter but its own. They're taken in
   the database over the hits the caller can read that rank above the engine's 2,500th hit, whatever the page or
   the sort, never by the full-text engine, whose counts would include documents the caller can't read. When the
@@ -549,7 +550,27 @@ same values, refusals and limit of 10, as [Listing a Folder](#listing-a-folder) 
 - **Counts.** `facets` takes the `id` of an offered List, Person or Yes or No beside the built-in names, and answers it in
   `facets.properties`, as a folder's list does. They're taken over the same hits as the built-in counts, so
   `"partial": true` says the same of them. An `id` the search doesn't offer, or of another kind, is ignored.
-- **Sorting.** `sort` takes no `p.` id: one is `400 bad-request`.
+- **Sorting.** `sort` takes a property's `id` whatever the `class` filter holds, as the next section says.
+
+### Custom Property Columns in Other Lists
+
+A search's hits, Recent, the check-outs and a search folder's documents come from many folders and Classes. Each of those
+lists can show any custom property that applies to at least one Class.
+
+`GET /properties/columns?all=true` answers them all, in the same form as above and in the profile's order, each limited
+one with its `classes`. `limited` is then `false`, as no Class could add any. `all=true` with a `class`, or `all` with
+anything but `true` or `false`, is `400 bad-request`, and `all=false` is as leaving it out.
+
+- **Their values.** Each document of `GET /search` (the `documents`, `emails` and `all` scopes), `GET /documents/recent`,
+  `GET /me/checkouts` and a search folder's `GET /folders/{id}/children` has `properties`, as a folder's documents do (see
+  [Listing a Folder](#listing-a-folder)), and so has `GET /documents/{n}`. They're the values of the document's own Class,
+  so a document of a Class the property doesn't apply to has none of it.
+- **Sorting.** `GET /search`, in those three scopes, and a search folder's list take any of these properties' `id` as
+  `sort`, with `order`: `?q=paper&sort=p.amount&order=desc`. It sorts as a folder's list does, a document with no value or
+  a hidden one last either way, and a search sorted so reads and counts its hits as one sorted by any other column does.
+  A `p.` id that isn't among them answers `200` in the list's usual order, as if neither `sort` nor `order` were given: a
+  search by relevance. The `folders`, `matters` and `clients` scopes refuse one, `400 bad-request`. Recent and the
+  check-outs take no `sort`.
 
 ## Last Used in Recent's Lists
 
@@ -593,8 +614,9 @@ database, so a folder of thousands of documents answers as fast as a small one.
   `p.invoiceno`: text and a List's choice sort ignoring case, a number and a date as they are, a yes or no with No first,
   and a person by name. A document with no value comes last either way, and so does one whose value is hidden, as the
   property doesn't apply to its own Class. A `p.` id the folder doesn't offer, as from a bookmark made before the
-  property stopped applying, answers `200` in the usual order, as if neither `sort` nor `order` were given, and so does
-  any in a search folder. `GET /search` refuses one, `400 bad-request`.
+  property stopped applying, answers `200` in the usual order, as if neither `sort` nor `order` were given. A search
+  folder has no `propertyColumns`, and sorts by any custom property, as a search does: see
+  [Custom Property Columns in Other Lists](#custom-property-columns-in-other-lists).
 - **Filters.** `type` takes file kinds: `word`, `excel`, `powerpoint`, `pdf`, `email`, `opendocument`, `picture`
   and `other`, for any extension the others don't name. `author` takes usernames, `class` classes, `client` client
   numbers such as `998`, and `matter` matters such as `998.1`. `edited` is `today`, `7d`, `30d` or `year`; or give
@@ -699,8 +721,10 @@ document's `properties` have either.
 **Their values.** Each document `GET /folders/{id}/children` lists has `properties`, its custom properties' values by
 internal name, the column's `id` without its `p.`: `{ "invoiceno": "INV-0042", "amount": 1250.5 }`, or `{}`. They're the
 properties of the document's own Class, which may not be the folder's. One with no value isn't there, and nor is one with
-a hidden value. A date is an ISO 8601 timestamp, the day's midnight in UTC, and a person an `AuthorRef`, as `author` is. A
-search folder's documents, and a document in any other answer, have no `properties`.
+a hidden value. A date is an ISO 8601 timestamp, the day's midnight in UTC, and a person an `AuthorRef`, as `author` is. The
+other lists with columns to choose have them too, and `GET /documents/{n}`: see
+[Custom Property Columns in Other Lists](#custom-property-columns-in-other-lists). A document in any other answer, such as
+a favourite or a change's own answer, has no `properties`.
 
 ## Creating a Folder
 

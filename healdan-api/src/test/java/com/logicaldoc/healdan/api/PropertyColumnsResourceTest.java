@@ -18,6 +18,7 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.admin.properties.ClassOptions;
 import com.logicaldoc.healdan.admin.properties.CustomProperties;
 import com.logicaldoc.healdan.profile.PropertyKind;
+import com.logicaldoc.healdan.profile.PropertyScope;
 
 /**
  * {@code GET /v1/properties/columns}: the custom properties a search offers for the Classes ticked (the property search
@@ -101,6 +102,54 @@ public class PropertyColumnsResourceTest extends ApiTestCase {
 
 		assertEquals("[{\"id\":\"p.region\",\"label\":\"Region\",\"type\":\"string\",\"list\":true}]",
 				columns.toString());
+	}
+
+	@Test
+	public void testAllListsEveryProperty() throws Exception {
+		assertEquals("{\"columns\":[],\"limited\":false}", columns("?all=true").toString());
+
+		properties();
+		// Of No Class, so no document shows it
+		property("Unused", PropertyKind.TEXT, List.of("Letters"));
+		PropertyScope.get().set("unused", List.of());
+
+		assertEquals("{\"columns\":[{\"id\":\"p.region\",\"label\":\"Region\",\"type\":\"string\",\"list\":true},"
+				+ "{\"id\":\"p.amount\",\"label\":\"Amount\",\"type\":\"decimal\",\"list\":false,"
+				+ "\"classes\":[\"Invoices\"]},"
+				+ "{\"id\":\"p.recipient\",\"label\":\"Recipient\",\"type\":\"string\",\"list\":false,"
+				+ "\"classes\":[\"Letters\"]},"
+				+ "{\"id\":\"p.sentto\",\"label\":\"Sent To\",\"type\":\"user\",\"list\":false,"
+				+ "\"classes\":[\"Invoices\",\"Letters\"]}],\"limited\":false}", columns("?all=true").toString());
+	}
+
+	private void refusedNamingAll(String query) {
+		ApiResponse response = get("/api/v1/properties/columns" + query).token(token).send();
+		assertEquals(query + ": " + response, 400, response.status());
+		assertEquals("bad-request", response.code());
+		String detail = response.json().path("detail").textValue();
+		assertTrue(query + ": " + detail, detail.matches("(?s).*\\ball\\b.*"));
+	}
+
+	@Test
+	public void testAllWithAClassIsRefused() {
+		for (String query : List.of("?all=true&class=Invoices", "?class=Gone&all=true", "?all=true&class="))
+			refusedNamingAll(query);
+	}
+
+	@Test
+	public void testAllMustBeTrueOrFalse() {
+		for (String query : List.of("?all=", "?all=1", "?all=yes", "?all=TRUE", "?all=%20true", "?all=1&class=Invoices",
+				"?all=false&all=true"))
+			refusedNamingAll(query);
+	}
+
+	@Test
+	public void testAllFalseIsAsWithout() throws Exception {
+		properties();
+
+		assertEquals(columns(""), columns("?all=false"));
+		assertEquals(columns("?class=Invoices"), columns("?all=false&class=Invoices"));
+		assertEquals(400, get("/api/v1/properties/columns?all=false&class=").token(token).send().status());
 	}
 
 	@Test

@@ -300,8 +300,7 @@ public class EmailFilingTest extends ApiTestCase {
 		assertEquals(1, skipped.size());
 		assertEquals(2, skipped.get(0).path("index").asInt());
 		assertEquals("already-filed", skipped.get(0).path("code").textValue());
-		assertEquals(get("/api/v1/documents/" + copy.getCustomId()).token(token).send().json(),
-				skipped.get(0).path("document"));
+		assertFiledCopy(token, Long.parseLong(copy.getCustomId()), skipped.get(0).path("document"));
 		assertEquals(2, liveDocuments(second));
 
 		// An attached message whose name has no .eml is filed as one, so it gets its email fields
@@ -578,8 +577,7 @@ public class EmailFilingTest extends ApiTestCase {
 			assertEquals("already-filed", again.code());
 			assertEquals("This message is already in 998.1 as #" + docNumber + ".",
 					again.json().path("detail").textValue());
-			assertEquals(get("/api/v1/documents/" + docNumber).token(token).send().json(),
-					again.json().path("document"));
+			assertFiledCopy(token, docNumber, again.json().path("document"));
 		}
 
 		// Nothing more is stored, and no doc # is taken

@@ -1314,7 +1314,8 @@ paths:
         value hidden from a document counts as none; so `.none` keeps the
         other Class's documents too. A `p.` parameter of a property the search
         doesn't offer is ignored, whatever it holds, and doesn't count towards
-        the 10. `sort` takes no property.
+        the 10. `sort` goes by every property instead, whatever Classes are
+        given: see its description.
 
         The `folders`, `matters` and `clients` scopes look at the first 10,000
         hits. They take no filters or `facets`: any is `400`, as is any `p.`
@@ -1328,9 +1329,9 @@ paths:
         folder's name; a Store, in no matter, comes last either way),
         `matters` takes `matter` or `client` (the client's name, ignoring
         case, then the matter, so one client's matters go by number), and
-        `clients` takes `client`. Any other `sort` is `400`. What is still
-        equal goes by the folder's or matter's `id`, in the sort's
-        direction. Sorted, they read the first 10,000 hits and sort
+        `clients` takes `client`. Any other `sort`, a `p.` id included, is
+        `400`. What is still equal goes by the folder's or matter's `id`, in
+        the sort's direction. Sorted, they read the first 10,000 hits and sort
         the ones the caller can see: `total` is their count when the search
         found every hit; when it stopped before the last, `total` is `null`
         and `totalAtLeast` says how many it found.
@@ -1407,14 +1408,19 @@ paths:
   /v1/properties/columns:
     get:
       operationId: listPropertyColumns
-      summary: The custom properties a search offers
+      summary: The custom properties a search or another mixed list offers
       description: |
         The custom properties `search` filters by and counts when its `class`
         filter holds these Classes: each that applies to every Class, and each
         limited to Classes with one of these among them. So a client can draw
-        its filters, and check an address, before it searches. A property
-        whose old-style name can't be a column id isn't among them. Anyone
-        signed in may ask.
+        its filters, and check an address, before it searches.
+
+        With `all=true`, every property that applies to at least one Class,
+        which a list whose documents have any Class offers as a column and
+        sorts by: a search's hits, Recent, the check-outs and a search folder.
+
+        The properties come in the profile's order. A property whose old-style
+        name can't be a column id isn't among them. Anyone signed in may ask.
       tags: [Search]
       parameters:
         - name: class
@@ -1430,6 +1436,16 @@ paths:
             type: array
             items:
               type: string
+        - name: all
+          in: query
+          required: false
+          description: |
+            `true` for every property, whatever its Classes; `limited` is then
+            `false`. With a `class` it is `400`. `false` is as leaving it out,
+            and anything else is `400`.
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: The properties
@@ -3135,7 +3151,7 @@ paths:
         A `p.` parameter of a property the folder doesn't offer is ignored,
         whatever it holds, and doesn't count towards the 10, so a bookmark
         made before the property went still answers. A search folder ignores
-        them all.
+        them all, but sorts by any property: see `sort`.
 
         A Store gives `409 not-browsable` and lists nothing: find a matter by
         search, My Matters or Recent Matters.
@@ -3155,7 +3171,7 @@ paths:
             items:
               type: string
               enum: [folder, word, excel, powerpoint, pdf, email, opendocument, picture, other]
-        - $ref: '#/components/parameters/FolderListSort'
+        - $ref: '#/components/parameters/ListSort'
         - $ref: '#/components/parameters/ListOrder'
         - $ref: '#/components/parameters/AuthorFilter'
         - $ref: '#/components/parameters/ClassFilter'
@@ -3835,28 +3851,21 @@ components:
         Type filter decides, has no From, To or Sent, whatever properties it
         holds. Ties go by the document's age, so pages never overlap,
         and documents with no value to sort by, or a blank one, come last
-        either way. Anything else is `400`.
-      schema:
-        type: string
-        enum: [title, docNumber, version, author, edited, matter, client, location, filed, size, type, class,
-          subclass, typist, from, to, sent]
-    FolderListSort:
-      name: sort
-      in: query
-      required: false
-      description: |
-        What to sort the documents by: a value of `ListSort`, which sorts as
-        it says there, or the id of one of the folder's `propertyColumns`,
-        such as `p.invoiceno`. A property sorts by its value: text and a
-        List's choice ignoring case, a number and a date as they are, a yes
-        or no with No first, and a person by name. A document with no value,
-        or whose value is hidden, comes last either way. The subfolders stay
-        first, by name, whatever the sort.
+        either way.
 
-        A `p.` id the folder doesn't offer, as from a bookmark made before
-        the property stopped applying to the folder's Class, sorts as if
-        neither `sort` nor `order` were given, and so does any in a search
-        folder. Anything else is `400`.
+        Or the id of a custom property's column, such as `p.invoiceno`: one of
+        a folder's own `propertyColumns` (`getFolder`), and in a search or a
+        search folder, whose documents have any Class, one of those
+        `listPropertyColumns` answers with `all=true`, whatever `class` holds.
+        A property sorts by its value: text and a List's choice ignoring case,
+        a number and a date as they are, a yes or no with No first, and a
+        person by name. A document whose value is hidden, as the property
+        doesn't apply to its own Class, has none. A `p.` id the list doesn't
+        offer, as from a bookmark made before the property went, answers as if
+        neither `sort` nor `order` were given: a search by relevance.
+
+        Anything else is `400`. A folder's subfolders stay first, by name,
+        whatever the sort.
       schema:
         oneOf:
           - type: string
@@ -5004,9 +5013,12 @@ components:
         properties:
           type: object
           description: |
-            Only on `listFolderChildren`'s documents, and not on a search
-            folder's: the values of the custom properties that apply to the
-            document's own Class, which may not be the folder's, by the
+            Only on the documents of `listFolderChildren` (a search folder's
+            included), `search` (the `documents`, `emails` and `all` scopes),
+            `listRecentDocuments` and `listCheckouts`, and on `getDocument`'s
+            answer, where it is always there, `{}` for none; every other answer
+            leaves it out. The values of the custom properties that apply to
+            the document's own Class, which may not be the folder's, by the
             property's internal name (`PropertyColumn.id` without its `p.`).
             One with no value isn't here, nor is one whose value is kept but
             hidden, as the property doesn't apply. Text and a List's choice
@@ -5297,7 +5309,10 @@ components:
       type: object
       description: |
         A custom property that applies to a Class, as a column a list of that
-        Class's folders can show, or as a filter `search` offers
+        Class's folders can show, or as a filter `search` offers. A list whose
+        documents come from anywhere (a search, Recent, Checked Out, a search
+        folder) takes its columns in the same shape, as
+        `GET /v1/properties/columns?all=true` gives them
       additionalProperties: false
       required: [id, label, type, list]
       properties:
@@ -5328,7 +5343,7 @@ components:
             type: string
     OfferedPropertyColumns:
       type: object
-      description: The custom properties a search offers for some Classes
+      description: The custom properties a search offers for some Classes, or a mixed list for any
       additionalProperties: false
       required: [columns, limited]
       properties:
@@ -5342,7 +5357,7 @@ components:
           description: |
             Whether any property that could be offered is limited to Classes,
             whatever `class` was given, so whether naming a Class could add to
-            `columns`
+            `columns`; always `false` with `all=true`
     ListColumns:
       type: object
       description: |

@@ -4,6 +4,7 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { expectNoAxeViolations } from '../test/axe'
 import { ColumnsChooser } from './ColumnsChooser'
 
 const offered = [
@@ -119,6 +120,21 @@ describe('ColumnsChooser', () => {
     // React says so when two runs share a key
     expect(warnings).not.toHaveBeenCalled()
     warnings.mockRestore()
+  })
+
+  it("draws a column's note beside its name, describing its tick box and not naming it", async () => {
+    const noted = [...offered, { id: 'p.region', name: 'Region' }, { id: 'p.amount', name: 'Amount', note: 'Invoice, Credit Note' }]
+    const chooser = (shown: string[]) => <ColumnsChooser offered={noted} shown={shown} onShow={vi.fn()} onHide={vi.fn()} onMove={vi.fn()} />
+    const { container, rerender } = render(chooser(['title', 'version']))
+    const row = () => screen.getByRole('checkbox', { name: 'Amount' }).closest('[data-column]') as HTMLElement
+    expect(within(row()).getByText('Invoice, Credit Note')).toBeTruthy()
+    expect(screen.getByRole('checkbox', { name: 'Amount', description: 'Invoice, Credit Note' })).toBeTruthy()
+    expect(screen.getByRole('checkbox', { name: 'Region' }).getAttribute('aria-describedby')).toBeNull()
+    await expectNoAxeViolations(container)
+    // Shown, it is read before the column's place
+    rerender(chooser(['title', 'version', 'p.amount']))
+    expect(within(row()).getByText('Invoice, Credit Note')).toBeTruthy()
+    expect(screen.getByRole('checkbox', { name: 'Amount', description: 'Invoice, Credit Note 3 of 3' })).toBeTruthy()
   })
 
   it('draws no title, For line or Reset of its own', () => {

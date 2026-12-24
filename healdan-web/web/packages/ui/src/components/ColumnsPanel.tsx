@@ -5,7 +5,7 @@ import type { DragEvent } from 'react'
 import { Heading, Text } from 'react-aria-components'
 import { t } from '../strings'
 import { Button } from './Button'
-import { ColumnsChooser } from './ColumnsChooser'
+import { ColumnsChooser, type ColumnsChooserProps } from './ColumnsChooser'
 import styles from './ColumnsPanel.module.css'
 
 export interface ColumnsPanelProps {
@@ -13,9 +13,9 @@ export interface ColumnsPanelProps {
   forLabel: string
   /**
    * Every column the list offers, in spec §4.7's order. Those of a `group`, which follow each other, stand under its name in
-   * More Columns.
+   * More Columns. A `note` is what the name needs beside it to be understood, such as the Classes a property is limited to.
    */
-  offered: { id: string; name: string; group?: string }[]
+  offered: ColumnsChooserProps['offered']
   /** The shown columns' ids, in their order: Title's first, then only ids `offered` has (any other isn't drawn) */
   shown: string[]
   onShow: (id: string) => void

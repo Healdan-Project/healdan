@@ -11,9 +11,11 @@ import java.io.IOException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.apache.commons.io.FileUtils;
 import org.junit.Before;
@@ -25,6 +27,8 @@ import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.metadata.Attribute;
+import com.logicaldoc.core.metadata.Template;
+import com.logicaldoc.core.metadata.TemplateDAO;
 import com.logicaldoc.core.searchengine.SearchEngine;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Tenant;
@@ -34,10 +38,13 @@ import com.logicaldoc.core.store.Store;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.admin.properties.ClassOptions;
 import com.logicaldoc.healdan.admin.properties.CustomProperties;
+import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.profile.PropertyKind;
+import com.logicaldoc.healdan.profile.PropertyScope;
 
 /**
  * Filtering a search's hits by custom properties, and counting their options (the property search filters design,
+ * sections 5.2 and 5.3); and the hits' values and their sort by one (the property columns in mixed lists design,
  * sections 5.2 and 5.3). {@link FolderPropertyFiltersTest} has every case of the parser the two routes share, and
  * {@link SearchResourceTest} the counts over more hits than the window.
  * <p>
@@ -122,6 +129,11 @@ public class SearchPropertyFiltersTest extends ApiTestCase {
 				new Timestamp(System.currentTimeMillis() - 24L * 60 * 60 * 1000), document.getId());
 		SearchEngine.get().addHit(DocumentDAO.get().findById(document.getId(), true), "Notes on the heronapi");
 		return document;
+	}
+
+	private Document found(String name) throws Exception {
+		return DocumentDAO.get().findByFileNameAndParentFolderId(documents.getId(), name, null, Tenant.DEFAULT_ID, null)
+				.get(0);
 	}
 
 	private void text(Document document, String name, String value) {
@@ -248,9 +260,155 @@ public class SearchPropertyFiltersTest extends ApiTestCase {
 				refused("q=demo&scope=" + scope + "&" + query);
 	}
 
+	/** @return the hits, by name */
+	private Map<String, JsonNode> rows(String query) {
+		Map<String, JsonNode> rows = new HashMap<>();
+		page(query).path("items").forEach(item -> rows.put(item.path("name").textValue(), item));
+		return rows;
+	}
+
 	@Test
-	public void testNoSortByOne() {
-		assertFalse(refused("q=heronapi&class=Invoices&sort=p.supplier").contains("p.invoiceno"));
+	public void testHitsCarryTheirProperties() {
+		// By relevance and by a column's order, whatever Classes are ticked
+		for (String query : List.of("", "sort=title", "sort=p.amount")) {
+			Map<String, JsonNode> rows = rows(query);
+			assertEquals(5, rows.size());
+			assertEquals(query, "{\"amount\":9.5,\"approver\":{\"username\":\"clerk\",\"displayName\":\"clerk clerk\"},"
+					+ "\"due\":\"2026-03-01T00:00:00Z\",\"paid\":true,\"ref\":\"INV-100\",\"region\":\"North\","
+					+ "\"supplier\":\"A\"}", rows.get("a.docx").path("properties").toString());
+			// Its Supplier is hidden
+			assertEquals(query, "{\"recipient\":\"Calder Freight\",\"region\":\"North\"}",
+					rows.get("letter.docx").path("properties").toString());
+			assertEquals(query, "{}", rows.get("none.docx").path("properties").toString());
+		}
+	}
+
+	@Test
+	public void testEmailsAndAllScopesCarryProperties() throws Exception {
+		Document mail = file("note.eml", "Invoices");
+		text(mail, "ref", "INV-150");
+		file("bare.eml", "Letters");
+
+		Map<String, JsonNode> emails = rows("scope=emails");
+		assertEquals(Set.of("note.eml", "bare.eml"), emails.keySet());
+		assertEquals("{\"ref\":\"INV-150\"}", emails.get("note.eml").path("properties").toString());
+		assertEquals("{}", emails.get("bare.eml").path("properties").toString());
+		assertEquals(List.of("note.eml", "bare.eml"), names("scope=emails&sort=p.ref"));
+
+		Map<String, JsonNode> all = rows("scope=all");
+		assertEquals("{\"ref\":\"INV-150\"}", all.get("note.eml").path("properties").toString());
+		assertEquals("INV-200", all.get("b.docx").path("properties").path("ref").textValue());
+		assertEquals(List.of("c.docx", "a.docx", "note.eml", "b.docx"), names("scope=all&sort=p.ref").subList(0, 4));
+	}
+
+	@Test
+	public void testSortByAProperty() {
+		// No Class needs ticking. None and a hidden value come last either way
+		assertEquals(List.of("c.docx", "a.docx", "b.docx", "none.docx", "letter.docx"), names("sort=p.ref"));
+		assertEquals(List.of("b.docx", "a.docx", "c.docx", "letter.docx", "none.docx"), names("sort=p.ref&order=desc"));
+		assertEquals(List.of("a.docx", "b.docx", "c.docx"), names("sort=p.supplier&order=asc").subList(0, 3));
+		assertEquals(List.of("c.docx", "b.docx", "a.docx"), names("sort=p.amount&order=desc").subList(0, 3));
+		assertEquals("letter.docx", names("sort=p.recipient").get(0));
+
+		// As a search sorted by a built-in column answers, a page at a time
+		JsonNode page = page("sort=p.ref&offset=1&limit=2");
+		assertEquals("a.docx", page.path("items").get(0).path("name").textValue());
+		assertEquals("b.docx", page.path("items").get(1).path("name").textValue());
+		assertEquals(5, page.path("total").asInt());
+		assertFalse(page.has("totalAtLeast"));
+	}
+
+	@Test
+	public void testSortByAPropertyWithAFilterAndAClass() {
+		assertEquals(List.of("c.docx", "b.docx"), names("class=Invoices&p.supplier=B&sort=p.ref"));
+		assertEquals(List.of("a.docx", "b.docx"), names("class=Invoices&p.ref=inv&sort=p.amount"));
+		// Each row carries its values, those neither filtered nor sorted by too
+		Map<String, JsonNode> rows = rows("class=Invoices&p.supplier=B&sort=p.ref");
+		assertEquals(Set.of("b.docx", "c.docx"), rows.keySet());
+		assertEquals("{\"amount\":100.0,\"approver\":{\"username\":\"boss\",\"displayName\":\"boss boss\"},"
+				+ "\"due\":\"2026-03-02T00:00:00Z\",\"paid\":false,\"ref\":\"INV-200\",\"supplier\":\"B\"}",
+				rows.get("b.docx").path("properties").toString());
+		assertEquals("{\"amount\":500.0,\"approver\":{\"username\":\"clerk\",\"displayName\":\"clerk clerk\"},"
+				+ "\"due\":\"2026-04-01T00:00:00Z\",\"paid\":true,\"ref\":\"CRN-100\",\"supplier\":\"B\"}",
+				rows.get("c.docx").path("properties").toString());
+		// The sort goes by every property, the filters by the Classes ticked: Letters' own sorts and doesn't filter
+		assertEquals(List.of("a.docx"), names("class=Invoices&p.recipient=x&p.supplier=A&sort=p.recipient"));
+		assertEquals(List.of("letter.docx"), names("class=Letters&p.supplier=B&sort=p.ref"));
+
+		// The counts are as without the sort
+		String counted = "class=Invoices&p.supplier=A&facets=class,p.supplier,p.paid";
+		assertEquals(page(counted).path("facets"), page(counted + "&sort=p.ref&order=desc").path("facets"));
+	}
+
+	@Test
+	public void testSortByAnUnofferedPropertyIsByRelevance() throws Exception {
+		property("Unused", PropertyKind.NUMBER);
+		PropertyScope.get().set("unused", List.of());
+		// As LogicalDOC's editor could make them: hidden, and of a kind Healdan doesn't offer
+		Template template = ProfileSchema.get().template();
+		for (String name : List.of("secret", "place")) {
+			Attribute attribute = new Attribute();
+			attribute.setType("secret".equals(name) ? Attribute.Type.STRING : Attribute.Type.FOLDER);
+			attribute.setLabel(name);
+			attribute.setHidden("secret".equals(name));
+			attribute.setPosition(1000);
+			template.setAttribute(name, attribute);
+		}
+		TemplateDAO.get().store(template);
+		// a.docx, before c.docx by relevance, has the greater value of each: ascending, a leak puts c.docx first
+		Document a = found("a.docx");
+		Document c = found("c.docx");
+		text(a, "secret", "B");
+		text(c, "secret", "A");
+		for (Map.Entry<String, Attribute.Type> number : Map.of("unused", Attribute.Type.DOUBLE, "place",
+				Attribute.Type.FOLDER).entrySet()) {
+			String column = number.getValue() == Attribute.Type.DOUBLE ? "ld_doublevalue" : "ld_intvalue";
+			value(a, number.getKey(), number.getValue(), column, 2);
+			value(c, number.getKey(), number.getValue(), column, 1);
+		}
+
+		// Each is in the profile, with values, and only what keeps it from being offered does so
+		Map<String, Attribute> profile = ProfileSchema.get().template().getTemplateAttributes();
+		assertTrue(profile.keySet().toString(), profile.keySet().containsAll(List.of("unused", "secret", "place")));
+		assertTrue(profile.get("secret").isHidden());
+		assertEquals(PropertyKind.TEXT, PropertyKind.of(profile.get("secret")));
+		assertEquals(null, PropertyScope.get().classesOf("secret"));
+		assertFalse(profile.get("unused").isHidden());
+		assertEquals(PropertyKind.NUMBER, PropertyKind.of(profile.get("unused")));
+		assertEquals(List.of(), PropertyScope.get().classesOf("unused"));
+		assertFalse(profile.get("place").isHidden());
+		assertEquals(null, PropertyKind.of(profile.get("place")));
+		assertEquals(null, PropertyScope.get().classesOf("place"));
+		for (String name : List.of("unused", "secret", "place"))
+			assertEquals(name, List.of("c.docx", "a.docx"), jdbc().queryForList("""
+					select d.ld_filename from ld_document_ext e join ld_document d on d.ld_id = e.ld_docid
+					where e.ld_name = ? and coalesce(e.ld_stringvalue, cast(e.ld_doublevalue as text),
+						cast(e.ld_intvalue as text)) is not null
+					order by e.ld_stringvalue, e.ld_doublevalue, e.ld_intvalue
+					""", String.class, name));
+		assertEquals(List.of("a.docx", "c.docx"), names("class=Invoices&p.paid=yes"));
+
+		for (String base : List.of("", "class=Invoices&p.paid=yes&", "scope=all&")) {
+			JsonNode usual = page(base);
+			for (String sort : List.of("p.gone", "p.unused", "p.secret", "p.place"))
+				for (String order : List.of("", "&order=asc", "&order=desc"))
+					assertEquals(base + sort + order, usual, page(base + "sort=" + sort + order));
+		}
+		assertEquals(ALL, names("sort=p.gone&order=desc"));
+	}
+
+	@Test
+	public void testASortThatIsNoColumnIsRefused() {
+		for (String sort : List.of("p.", "p.Supplier", "p.a.b", "nosuch"))
+			assertTrue(sort, refused("q=heronapi&sort=" + sort).contains("p.invoiceno"));
+		refused("q=heronapi&sort=p.ref&order=up");
+	}
+
+	@Test
+	public void testOtherScopesRefuseAPropertySort() {
+		for (String scope : List.of("folders", "matters", "clients"))
+			for (String sort : List.of("p.region", "p.gone"))
+				assertTrue(refused("q=demo&scope=" + scope + "&sort=" + sort).contains(sort));
 	}
 
 	@Test

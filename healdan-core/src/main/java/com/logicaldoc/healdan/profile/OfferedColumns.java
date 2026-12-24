@@ -6,12 +6,12 @@ package com.logicaldoc.healdan.profile;
 import java.util.List;
 
 /**
- * The custom properties a list that mixes Classes offers for some of them (the property search filters design, section
- * 4), as {@link PropertyScope#offeredFor} finds them.
+ * The custom properties a list that mixes Classes offers, for some of them (the property search filters design, section
+ * 4), as {@link PropertyScope#offeredFor} finds them, or for any ({@link PropertyScope#allOffered}).
  *
  * @param columns the properties, in the profile's order
  * @param limited true if any property that could be offered is limited to Classes, whichever Classes were asked for, so
- *        that naming one could add to the columns
+ *        that naming one could add to the columns; false when they're offered for any Class
  */
 public record OfferedColumns(List<Offered> columns, boolean limited) {
 

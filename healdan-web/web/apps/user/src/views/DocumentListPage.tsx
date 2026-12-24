@@ -18,6 +18,7 @@ import { useOrganisingTable } from '../organising/useOrganisingTable'
 import { Toolbar } from './Toolbar'
 import { sortRows } from './compareRows'
 import { offeredFor, rowOf } from './listColumns'
+import { useAllPropertyColumns } from './useAllPropertyColumns'
 import { useBrowserSort, useDocumentListColumns, type AddressSort } from './useListColumns'
 import { useRowSelection } from './useRowSelection'
 import styles from './views.module.css'
@@ -99,16 +100,18 @@ interface DocumentListPageProps {
 /**
  * A list of documents the person didn't browse to: Recent Documents, Recent Emails, Checked Out to Me. The server sends it
  * whole, so the browser sorts it, by any column (spec 4.2), and its columns are chosen, moved and resized, in its kind's
- * layout, or beside the reading pane in that one's (spec 4.8). A document's details show beside it, as in a folder.
+ * layout, or beside the reading pane in that one's (spec 4.8). It offers every custom property too, and sorts by them; until
+ * they're known, a sort by one leaves the list in its own order. A document's details show beside it, as in a folder.
  */
 export function DocumentListPage({ heading, empty, actionsLabel, query, kind, own, address }: DocumentListPageProps) {
   const items = query.data?.items
   const { selected, selection, change } = useRowSelection(items)
   const beside = useRegionKind({ preview: true, details: selected !== undefined }) === 'preview'
-  const { columns, ...columnProps } = useDocumentListColumns(kind, { beside, serverSorted: false })
-  const offered = useMemo(() => offeredFor(kind), [kind])
+  const properties = useAllPropertyColumns()
+  const { columns, ...columnProps } = useDocumentListColumns(kind, { beside, serverSorted: false, properties })
+  const offered = useMemo(() => [...offeredFor(kind), ...(properties ?? []).map(({ id }) => id)], [kind, properties])
   const { sort, onSort } = useBrowserSort(offered, own, address)
-  const rows = useMemo(() => sortRows((items ?? []).map(rowOf), sort), [items, sort])
+  const rows = useMemo(() => sortRows((items ?? []).map(rowOf), sort, properties), [items, sort, properties])
   // In the order shown: Quick Look's next and previous follow it, and the organising acts on the selection in it
   const documents = useMemo(() => rows.flatMap(({ item }) => (item.type === 'document' ? [item] : [])), [rows])
   const row = selected === undefined ? undefined : items?.find((doc) => doc.docNumber === selected)

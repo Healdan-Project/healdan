@@ -873,13 +873,35 @@ server's, `p.` and the internal name, its heading the label, and its cell the ro
 date is a day, drawn with `formatDay` as the details draw it, as `formatDate` would move it by the time zone; a yes or no is
 **Yes** or **No**; a number stands at the end of its cell; and a person is their name. A folder's row is blank. A kept
 layout's `p.` id the folder doesn't offer is skipped and stays in storage, so under the `folder` key such a column shows
-only in the folders that offer it. The Admin app's `ListColumns` gives the chooser a Class's `propertyColumns` the same
+only in the folders, and the search folders, that offer it. The Admin app's `ListColumns` gives the chooser a Class's `propertyColumns` the same
 way, in the group **Properties of** and the Class's name.
+
+A list whose documents have any Class offers every property (property columns in mixed lists,
+`docs/superpowers/specs/2026-12-24-property-columns-mixed-lists-design.md` §6): a search's three document scopes, Recent's
+documents and emails, Checked Out to Me, a search folder and the page of one document.
+
+- **`views/useAllPropertyColumns.ts`** asks `GET /v1/properties/columns?all=true` once for them all, and only a view that
+  draws such a list asks. It gives `undefined` while they're asked for and when they can't be had. Nothing waits for it:
+  the list draws its built-in columns until it answers. The view hands what it gives to `useDocumentListColumns` as
+  `properties`, as a folder does its own.
+- **The Classes' names.** A property limited to Classes carries `classes`, which the Columns panel draws beside its name:
+  `@healdan/ui`'s `ColumnsChooser` takes a `note` for a column. The note describes the tick box and is the name's tooltip,
+  and the tick box's accessible name stays the column's.
+- **A search holds two lists of properties.** Its columns and its sort go by every one, from `useAllPropertyColumns`. Its
+  filter rows, chips and counts go by the Classes ticked, from `usePropertyColumns` (see
+  [Filters and the Right Region](#filters-and-the-right-region)).
+- **A search folder** has no Class layout, so it uses the plain `folder` layout, which the folders whose Class has no
+  layout share. It has no filter rows for properties, as the server ignores those filters there.
+- **The page of one document** draws its row from the document's own cache entry. The answers to a check-out, a check-in, a
+  release and a restore carry no `properties`, so they go into the cache through `showDocument` (`actions/refresh.ts`),
+  which keeps the values the page had until the document is read again. Put any new change's answer there the same way.
 
 A list the server sends whole (Recent, Checked Out to Me) sorts in the browser, by the server's rules, with `compareRows`
 and `sortRows` in `views/compareRows.ts` (titles by file name ignoring case, doc #s as numbers, versions by major then
 minor, Matter by client number then matter number, other text ignoring case, Author and Typist by the name shown, rows
-with no value last either way, ties in the list's own order). A paged list (a folder, a search, the Trash) sorts on the
+with no value last either way, ties in the list's own order). `sortRows` takes the list's properties too, and sorts by one
+through `propertyKey` in `views/comparePropertyValues.ts`, in the server's order for the property's type: text ignoring
+case, a number by its amount, a date by its moment, **No** before **Yes**, and a person by the name shown. A paged list (a folder, a search, the Trash) sorts on the
 server, by its columns: a folder and a document search by any document column, each column's id being the API's
 `sort` (`sortColumns` in `views/useListing.ts`, which `SERVER_SORTS` in `views/listColumns.tsx` holds), a Folders,
 Matters or Clients search by each of its columns but the Clients search's Matter (`hitColumns`, from `scopeSorts` in
@@ -904,15 +926,18 @@ documents, emails and folders; Checked Out for Checked Out to Me; Client for Rec
 address: `useBrowserSort(ids, own, address)` reads it and writes it with `replace`, leaving the address without one
 when the list's own order is chosen again, and the routes' `validateSearch` keep only a column one of the route's lists
 has (`sortSearch`; `/recent/$kind` takes any of `RECENT_SORTS`, and a list ignores a sort by a column it doesn't have).
+Recent's and Checked Out's routes also keep any id of a property's form (`documentSortSearch`). While that property isn't
+offered, or isn't known to be yet, the list is in its own order, whose arrow shows.
 
 A folder (`folder`, a search folder too) and a search keep their sort in the address too, and take their columns with
-`serverSorted: true`. A folder's sort is a `FolderSort` (`views/useListing.ts`): a `SortColumn`, one of the built-in
-columns, or a `PropertySort`, a property column's id. Its route keeps a column the server sorts by (`isSortColumn`), or
-any id of a property's form (`isPropertySort`), as only the folder's answer says which it offers and the list doesn't
-wait for it. The server answers one the folder doesn't offer in its usual order, and `FolderView` shows no arrow for
-it. An address with a property's sort and no order sorts ascending, a date's too, for the same reason; a click always
+`serverSorted: true`. Their sort is a `ListSort` (`views/useListing.ts`): a `SortColumn`, one of the built-in
+columns, or a `PropertySort`, a property column's id. A folder's route keeps a column the server sorts by
+(`isSortColumn`), or any id of a property's form (`isPropertySort`), as only the server's answer says which the list offers
+and the list doesn't wait for it. A property's sort is always sent. The server answers one the list doesn't offer in its
+usual order, and `isUnofferedSort` (`views/propertyColumns.tsx`) leaves its arrow out, in a folder and in a search, whose
+line under the heading then reads "by relevance". An address with a property's sort and no order sorts ascending, a date's too, for the same reason; a click always
 writes the order. The search's route keeps only a sort its scope takes (`isScopeSort` in `search/scopes.ts`, from
-`scopeSorts(scope)`: every document column for a document scope; `title` and `matter` for Folders, `matter` and
+`scopeSorts(scope)`: every document column for a document scope, which takes any property's id too; `title` and `matter` for Folders, `matter` and
 `client` for Matters, and `client` for Clients), as the API refuses any other with `400`. Each document scope of a
 search is a kind of its own (`documents`, `all`, `emails`), and its Folders, Matters and Clients scopes take
 `hitColumns(scope)` through `useListWidths`, each column sorting when its id is one of `scopeSorts(scope)` (the Matters

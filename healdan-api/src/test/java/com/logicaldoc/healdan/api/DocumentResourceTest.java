@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.io.FileUtils;
@@ -32,6 +33,7 @@ import com.logicaldoc.core.document.DocumentManager;
 import com.logicaldoc.core.document.DocumentStatus;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
+import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.core.metadata.AttributeOption;
 import com.logicaldoc.core.metadata.AttributeOptionDAO;
 import com.logicaldoc.core.metadata.AttributeSet;
@@ -42,6 +44,9 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.store.FSStore;
 import com.logicaldoc.core.store.Store;
 import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.admin.properties.ClassOptions;
+import com.logicaldoc.healdan.admin.properties.CustomProperties;
+import com.logicaldoc.healdan.profile.PropertyKind;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 
 /**
@@ -613,6 +618,54 @@ public class DocumentResourceTest extends ApiTestCase {
 		JsonNode email = get("/api/v1/documents/" + number(blank)).token(token).send().json().path("email");
 		assertTrue(email.toString(), email.isObject() && email.path("from").isNull() && email.path("to").isNull()
 				&& email.path("sent").isNull());
+	}
+
+	/** Makes the Invoices Class with its property Invoice No, and gives the document both, and a value it hides */
+	private void invoice(Document d) throws Exception {
+		ClassOptions.get().addClass("Invoices", boss);
+		ClassOptions.get().addClass("Letters", boss);
+		CustomProperties.get().add("Invoice No", PropertyKind.TEXT, null, List.of("Invoices"), boss);
+		CustomProperties.get().add("Recipient", PropertyKind.TEXT, null, List.of("Letters"), boss);
+		value(d, HealdanConstants.ATTR_DOCCLASS, Attribute.Type.STRING, "ld_stringvalue", "Invoices");
+		value(d, "invoiceno", Attribute.Type.STRING, "ld_stringvalue", "INV-0042");
+		value(d, "recipient", Attribute.Type.STRING, "ld_stringvalue", "Example Ltd");
+	}
+
+	@Test
+	public void testRecentCarriesProperties() throws Exception {
+		Document d = file("invoice.docx", "Total due");
+		file("bare.docx", "Notes");
+		invoice(d);
+		String token = signIn(boss);
+
+		JsonNode items = get("/api/v1/documents/recent").token(token).send().json().path("items");
+
+		assertEquals(2, items.size());
+		for (JsonNode item : items) {
+			assertEquals(number(d) == item.path("docNumber").asLong() ? "{\"invoiceno\":\"INV-0042\"}" : "{}",
+					item.path("properties").toString());
+			assertTrue(item.path("lastUsed").isTextual());
+		}
+	}
+
+	@Test
+	public void testADocumentCarriesItsProperties() throws Exception {
+		Document d = file("invoice.docx", "Total due");
+		String token = signIn(clerk);
+		JsonNode before = get("/api/v1/documents/" + number(d)).token(token).send().json();
+		assertEquals("{}", before.path("properties").toString());
+
+		invoice(d);
+
+		assertEquals("{\"invoiceno\":\"INV-0042\"}",
+				get("/api/v1/documents/" + number(d)).token(token).send().json().path("properties").toString());
+
+		// The routes that aren't such a list, and a change's own answer, leave it out
+		value(d, HealdanConstants.ATTR_LEGACYDOCNUM, Attribute.Type.STRING, "ld_stringvalue", "OLD-7");
+		JsonNode legacy = get("/api/v1/documents?legacyDocNumber=OLD-7").token(token).send().json().path("items");
+		assertEquals(1, legacy.size());
+		assertFalse(legacy.get(0).has("properties"));
+		assertFalse(post("/api/v1/documents/" + number(d) + "/checkout").token(token).send().json().has("properties"));
 	}
 
 	@Test

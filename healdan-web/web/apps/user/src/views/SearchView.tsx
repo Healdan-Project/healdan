@@ -27,8 +27,10 @@ import { isScopeSort, searchesDocuments, type SearchScope } from '../search/scop
 import { useSearchFacets, useSearchResults } from '../search/useSearchResults'
 import { Toolbar, type ListCount } from './Toolbar'
 import { hitColumns, rowOf, type ListRow } from './listColumns'
+import { isUnofferedSort, type PropertyColumn } from './propertyColumns'
+import { useAllPropertyColumns } from './useAllPropertyColumns'
 import { addressDirection, useDocumentListColumns, useListWidths, type DocumentListColumns, type ListWidths } from './useListColumns'
-import type { ListingOrder, SortColumn } from './useListing'
+import type { ListingOrder, ListSort } from './useListing'
 import { useRowSelection } from './useRowSelection'
 import styles from './views.module.css'
 
@@ -36,8 +38,8 @@ export interface SearchViewProps {
   scope: SearchScope
   /** The words from the address; none means nothing has been searched for yet */
   q?: string
-  /** One the scope's search takes (`scopeSorts`), as the route keeps it */
-  sort?: SortColumn
+  /** One the scope's search takes (`isScopeSort`), as the route keeps it */
+  sort?: ListSort
   order?: ListingOrder
 }
 
@@ -53,13 +55,17 @@ export function SearchView({ scope, q, sort, order }: SearchViewProps) {
   const documents = searchesDocuments(scope)
   const headingId = useId()
   const navigate = useNavigate()
-  // The properties a search offers go by the Classes ticked in the address. What takes the filters waits for them only while
+  // The properties a search filters by go by the Classes ticked in the address. What takes the filters waits for them only while
   // the address holds a filter by a property (`waiting`); the panel and the chips draw the last ones until the next come.
   const address: Record<string, unknown> = useSearch({ strict: false })
   const { class: classes } = readFilters(address)
   const { offered, shown, limited, failed } = usePropertyColumns(classes, documents && text !== '')
   const { filters, drawn, active, waiting, change, remove, clear, clears } = useFilters(offered, { shown, failed, byClass: true })
   const asked = isScopeSort(scope, sort) ? { column: sort, direction: addressDirection(sort, order) } : undefined
+  // The columns, and so the sort, go by every property, whatever Classes are ticked, and nothing waits for them: a sort by one
+  // is sent as it is, and one that isn't offered, or isn't known to be yet, reads as by relevance, as the server answers it
+  const properties = useAllPropertyColumns(documents && text !== '')
+  const shownSort = isUnofferedSort(asked?.column, properties) ? undefined : asked
   const results = useSearchResults({ scope, q: text, sort: asked, filters, waiting })
   const region = useRightRegion()
   const funnel = useRef<HTMLButtonElement>(null)
@@ -70,7 +76,7 @@ export function SearchView({ scope, q, sort, order }: SearchViewProps) {
   const rows = useMemo(() => results.rows.map(rowOf), [results.rows])
   const organising = useOrganisingTable(results.rows, selection, changeSelection)
   // Only a view that draws the pane has a list beside it, as the document scopes do
-  const columns = useHitColumns(scope, useRegionKind({ preview: documents, details: selected !== undefined }) === 'preview')
+  const columns = useHitColumns(scope, useRegionKind({ preview: documents, details: selected !== undefined }) === 'preview', properties)
   const hitDocuments = useMemo(() => documentsOf(results.rows), [results.rows])
   const preview = usePreviewKey(changeSelection)
   const openDocument = useOpenKey(hitDocuments, changeSelection)
@@ -88,7 +94,7 @@ export function SearchView({ scope, q, sort, order }: SearchViewProps) {
   }
 
   const scopeName = t(`scope.${scope}`)
-  const sub = documents && !asked ? t('search.inByRelevance', { scope: scopeName }) : t('search.in', { scope: scopeName })
+  const sub = documents && !shownSort ? t('search.inByRelevance', { scope: scopeName }) : t('search.in', { scope: scopeName })
 
   function sortBy(next: TableSort) {
     if (!isScopeSort(scope, next.column)) return
@@ -148,7 +154,7 @@ export function SearchView({ scope, q, sort, order }: SearchViewProps) {
               aria-labelledby={headingId}
               {...columns}
               rows={rows}
-              sort={asked}
+              sort={shownSort}
               onSort={sortBy}
               relevance={documents ? relevance : undefined}
               selectionMode="multiple"
@@ -200,14 +206,14 @@ export function SearchView({ scope, q, sort, order }: SearchViewProps) {
 
 /**
  * A search's columns (spec 4.8): a document scope's are chosen, in the scope's own layout or beside the reading pane in that
- * one's, and sort on the server, every one; the Folders, Matters and Clients scopes keep their own columns, each scope its
- * widths, and sort by their scope's sorts. Both hooks run at every render, as hooks can't be called by turns: the one a scope
- * doesn't use reads a layout it never draws or writes.
+ * one's, the custom `properties` among them, and sort on the server, every one; the Folders, Matters and Clients scopes keep
+ * their own columns, each scope its widths, and sort by their scope's sorts. Both hooks run at every render, as hooks can't be
+ * called by turns: the one a scope doesn't use reads a layout it never draws or writes.
  */
-function useHitColumns(scope: SearchScope, beside: boolean): DocumentListColumns | ListWidths<ListRow> {
+function useHitColumns(scope: SearchScope, beside: boolean, properties: PropertyColumn[] | undefined): DocumentListColumns | ListWidths<ListRow> {
   const documentScope = searchesDocuments(scope) ? scope : undefined
   const otherScope = searchesDocuments(scope) ? undefined : scope
-  const chosen = useDocumentListColumns(documentScope ?? 'documents', { beside, serverSorted: true })
+  const chosen = useDocumentListColumns(documentScope ?? 'documents', { beside, serverSorted: true, properties })
   // Made again when the firm's word for a matter, a heading of these scopes, comes after the list first draws (setLabels)
   const matterWord = t('list.matter')
   // eslint-disable-next-line react-hooks/exhaustive-deps -- matterWord is read inside hitColumns, through the headings

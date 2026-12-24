@@ -905,16 +905,6 @@ public class FolderListingTest extends AbstractHealdanTestCase {
 		}
 	}
 
-	/** A search folder's rows keep the order given, whatever property is asked */
-	@Test
-	public void testAListOfIdsIgnoresTheProperty() throws Exception {
-		PropertyColumn property = propertyLayout(PropertyKind.TEXT);
-		text(p1, property.name(), "b");
-		text(p2, property.name(), "a");
-		assertEquals(list(p3, p1, p2),
-				FolderListing.get().page(list(p3, p1, p2), all().sortedBy(property, false)).docIds());
-	}
-
 	@Test
 	public void testSortedPagesNeitherRepeatNorSkip() throws Exception {
 		columnsLayout();

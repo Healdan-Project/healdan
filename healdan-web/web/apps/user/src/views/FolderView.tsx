@@ -40,10 +40,11 @@ import { documentsOf, usePreviewKey } from '../preview/usePreviewKey'
 import { NotFound } from './NotFound'
 import { Toolbar, type ListCount } from './Toolbar'
 import { rowOf } from './listColumns'
-import { isPropertySort } from './propertyColumns'
+import { isUnofferedSort } from './propertyColumns'
+import { useAllPropertyColumns } from './useAllPropertyColumns'
 import { addressDirection, classLayout, useDocumentListColumns } from './useListColumns'
 import { useRowSelection } from './useRowSelection'
-import { childKey, isSortColumn, useListing, type FolderSort, type ListingOrder } from './useListing'
+import { childKey, isPropertySort, isSortColumn, useListing, type ListingOrder, type ListSort } from './useListing'
 import styles from './views.module.css'
 
 // One array for every render, so what is made from it is made once
@@ -51,7 +52,7 @@ const NO_PROPERTIES: PropertyColumn[] = []
 
 export interface FolderViewProps {
   folderId: number
-  sort?: FolderSort
+  sort?: ListSort
   order?: ListingOrder
 }
 
@@ -61,12 +62,14 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
   const folder = useFolder(folderId)
   const view = folder.data
   const store = view?.kind === 'store'
+  const searchFolder = view?.kind === 'searchFolder'
   const asked = sort && { column: sort, direction: addressDirection(sort, order) }
   // The folder and its list are asked for at once: the list doesn't wait for the folder. But while the address holds a filter
-  // by a property, everything that takes the filters waits (`waiting`), as only the folder says which it offers.
-  const offered = view && (view.propertyColumns ?? NO_PROPERTIES)
+  // by a property, everything that takes the filters waits (`waiting`), as only the folder says which it offers. A search
+  // folder offers none: the server ignores a filter by a property there.
+  const offered = view && ((searchFolder ? undefined : view.propertyColumns) ?? NO_PROPERTIES)
   const { filters, active, waiting, change, remove, clear, clears } = useFilters(offered)
-  const listing = useListing({ folderId, sort: asked, filters, enabled: !store && !waiting, searchFolder: view?.kind === 'searchFolder' })
+  const listing = useListing({ folderId, sort: asked, filters, enabled: !store && !waiting, searchFolder })
   const region = useRightRegion()
   const funnel = useRef<HTMLButtonElement>(null)
   const filtersOpen = region.show === 'filters'
@@ -109,8 +112,10 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
   // A folder's layout, its Class's where the Class has one (columns by Class spec §6), or beside the reading pane the one
   // every list there has (spec 4.8). The server sorts the list, so only by the columns it sorts by yet
   const beside = useRegionKind({ preview: !store, details: selected !== undefined }) === 'preview'
-  const properties = view?.propertyColumns
-  const own = classLayout(view?.listColumns, properties)
+  // A search folder's documents come from anywhere, so its columns are every property, asked for once it's known to be one
+  const every = useAllPropertyColumns(searchFolder)
+  const properties = searchFolder ? every : view?.propertyColumns
+  const own = searchFolder ? undefined : classLayout(view?.listColumns, properties)
   const { columns, resizing, choice, onResetColumns } = useDocumentListColumns('folder', { beside, serverSorted: true, own, properties })
   const authors = useAuthorNames(listing.rows, facets.data)
   const { clients, matters } = useMatterNames(listing.rows, facets.data)
@@ -133,8 +138,7 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
 
   // The server's own order is by title, but for a search folder's, newest change first, which no column shows.
   // Nor does one show for a property the folder doesn't offer, as in an old link: the server answers its usual order.
-  const unoffered = isPropertySort(sort) && !properties?.some(({ id }) => id === sort)
-  const shown: TableSort | undefined = unoffered ? undefined : asked ?? (view.kind === 'searchFolder' ? undefined : { column: 'title', direction: 'ascending' })
+  const shown: TableSort | undefined = isUnofferedSort(sort, properties) ? undefined : asked ?? (searchFolder ? undefined : { column: 'title', direction: 'ascending' })
 
   function sortBy(next: TableSort) {
     if (!isSortColumn(next.column) && !isPropertySort(next.column)) return

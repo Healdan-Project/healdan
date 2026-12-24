@@ -363,7 +363,7 @@ describe('ColumnsPanel', () => {
     expect(rule('.row')).toMatch(/(?:^|;)\s*color:\s*var\(--hd-text\)/)
     expect(rule('.row:hover')).toMatch(/background:\s*var\(--hd-row-alt\)/)
     expect(rule('.row[data-chosen]')).toMatch(/background:\s*var\(--hd-selection-inactive\)/)
-    for (const quiet of ['.for', '.legend', '.always', '.grip']) expect(rule(quiet)).toMatch(/color:\s*var\(--hd-text-secondary\)/)
+    for (const quiet of ['.for', '.legend', '.always', '.note', '.grip']) expect(rule(quiet)).toMatch(/color:\s*var\(--hd-text-secondary\)/)
     expect(rule('.tick[data-selected] .box')).toMatch(/(?=[\s\S]*background:\s*var\(--hd-accent-fill\))(?=[\s\S]*color:\s*var\(--hd-accent-on-fill\))/)
     expect(rule('.tick[data-readonly] .box')).toMatch(/(?=[\s\S]*background:\s*var\(--hd-field-readonly\))(?=[\s\S]*color:\s*var\(--hd-text-secondary\))/)
     const colours = [...panelCss.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|[\s;{])(color|background|border(?:-[\w-]+)?):\s*([^;]+);/g)]

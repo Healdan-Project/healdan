@@ -12,6 +12,7 @@ import { document, folder, page, problem, type Routes } from '../test/fakeApi'
 import { detailsRoutes, letter } from '../test/details'
 import { resetPdf } from '../test/fakePdf'
 import { pdfResponse } from '../test/renderPreview'
+import { arrows, COLUMNS, headingNames, keepShown, lastCells, propertyRoutes, sortBy } from '../test/properties'
 import { renderApp } from '../test/renderApp'
 
 vi.mock('../preview/pdfEngine', () => import('../test/fakePdf'))
@@ -258,6 +259,77 @@ describe('Recent Documents', () => {
     const { view } = await renderApp('/')
     await rows()
     await expectNoAxeViolations(view.container)
+  })
+})
+
+describe('Recent Documents by custom property', () => {
+  // The server's order: Echo and Bravo have no values, Bravo's as none came at all
+  const five = [
+    document({ docNumber: 1, name: 'Echo.pdf', properties: {} }),
+    document({ docNumber: 2, name: 'Delta.pdf', properties: { region: 'north', amount: 10, due: '2026-10-01T00:00:00Z', paid: true, approver: { username: 'a', displayName: 'Zoe Hart' } } }),
+    document({ docNumber: 3, name: 'Charlie.pdf', properties: { region: 'East', amount: 9, due: '2026-02-01T00:00:00Z', paid: false, approver: { username: 'z', displayName: 'ann Archer' } } }),
+    document({ docNumber: 4, name: 'Bravo.pdf' }),
+    document({ docNumber: 5, name: 'Alpha.pdf', properties: { region: 'North', amount: 10, due: '2026-10-01T00:00:00Z', paid: true, approver: { username: 'b', displayName: 'Zoe Hart' } } }),
+  ]
+  const routes = (over: Routes = {}): Routes => ({ ...propertyRoutes, 'GET /v1/documents/recent': page(five), ...over })
+  const up = ['Charlie.pdf', 'Delta.pdf', 'Alpha.pdf', 'Echo.pdf', 'Bravo.pdf']
+  const down = ['Delta.pdf', 'Alpha.pdf', 'Charlie.pdf', 'Echo.pdf', 'Bravo.pdf']
+
+  it('offers every property, and shows the values', async () => {
+    const { api } = await renderApp('/', routes())
+    await titles()
+    await userEvent.click(within(main()).getByRole('button', { name: 'Columns' }))
+    const group = await within(await screen.findByRole('dialog', { name: 'Columns' })).findByRole('group', { name: 'Properties' })
+    await userEvent.click(within(group).getByRole('checkbox', { name: 'Paid', description: 'Invoice' }))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(headingNames().at(-1)).toBe('Paid'))
+    expect(lastCells()).toEqual(['', 'Yes', 'No', '', 'Yes'])
+    expect(api.callsTo(COLUMNS).map((call) => call.query)).toEqual([{ all: true }])
+  })
+
+  it.each([
+    ['Region', 'region', ['asc', 'desc']],
+    ['Amount', 'amount', ['asc', 'desc']],
+    ['Due', 'due', ['desc', 'asc']],
+    ['Paid', 'paid', ['asc', 'desc']],
+    ['Approver', 'approver', ['asc', 'desc']],
+  ])("sorts by %s in the browser, those with none last both ways and ties in the list's own order", async (heading, name, orders) => {
+    keepShown('recentDocuments', ['title', `p.${name}`])
+    const { api, router } = await renderApp('/', routes())
+    await waitFor(() => expect(headingNames()).toEqual(['Title', heading]))
+    for (const order of orders) {
+      sortBy(heading)
+      await waitFor(() => expect(router.history.location.search).toBe(`?sort=p.${name}&order=${order}`))
+      await waitFor(async () => expect(await titles()).toEqual(order === 'asc' ? up : down))
+      expect(arrows()).toEqual([[heading, order === 'asc' ? 'ascending' : 'descending']])
+    }
+    expect(api.callsTo('GET /v1/documents/recent')).toHaveLength(1)
+  })
+
+  it.each(['/', '/recent/documents'])('keeps a sort by one from the address at %s, a date ascending with no order', async (path) => {
+    keepShown('recentDocuments', ['title', 'p.due'])
+    const { router } = await renderApp(`${path}?sort=p.due`, routes())
+    await waitFor(async () => expect(await titles()).toEqual(up))
+    expect(router.history.location.search).toBe('?sort=p.due')
+  })
+
+  it.each([
+    ['one not offered', '?sort=p.gone', {}],
+    ["any while they can't be had", '?sort=p.amount', { [COLUMNS]: problem(500, 'internal') }],
+    ['any while they are asked for', '?sort=p.amount', { [COLUMNS]: () => new Promise(() => {}) }],
+  ])("is in its own order for a sort by %s, and draws the built-in columns", async (_, search, over) => {
+    keepShown('recentDocuments', ['title', 'p.gone', 'lastUsed'])
+    await renderApp(`/${search}`, routes(over))
+    expect(await titles()).toEqual(five.map((one) => one.name))
+    expect(headingNames()).toEqual(['Title', 'Last Used'])
+    expect(arrows()).toEqual([['Last Used', 'descending']])
+  })
+
+  it('Recent Folders asks for none, and is in its own order for a sort by one', async () => {
+    const { api } = await renderApp('/recent/folders?sort=p.amount', routes())
+    await titles()
+    expect(arrows()).toEqual([['Last Used', 'descending']])
+    expect(api.callsTo(COLUMNS)).toEqual([])
   })
 })
 

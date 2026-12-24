@@ -406,6 +406,70 @@ public class PropertyScopeTest extends AbstractRulesTestCase {
 		assertEquals(new OfferedColumns(List.of(), false), scope.offeredFor(List.of("Invoice")));
 	}
 
+	@Test
+	public void testAllOfferedListsEveryColumnInProfileOrder() throws Exception {
+		String paid = property("Paid", PropertyKind.YES_NO, null);
+		String reference = property("Reference", PropertyKind.TEXT, null);
+		String colour = property("Colour", PropertyKind.LIST, List.of("Red"));
+		scope.set(paid, List.of("Invoice"));
+		scope.set(colour, List.of("Letters"));
+
+		assertEquals(List.of(
+				new PropertyColumn("p." + paid, paid, "Paid", Attribute.Type.BOOLEAN, false),
+				new PropertyColumn("p." + reference, reference, "Reference", Attribute.Type.STRING, false),
+				new PropertyColumn("p." + colour, colour, "Colour", Attribute.Type.STRING, true)),
+				scope.allOffered().columns().stream().map(OfferedColumns.Offered::column).toList());
+
+		CustomProperties.get().order(List.of(colour, reference, paid), admin);
+
+		assertEquals(List.of(colour, reference, paid), allOffered());
+	}
+
+	@Test
+	public void testAllOfferedLeavesOutNoClassHiddenAndBuiltIn() throws Exception {
+		assertEquals(List.of(), allOffered());
+		Template template = ProfileSchema.get().template();
+		for (String name : List.of("secret", "Invoice_No")) {
+			Attribute attribute = new Attribute();
+			attribute.setType(Attribute.Type.STRING);
+			attribute.setLabel(name);
+			attribute.setHidden("secret".equals(name));
+			attribute.setPosition(1000);
+			template.setAttribute(name, attribute);
+		}
+		TemplateDAO.get().store(template);
+		String reference = property("Reference", PropertyKind.TEXT, null);
+		scope.set(property("Fee", PropertyKind.NUMBER, null), List.of());
+
+		assertEquals(List.of(reference), allOffered());
+	}
+
+	@Test
+	public void testAllOfferedCarriesALimitedPropertysClasses() throws Exception {
+		String paid = property("Paid", PropertyKind.YES_NO, null);
+		property("Reference", PropertyKind.TEXT, null);
+		// As stored, a Class that's gone included
+		scope.set(paid, List.of("Receipt", "Gone", "Invoice"));
+
+		assertEquals(Arrays.asList(List.of("Receipt", "Gone", "Invoice"), null),
+				scope.allOffered().columns().stream().map(OfferedColumns.Offered::classes).toList());
+	}
+
+	/** There's no Class whose tick could add to it */
+	@Test
+	public void testAllOfferedIsNeverLimited() throws Exception {
+		String paid = property("Paid", PropertyKind.YES_NO, null);
+		scope.set(paid, List.of("Invoice"));
+
+		assertTrue(scope.offeredFor(List.of()).limited());
+		assertEquals(List.of(paid), allOffered());
+		assertFalse(scope.allOffered().limited());
+	}
+
+	private List<String> allOffered() {
+		return scope.allOffered().columns().stream().map(offered -> offered.column().name()).toList();
+	}
+
 	/** The names of the properties offered, in order */
 	private void assertOffered(List<String> classes, String... names) {
 		assertEquals(List.of(names),

@@ -40,8 +40,10 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * @param lastUsed when the caller last used the document; only in Recent's
  *        list, and left out of every other answer
  * @param properties the values of the custom properties that apply to the
- *        document's own Class, by internal name; only in a folder's list, and
- *        left out of every other answer, a search folder's included
+ *        document's own Class, by internal name, empty for none; only where a
+ *        list of documents with a Columns panel is drawn from: a folder's or a
+ *        search folder's list, a search's hits, Recent, the check-outs and the
+ *        document's own answer. Left out of every other
  */
 public record DocumentView(String type, long docNumber, String name, String kind, long size, String version, String fileVersion,
 		String reference, FolderRef folder, MatterRef matter, AuthorRef author, Date dateFiled, Date lastModified,

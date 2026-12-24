@@ -212,7 +212,7 @@ function widthsOf(kind: ListKind, id: string): Partial<TableColumn<ListRow>> {
 
 /**
  * The columns shown, in that order, with the list's own widths. A paged list (`serverSorted`) sorts only by what
- * `SERVER_SORTS` names, and by `properties`, a folder's own (`propertyColumn`), which the server sorts too. Where Client
+ * `SERVER_SORTS` names, and by `properties`, the list's custom ones (`propertyColumn`), which the server sorts too. Where Client
  * shows, Matter's cell leaves the client out for a screen reader.
  */
 export function columnsFor(kind: ListKind, shown: string[], serverSorted: boolean, properties: readonly TableColumn<ListRow>[] = []): TableColumn<ListRow>[] {

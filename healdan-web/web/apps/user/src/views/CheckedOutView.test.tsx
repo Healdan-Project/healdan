@@ -8,6 +8,7 @@ import { formatDate } from '@healdan/ui'
 import { comeBack, settle } from '../test/comeBack'
 import { detailsRoutes } from '../test/details'
 import { document, page } from '../test/fakeApi'
+import { arrows, headingNames, keepShown, lastCells, propertyRoutes, sortBy } from '../test/properties'
 import { renderApp } from '../test/renderApp'
 
 const main = () => screen.getByRole('main')
@@ -131,6 +132,24 @@ describe('Checked Out to Me', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Columns', description: 'For Checked Out to Me' })
     expect(within(dialog).getByRole('checkbox', { name: 'Computer' })).toBeTruthy()
     expect(within(dialog).queryByRole('checkbox', { name: 'Last Used' })).toBeNull()
+  })
+
+  it('shows and sorts by a custom property, in the browser, and keeps the sort from the address', async () => {
+    keepShown('checkedOut', ['title', 'p.amount'])
+    const held = [onMac, { ...inBrowser, properties: { amount: 10 } }, { ...inBrowser, docNumber: 10389, name: 'Nine.pdf', properties: { amount: 9 } }]
+    const routes = { ...propertyRoutes, 'GET /v1/me/checkouts': page(held) }
+    const { router, view } = await renderApp('/checked-out', routes)
+    await waitFor(() => expect(headingNames()).toEqual(['Title', 'Amount']))
+    await rows()
+    expect(lastCells()).toEqual(['', '10', '9'])
+    sortBy('Amount')
+    await waitFor(() => expect(router.history.location.search).toBe('?sort=p.amount&order=asc'))
+    await waitFor(() => expect(lastCells()).toEqual(['9', '10', '']))
+    view.unmount()
+
+    await renderApp('/checked-out?sort=p.amount&order=desc', routes)
+    await waitFor(() => expect(arrows()).toEqual([['Amount', 'descending']]))
+    await waitFor(() => expect(lastCells()).toEqual(['10', '9', '']))
   })
 
   it('shows the computer and its app on one line', async () => {

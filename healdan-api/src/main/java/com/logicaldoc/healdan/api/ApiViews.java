@@ -245,6 +245,16 @@ public final class ApiViews {
 	}
 
 	/**
+	 * @param view a document's view
+	 * @param d the document
+	 * @param values its list's documents' values, as {@link DocumentPropertyValues#of} gives them
+	 * @return the view with the document's {@code properties}, empty for none
+	 */
+	static DocumentView withProperties(DocumentView view, Document d, Map<Long, Map<String, Object>> values) {
+		return view.withProperties(properties(values.getOrDefault(d.getId(), Map.of())));
+	}
+
+	/**
 	 * @param columns a Class's property columns
 	 * @return them as the API shows them, each {@code type} the word a property's form field has
 	 */

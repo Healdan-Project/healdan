@@ -534,9 +534,7 @@ public class FilingTest extends ApiTestCase {
 		assertEquals("already-filed", again.code());
 		long docNumber = first.json().path("docNumber").asLong();
 		assertEquals("This message is already in 998.1 as #" + docNumber + ".", again.json().path("detail").textValue());
-		// The copy, as GET /v1/documents/{docNumber} shows it
-		JsonNode copy = again.json().path("document");
-		assertEquals(get("/api/v1/documents/" + docNumber).token(token).send().json(), copy);
+		assertFiledCopy(token, docNumber, again.json().path("document"));
 		// The doc # taken for the refused filing is a gap, as for any store that fails (spec section 6.5)
 		before.assertUnchangedExcept("hd_counter");
 	}
