@@ -24,6 +24,7 @@ export const enUS = {
   'filters.partial': 'Counts from the most relevant matches',
   'filters.unavailable': "The counts aren't available right now.",
   'filters.date.reversed': 'The end date is before the start date.',
+  'filters.date.unfinished': 'Enter a whole day, with all four digits of the year.',
   'filters.chip': '{name}: {text}',
   'filters.empty': 'No documents match the filters.',
   'filters.editDate': 'Edit Date',

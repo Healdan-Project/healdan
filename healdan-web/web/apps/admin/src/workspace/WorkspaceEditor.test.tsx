@@ -824,6 +824,19 @@ describe("A search folder's rule", () => {
       )
     })
 
+    it('draws the days as saved, not one left unfinished under Has No Value', async () => {
+      const due: A['SearchFolderCondition'] = { property: 'p.due', label: 'Due', type: 'date', list: false, to: '2026-03-31' }
+      const saved = { id: 119, name: 'My Recent Docs Here', rule: ruleWith({ conditions: [{ property: 'p.due', label: 'Due', type: 'date', list: false, none: true }] }) }
+      const { save, condition } = await openRule(ruleWith({ conditions: [due] }), { [PATCH]: saved })
+      const from = () => within(within(condition('Due')).getByRole('group', { name: /^From/ }))
+      await userEvent.click(from().getByRole('spinbutton', { name: /month/i }))
+      await userEvent.keyboard('030126')
+      expect(isDisabled(save)).toBe(true)
+      await userEvent.click(within(condition('Due')).getByRole('checkbox', { name: 'Has No Value' }))
+      await userEvent.click(save)
+      await waitFor(() => expect(from().getByRole('spinbutton', { name: /month/i }).textContent).toMatch(/mm/i))
+    })
+
     it('takes a window or none, Only Changes by Whoever Opens It needing one', async () => {
       const { rule, save, sent } = await openRule(ruleWith({ days: 14, onlyMine: true }))
       const mine = () => within(rule).getByRole('checkbox', { name: 'Only Changes by Whoever Opens It' }) as HTMLInputElement

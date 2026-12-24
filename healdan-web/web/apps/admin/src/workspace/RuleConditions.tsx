@@ -153,7 +153,7 @@ interface ControlProps {
 
 function ConditionControl(props: ControlProps) {
   const { condition, busy, onChange } = props
-  const { type, label, none, text, min, max, from, to } = condition
+  const { type, label, none, text, min, max, from, to, unfinished } = condition
   const kind = filterKind(condition)
   if (type === 'user') return <People {...props} />
   if (kind === 'ticks') return <Ticks {...props} />
@@ -184,7 +184,13 @@ function ConditionControl(props: ControlProps) {
           />
         ) : (
           <div role="group" aria-label={label}>
-            <DayRange draft={{ from, to }} change={(days) => onChange({ from: days.from, to: days.to })} isDisabled={none || busy} />
+            <DayRange
+              draft={{ from, to }}
+              change={(days) => onChange({ from: days.from, to: days.to })}
+              isDisabled={none || busy}
+              unfinished={unfinished}
+              onUnfinished={(ends) => onChange({ unfinished: ends })}
+            />
           </div>
         )}
       </fieldset>

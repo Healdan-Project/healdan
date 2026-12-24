@@ -3,6 +3,7 @@
 
 import type { adminComponents } from '@healdan/api'
 import { appliesTo, filterKind, LONGEST_TEXT, numberProblems, ungrouped, type NumberProblems, type PropertyColumn } from '@healdan/shell'
+import type { UnfinishedDays } from '@healdan/ui'
 import { fieldSentences } from '../settings/checks'
 
 type A = adminComponents['schemas']
@@ -25,6 +26,8 @@ export interface ConditionDraft extends Pick<PropertyColumn, 'type' | 'list'> {
   max: string
   from?: string
   to?: string
+  /** The ends of the days whose field shows something else than `from` and `to` hold */
+  unfinished?: UnfinishedDays
   /** The people's names by username, as far as known */
   people: Record<string, string>
 }
@@ -45,12 +48,13 @@ export interface ConditionProblems {
   textTooLong: boolean
   numbers: NumberProblems
   daysReversed: boolean
+  daysUnfinished: boolean
 }
 
 /** What's wrong with a condition by itself, which its row says; the text or the range counts for nothing beside Has No Value */
 export function problemsOf(condition: ConditionDraft): ConditionProblems {
-  const { values, none, text, min, max, from, to } = condition
-  const right: ConditionProblems = { empty: false, textTooLong: false, numbers: {}, daysReversed: false }
+  const { values, none, text, min, max, from, to, unfinished } = condition
+  const right: ConditionProblems = { empty: false, textTooLong: false, numbers: {}, daysReversed: false, daysUnfinished: false }
   if (none) return right
   switch (filterKind(condition)) {
     case 'ticks':
@@ -60,6 +64,7 @@ export function problemsOf(condition: ConditionDraft): ConditionProblems {
     case 'number':
       return { ...right, empty: min.trim() === '' && max.trim() === '', numbers: numberProblems(min, max) }
     case 'date':
+      if (unfinished?.from || unfinished?.to) return { ...right, daysUnfinished: true }
       return { ...right, empty: !from && !to, daysReversed: Boolean(from && to && from > to) }
   }
 }
@@ -68,7 +73,7 @@ export function problemsOf(condition: ConditionDraft): ConditionProblems {
 export function conditionOf(condition: ConditionDraft): A['SearchFolderConditionChange'] | undefined {
   const { property, values, none, from, to } = condition
   const wrong = problemsOf(condition)
-  if (wrong.empty || wrong.textTooLong || wrong.numbers.min || wrong.numbers.max || wrong.daysReversed) return undefined
+  if (wrong.empty || wrong.textTooLong || wrong.numbers.min || wrong.numbers.max || wrong.daysReversed || wrong.daysUnfinished) return undefined
   const kind = filterKind(condition)
   if (kind === 'ticks') return { property, ...(values.length > 0 && { values }), ...(none && { none }) }
   if (none) return { property, none }

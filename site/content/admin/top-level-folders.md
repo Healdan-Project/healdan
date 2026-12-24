@@ -180,7 +180,7 @@ removes it. What the row asks for depends on the property's kind:
 - **A value people can't see never counts.** A [hidden value](../settings/properties/#hidden-values) is the same as no
   value here.
 - **Save Rule waits** until every condition says something and nothing in it is wrong, such as a range that ends before
-  it starts. If Healdan refuses a condition, it says why beside it.
+  it starts, or a day without all four digits of its year. If Healdan refuses a condition, it says why beside it.
 
 While a rule names a property, the property can't be removed, or taken off the rule's Class: see
 [Search Folders' Rules](../settings/properties/#search-folders-rules).

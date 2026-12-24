@@ -229,6 +229,39 @@ describe("A condition's control", () => {
     expect(sent()).toEqual([{ property: 'p.due', none: true }])
   })
 
+  it("holds back a day that isn't whole, a stored one it stands in for included", async () => {
+    const { sent } = open({ start: ['p.due'], stored: { from: '2026-03-01' } })
+    const unfinished = 'Enter a whole day, with all four digits of the year.'
+    const part = (end: string, name: RegExp) => within(row('Due').getByRole('group', { name: new RegExp(`^${end}`) })).getByRole('spinbutton', { name })
+    // A year of two digits beside a whole day
+    await userEvent.click(part('To', /month/i))
+    await userEvent.keyboard('033126')
+    expect(row('Due').getByText(unfinished)).toBeTruthy()
+    expect(sent()).toEqual([undefined])
+    // From another part, as the year goes on from what was typed while it keeps the focus
+    await userEvent.click(part('To', /month/i))
+    await userEvent.click(part('To', /year/i))
+    await userEvent.keyboard('2026')
+    expect(row('Due').queryByText(unfinished)).toBeNull()
+    expect(sent()).toEqual([{ property: 'p.due', from: '2026-03-01', to: '2026-03-31' }])
+    // The stored day's year typed short, then a part of it cleared
+    await userEvent.click(part('From', /year/i))
+    await userEvent.keyboard('25')
+    expect(sent()).toEqual([undefined])
+    await userEvent.keyboard('{Backspace}{Backspace}')
+    expect(row('Due').getByText(unfinished)).toBeTruthy()
+    expect(sent()).toEqual([undefined])
+    // Has No Value stands in for it
+    await userEvent.click(row('Due').getByRole('checkbox', { name: 'Has No Value' }))
+    expect(row('Due').queryByText(unfinished)).toBeNull()
+    expect(sent()).toEqual([{ property: 'p.due', none: true }])
+    await userEvent.click(row('Due').getByRole('checkbox', { name: 'Has No Value' }))
+    expect(sent()).toEqual([undefined])
+    await userEvent.click(part('From', /year/i))
+    await userEvent.keyboard('2026')
+    expect(sent()).toEqual([{ property: 'p.due', from: '2026-03-01', to: '2026-03-31' }])
+  })
+
   it("says when the rule's Class doesn't have the property", () => {
     open({ start: ['p.court', 'p.exhibit'], docClass: 'Pleadings' })
     expect(row('Exhibit No').getByText("Exhibit No isn't a property of Pleadings. Remove the condition, or choose another Class.")).toBeTruthy()

@@ -12,6 +12,12 @@ export interface Days {
   to?: string
 }
 
+/** The ends whose field shows something that isn't a whole day yet, which the range doesn't hold */
+export interface UnfinishedDays {
+  from?: boolean
+  to?: boolean
+}
+
 const keyOf = ({ from, to }: Days) => `${from ?? ''}|${to ?? ''}`
 
 /**
@@ -41,13 +47,28 @@ export function useDayRange({ from, to }: Days, send: (days: Days) => void, onCl
   return { draft, change }
 }
 
+export type DayRangeProps = ReturnType<typeof useDayRange> & {
+  isDisabled?: boolean
+  /** For a form that waits for Save: the ends that aren't whole days, each said under its field, and who is told of them */
+  unfinished?: UnfinishedDays
+  onUnfinished?: (unfinished: UnfinishedDays) => void
+}
+
 /** From and To, one above the other, with what is wrong with the range under To, but not while it's greyed out. */
-export function DayRange({ draft, change, isDisabled }: ReturnType<typeof useDayRange> & { isDisabled?: boolean }) {
-  const reversed = !isDisabled && Boolean(draft.from && draft.to && draft.from > draft.to)
+export function DayRange({ draft, change, isDisabled, unfinished = {}, onUnfinished }: DayRangeProps) {
+  const reversed = !isDisabled && !unfinished.from && !unfinished.to && Boolean(draft.from && draft.to && draft.from > draft.to)
+  const notWhole = (end: 'from' | 'to') => (!isDisabled && unfinished[end] ? t('filters.date.unfinished') : undefined)
   return (
     <div className={styles.dayRange}>
-      <DatePicker label={t('filters.date.from')} value={draft.from} isDisabled={isDisabled} onChange={(from) => change({ ...draft, from })} />
-      <DatePicker label={t('filters.date.to')} value={draft.to} isDisabled={isDisabled} error={reversed ? t('filters.date.reversed') : undefined} onChange={(to) => change({ ...draft, to })} />
+      <DatePicker label={t('filters.date.from')} value={draft.from} isDisabled={isDisabled} error={notWhole('from')} onUnfinished={(from) => onUnfinished?.({ ...unfinished, from })} onChange={(from) => change({ ...draft, from })} />
+      <DatePicker
+        label={t('filters.date.to')}
+        value={draft.to}
+        isDisabled={isDisabled}
+        error={reversed ? t('filters.date.reversed') : notWhole('to')}
+        onUnfinished={(to) => onUnfinished?.({ ...unfinished, to })}
+        onChange={(to) => change({ ...draft, to })}
+      />
     </div>
   )
 }

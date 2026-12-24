@@ -265,6 +265,8 @@ function RuleForm({ folder, node, root, kind }: { folder: A['SearchFolder'] } & 
   const [failure, setFailure] = useState<unknown>()
   const [refused, setRefused] = useState<RefusedConditions>()
   const [busy, setBusy] = useState(false)
+  // The fields are drawn afresh after a save that left a day unfinished, under Has No Value, as its field would still show it
+  const [saves, setSaves] = useState(0)
   const held = useRef<HTMLFieldSetElement>(null)
   const saveButton = useRef<HTMLButtonElement>(null)
   const shown = draft ?? initial
@@ -287,6 +289,7 @@ function RuleForm({ folder, node, root, kind }: { folder: A['SearchFolder'] } & 
       await queryClient.cancelQueries({ queryKey: workspaceKeys.searchFolder(node.id), exact: true })
       queryClient.setQueryData(workspaceKeys.searchFolder(node.id), answer)
       setDraft(null)
+      if (shown.conditions.some(({ unfinished }) => unfinished?.from || unfinished?.to)) setSaves((n) => n + 1)
       workspaceChanged(queryClient, root.id, kind, workspaceKeys.searchFolder(node.id))
       toast(t('admin.searchFolder.saved', { name: node.name }))
     } catch (error) {
@@ -308,6 +311,7 @@ function RuleForm({ folder, node, root, kind }: { folder: A['SearchFolder'] } & 
       {/* Held while the save is on its way, so nothing changed meanwhile is dropped under its Saved */}
       <fieldset ref={held} disabled={busy} className={styles.hold}>
         <RuleFields
+          key={saves}
           draft={shown}
           options={options}
           refused={stillRefused(refused, shown)}
