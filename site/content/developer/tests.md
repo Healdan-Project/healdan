@@ -656,8 +656,9 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   whatever Classes are ticked, one not offered answered by relevance, and the scopes that refuse one. And it checks the
   documents a value finds: in each document scope, none by a hidden value, none in the other scopes, and with the filters,
   their counts and a sort by a property on top. The matcher's own cases are `healdan-core`'s `ValueSearchTest`: Comments
-  and each kind of property, words split across two values, a number beside other words, Classes, removed properties,
-  unreadable documents, the folder kept to and the cap.
+  and each kind of property, words split across two values, a number beside other words, words, phrases and groups left
+  out, operators in quotes, brackets and slashes in a value, Classes, removed properties, unreadable documents, the
+  folder kept to and the cap, which counts only what the person can read.
   `PropertyColumnsResourceTest` checks what `GET /v1/properties/columns` offers for no, one and more Classes, and with
   `all`, `limited`, the refusals, and that a folder's answer names no Classes. `FolderResourceTest` checks
   `propertyColumns`, the rows' `properties` and the sort, a stale one among them, and a search folder's rows and sort.

@@ -2,8 +2,9 @@
 
 Status: approved 2026-12-25, built.
 
-Changed in the build: the 1,000 cap counts only the scope's kind of file; a word excluded with `-` or `NOT` must not be
-in the value (§5 said the operators were dropped).
+Changed in the build: the 1,000 cap counts only the scope's kind of file, and only what the caller can read; a word
+excluded with `-` or `NOT` must not be in the value, nor a whole quoted phrase or bracketed group (§5 said the operators
+were dropped); inside quotes operators are text; a `/` is a plain character.
 
 The last piece of "finding documents by custom property" (stage three of the columns-by-Class work). The earlier pieces
 filter a folder's list and a search by properties, show them as columns, and let a search folder's rule name them. This

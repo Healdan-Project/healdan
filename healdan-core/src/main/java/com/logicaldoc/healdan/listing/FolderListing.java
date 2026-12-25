@@ -581,13 +581,41 @@ public class FolderListing {
 		};
 	}
 
-	/** Document.isPublishing */
+	/**
+	 * The rule of {@link #readable(List, FolderReads, int)} for a query that can't know its documents' folders first, such
+	 * as a search's: each document's folder's READ is asked in SQL, as {@code FolderDAO.isReadAllowed} decides it.
+	 *
+	 * @param user who reads, with its groups
+	 * @param params gets what the condition binds, as {@code user} and {@code now}
+	 * @return a condition that holds where the user may read the live document {@code d}
+	 */
+	public static String readable(User user, MapSqlParameterSource params) {
+		List<String> all = new ArrayList<>();
+		if (!AccessChecks.seesUnpublished(user))
+			all.add(published(params));
+		if (!user.isAdmin()) {
+			all.add("""
+					(%s or (not %s and exists (select 1 from ld_folder f join ld_folder_acl a
+					                             on a.ld_folderid = coalesce(f.ld_securityref, f.ld_id)
+					                          where f.ld_id = d.ld_folderid and f.ld_deleted = 0
+					                            and a.ld_read = 1 and %s)))""".formatted(reading(), granting(),
+					USER_GROUPS));
+			params.addValue("user", user.getId());
+		}
+		return all.isEmpty() ? "true" : String.join("\nand ", all);
+	}
+
 	private static void published(Select select) {
-		select.where.add("""
+		select.where.add(published(select.params));
+	}
+
+	/** Document.isPublishing */
+	private static String published(MapSqlParameterSource params) {
+		params.addValue("now", new Timestamp(System.currentTimeMillis()));
+		return """
 				d.ld_published = 1
 				and (d.ld_startpublishing is null or d.ld_startpublishing <= :now)
-				and (d.ld_stoppublishing is null or d.ld_stoppublishing > :now)""");
-		select.params.addValue("now", new Timestamp(System.currentTimeMillis()));
+				and (d.ld_stoppublishing is null or d.ld_stoppublishing > :now)""";
 	}
 
 	/** Some own ACL row of the user's groups grants anything */

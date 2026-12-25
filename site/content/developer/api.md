@@ -436,13 +436,16 @@ The sections below say more about the parts a client needs to know before it sta
 - **Finding by a value.** After the full-text hits, `GET /search`'s `documents`, `emails` and `all` scopes add the
   documents, newest first, with one value that matches `q`: Comments or a Text or List custom property holding every
   word of it, in any case, part of a longer word included, or, when the whole of `q` is one number (`4500`, `4500.00`,
-  `4,500`, `-12.5`), a Number custom property equal to it. A word after `-` or `NOT` must not be in the value, and a `q`
-  with no other word finds none, unless it's one negative number, whose minus is part of it. `AND`, `OR`, quotes,
-  brackets, `*` and a leading `+` are left out, and every other word must be in the value. Date, Person and Yes or No
+  `4,500`, `-12.5`), a Number custom property equal to it. A word after `-` or `NOT` must not be in the value, nor
+  may every word of a phrase in quotes after one, nor any of a group in brackets (`AND` in it ties two together), and a
+  `q` with no other word finds none, unless it's one negative number, whose minus is part of it. `AND`, `OR`, quotes,
+  brackets, `*` and a leading `+` are left out, and every other word must be in the value; `INV-2041(b)` is the two
+  words between its brackets. Inside quotes, `-`, `+` and the operators are plain text. A `/` is plain everywhere in the
+  three scopes, so there are no regular expressions. Date, Person and Yes or No
   properties aren't searched, nor a property on a document whose Class it doesn't apply to. `within`, the filters and
   a sort apply to these hits too. The search looks at the newest 1,000 matching files of the scope's kind (emails,
-  other files or both), inside `within` if given, and only then checks access and the filters, so an older match behind
-  1,000 newer ones can be left out. At 1,000 or more matching files the page has `totalAtLeast` and no `total`. When
+  other files or both) that the caller can read, inside `within` if given, and only then applies the filters, so an older
+  match behind 1,000 newer ones can be left out. At 1,000 or more such files the page has `totalAtLeast` and no `total`. When
   the full-text hits alone fill the largest window, 10,000, values aren't looked at, even with a `sort`.
 
 - **Where a property's value comes from.** `GET /documents/{docNumber}/properties` gives each property a `source`:

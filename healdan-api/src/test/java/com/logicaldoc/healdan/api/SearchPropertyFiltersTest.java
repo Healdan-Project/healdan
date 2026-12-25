@@ -495,6 +495,15 @@ public class SearchPropertyFiltersTest extends ApiTestCase {
 	}
 
 	@Test
+	public void testAValueWithOneSlash() throws Exception {
+		text(found("none.docx"), "ref", "2026/041");
+		for (String scope : List.of("documents", "all"))
+			for (String q : List.of("2026/041", "2026%2F041", "%222026/041%22"))
+				assertEquals(scope + " " + q, List.of("none.docx"), names(q, "scope=" + scope));
+		assertEquals(List.of(), names("2026/041", "scope=emails"));
+	}
+
+	@Test
 	public void testAHiddenValueFindsNothing() throws Exception {
 		// Ref isn't one of Letters' properties
 		text(found("letter.docx"), "ref", "ZEPHYR-7");

@@ -231,7 +231,8 @@ public class ValueSearchTest extends AbstractHealdanTestCase {
 		Document outside = file(other, "c.txt", "Brexit notes elsewhere");
 
 		assertEquals(List.of(outside.getId()),
-				ValueMatch.documentIds("brexit", Tenant.DEFAULT_ID, 10, ValueMatch.Kind.ALL, other.getId(), false));
+				ValueMatch.documentIds("brexit", Tenant.DEFAULT_ID, 10, ValueMatch.Kind.ALL, null, other.getId(),
+						false));
 		assertEquals(List.of(commented.getId()), search("brexit", admin, documents.getId(), false));
 		assertEquals(List.of(outside.getId()), search("brexit", admin, other.getId(), true));
 
@@ -445,6 +446,73 @@ public class ValueSearchTest extends AbstractHealdanTestCase {
 	}
 
 	@Test
+	public void testOperatorsInsideQuotesAreText() throws Exception {
+		text(invoice, status, "DO NOT PAY until approved");
+		assertEquals(List.of(invoice), search("\"DO NOT PAY\""));
+		assertEquals(List.of(invoice), search("\"do NOT pay\" approved"));
+		assertEquals(List.of(), search("DO NOT PAY"));
+		text(invoice, status, "Unit -A12 (rear)");
+		assertEquals(List.of(invoice), search("\"-A12\""));
+		assertEquals(List.of(invoice), search("\"unit -A12 (rear)\""));
+		// A lone sign isn't looked for
+		assertEquals(List.of(invoice), matches("\"unit - rear\""));
+		text(invoice, status, "Unit A12");
+		assertEquals(List.of(), matches("\"-A12\""));
+	}
+
+	@Test
+	public void testAPhraseOrAGroupIsExcludedWhole() throws Exception {
+		text(invoice, status, "Acme final");
+		long approved = file(documents, "f.txt", null).getId();
+		text(approved, status, "Acme approved");
+		for (String q : List.of("acme -(draft OR final)", "acme NOT (draft OR final)", "acme -(draft final)",
+				"-(draft (final)) acme", "acme -(\"final\")"))
+			assertEquals(q, List.of(approved), search(q));
+		// AND leaves out only what holds both, and what follows a group is wanted again
+		assertEquals(List.of(approved, invoice), matches("acme -(draft AND final)"));
+		assertEquals(List.of(invoice), matches("-(draft OR approved) final"));
+
+		text(invoice, status, "Acme long overdue");
+		text(approved, status, "Acme overdue");
+		for (String q : List.of("acme -\"long overdue\"", "acme NOT \"long overdue\"", "acme -(\"long overdue\" OR paid)"))
+			assertEquals(q, List.of(approved), search(q));
+	}
+
+	@Test
+	public void testBracketsInsideAWord() throws Exception {
+		text(invoice, invoiceNo, "INV-2041(b)");
+		for (String q : List.of("INV-2041(b)", "\"INV-2041(b)\"", "inv*41"))
+			assertEquals(q, List.of(invoice), search(q));
+		assertEquals(List.of(), search("INV-2041(c)"));
+
+		// Left out, it's one word too
+		text(invoice, status, "Acme INV-2041(b)");
+		text(commented.getId(), status, "Acme INV-2041(c)");
+		assertEquals(List.of(commented.getId()), matches("acme -INV-2041(b)"));
+	}
+
+	@Test
+	public void testASlashIsText() throws Exception {
+		text(invoice, invoiceNo, "2026/041");
+		for (String q : List.of("2026/041", "\"2026/041\"", "026/04"))
+			assertEquals(q, List.of(invoice), search(q));
+		assertEquals(List.of(), search("2026/042"));
+
+		assertEquals("2026\\/041", ExtensionFilteredSearch.plainSlashes("2026/041"));
+		assertEquals("a\\/b\\\\\\/c", ExtensionFilteredSearch.plainSlashes("a\\/b\\\\/c"));
+	}
+
+	@Test
+	public void testCapitalsAreTheDatabases() throws Exception {
+		// Java's lower case of these isn't PostgreSQL's
+		for (String value : List.of("\u03a0\u0391\u03a0\u0391\u0394\u039f\u03a0\u039f\u03a5\u039b\u039f\u03a3",
+				"\u0130STANBUL")) {
+			text(invoice, invoiceNo, value);
+			assertEquals(value, List.of(invoice), search(value));
+		}
+	}
+
+	@Test
 	public void testALoneNegativeNumberIsNotAnExcludedWord() throws Exception {
 		text(invoice, status, "Adjusted by -0.75");
 		text(commented.getId(), status, "Adjusted by 0.75");
@@ -498,11 +566,33 @@ public class ValueSearchTest extends AbstractHealdanTestCase {
 		assertEquals(List.of(invoice), search(HealdanConstants.SEARCH_DOCUMENTS_ONLY, "overdue"));
 	}
 
-	/** Adds more matching files than are checked, newer than the rest */
+	/** Adds more matching files than are found, newer than the rest */
 	private void newerOverdue(String ext) {
+		newerOverdue(documents, ext);
+	}
+
+	private void newerOverdue(Folder folder, String ext) {
 		BulkHits bulk = new BulkHits();
-		bulk.set(bulk.copies(invoice, documents, ExtensionFilteredSearch.VALUES_WINDOW + 1,
+		bulk.set(bulk.copies(invoice, folder, ExtensionFilteredSearch.VALUES_WINDOW + 1,
 				i -> "copy-" + i + "." + ext), status, Attribute.Type.STRING, "Long overdue", null);
+	}
+
+	@Test
+	public void testUnreadableDocumentsDontFillTheCap() throws Exception {
+		User carol = fx.user("carol", readers.getName());
+		Folder matter = FolderDAO.get().findById(documents.getParentId());
+		fx.grant(matter, readers, Permission.READ);
+		Folder closed = FolderDAO.get().findById(
+				fx.matter(fx.client(999, "Elsewhere"), 1, "Closed", fx.store("Closed"), "Documents").getFolderId());
+		text(invoice, status, "Long overdue");
+		newerOverdue(FolderDAO.get().findByName(closed, "Documents", Tenant.DEFAULT_ID, true).get(0), "txt");
+
+		ExtensionFilteredSearch found = (ExtensionFilteredSearch) run(HealdanConstants.SEARCH_DOCUMENTS_ONLY, "overdue",
+				carol, 2000, null, false);
+		assertEquals(List.of(invoice), ids(found));
+		assertTrue(found.isComplete());
+		// The admin reads them all
+		assertFalse(overdue(2000).isComplete());
 	}
 
 	@Test

@@ -1282,7 +1282,8 @@ paths:
         `500 server-error`; a failure inside the full-text engine itself can
         show as no results.
 
-        A leading wildcard, such as `*report` or `?ar`, is accepted.
+        A leading wildcard, such as `*report` or `?ar`, is accepted. A `/` is a
+        plain character, as in `2026/041`: there are no regular expressions.
 
         **What words find.** Those three scopes look for `q` in the names, the
         text and the tags of files, and then in the values people gave a
@@ -1290,20 +1291,24 @@ paths:
         every word of `q`, in any order and any case, a part of a longer word
         included: its Comments, or one Text or List custom property. The words
         must all be in the same value. A word after `-` or `NOT` must not be
-        in it, and a `q` with no other word finds no value. `AND`, `OR`,
-        quotes, round brackets, `*` and a word's leading `+` are left out
-        here, and `%`, `_` and `?` are plain characters. When the whole of `q`
-        is one number, such as `4500`, `4,500.00` or `-12.5`, its minus is
-        part of it, and a Number property equal to it finds its document too. A Date, Yes or No or Person property is
-        never searched: the `p.` filters below do that. A property finds only
-        documents whose Class it applies to, so a hidden value finds nothing.
+        in it, nor may every word of a quoted phrase after one, nor any word or
+        phrase of a group in round brackets (`AND` in it ties two together),
+        and a `q` with no other word finds no value. `AND`, `OR`, quotes, round
+        brackets, `*` and a word's leading `+` are left out here, and end a
+        word they're inside; `%`, `_` and `?` are plain characters, and inside
+        quotes so are `-`, `+` and the operators. When the whole of `q` is one
+        number, such as `4500`, `4,500.00` or `-12.5`, its minus is part of it,
+        and a Number property equal to it finds its document too. A Date, Yes
+        or No or Person property is never searched: the `p.` filters below do
+        that. A property finds only documents whose Class it applies to, so a
+        hidden value finds nothing.
 
         Without `sort`, the documents only a value finds come after the
         others, newest first. Of the files of the scope's kind that a value
-        matches, the search takes the newest 1,000 at most, before it leaves
-        out those the caller can't read and those the filters don't keep:
-        when there are that many, `total` is `null` and `totalAtLeast` says
-        how many hits it found. When the hits by name, text and tags alone
+        matches and the caller can read, the search takes the newest 1,000 at
+        most, before it leaves out those the filters don't keep: when there
+        are that many, `total` is `null` and `totalAtLeast` says how many hits
+        it found. When the hits by name, text and tags alone
         fill the 10,000 below, the values aren't looked at. The `folders`,
         `matters` and `clients` scopes look at no document's values.
 
@@ -1323,9 +1328,10 @@ paths:
         the caller can read that rank above the engine's 2,500th hit,
         whatever the page, and `partial` when the engine has more than
         2,500. When fewer than 1,250 rank above it, as when most hits score
-        the same, they're taken over the readable hits among the first 2,500
-        the search read instead, and can then differ slightly from page to
-        page. No count includes a document the caller can't read.
+        the same, or the engine has fewer than 2,500 but a value matches more
+        documents than were read, they're taken over the readable hits among
+        the first 2,500 the search read instead, and can then differ slightly
+        from page to page. No count includes a document the caller can't read.
 
         **Filtering by a custom property.** Those three scopes also take the
         `p.<name>` parameters `listFolderChildren` describes, with the same

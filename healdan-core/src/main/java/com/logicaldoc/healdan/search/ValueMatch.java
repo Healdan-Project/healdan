@@ -10,7 +10,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import javax.sql.DataSource;
 
@@ -20,7 +22,9 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.metadata.Attribute;
+import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.listing.FolderListing;
 import com.logicaldoc.healdan.listing.ListingSql;
 import com.logicaldoc.healdan.profile.OfferedColumns;
 import com.logicaldoc.healdan.profile.PropertyScope;
@@ -34,8 +38,9 @@ import com.logicaldoc.util.spring.Context;
  * <li>its Comments, or a Text or List property, holding every word of the query, in any case;</li>
  * <li>a Number property equal to the query, when the whole of it is one number.</li>
  * </ul>
- * A word after {@code -} or {@code NOT} must not be in the value that holds the others; a query with no other word finds
- * nothing.
+ * A word after {@code -} or {@code NOT} must not be in the value that holds the others, nor all the words of a quoted
+ * phrase after one, nor any word or phrase of a bracketed group ({@code AND} ties two into one); a query with no other
+ * word finds nothing. Inside quotes, an operator is a word like any other.
  * <p>
  * Only the custom properties offered now are looked at ({@link PropertyScope#allOffered}), each only on the documents
  * whose Class it applies to, so a removed property's values and a hidden one find nothing. A value is read from the
@@ -74,13 +79,17 @@ public final class ValueMatch {
 		}
 	}
 
+	/** A quoted phrase, a word or an opening bracket, each after any signs, or a closing bracket */
+	private static final Pattern TOKEN = Pattern
+			.compile("(?<signs>[+-]*+)(?:\"(?<phrase>[^\"]*+)\"?|(?<open>\\()|(?<word>[^\\s\"()]++))|\\)");
+
 	/**
-	 * A query's words, lower case
+	 * A query's words, as typed
 	 *
 	 * @param required those a value must hold
-	 * @param excluded those it must not
+	 * @param excluded the lists of words it must not hold all of
 	 */
-	private record Words(List<String> required, List<String> excluded) {
+	private record Words(List<String> required, List<List<String>> excluded) {
 	}
 
 	private ValueMatch() {
@@ -94,20 +103,22 @@ public final class ValueMatch {
 	 *         first, each once; none if {@code q} has no word
 	 */
 	public static List<Long> documentIds(String q, long tenantId, int max) {
-		return documentIds(q, tenantId, max, Kind.ALL, null, false);
+		return documentIds(q, tenantId, max, Kind.ALL, null, null, false);
 	}
 
 	/**
 	 * @param q the user's query
 	 * @param tenantId the tenant whose documents are searched
-	 * @param max the most ids to return, all of the kind; 0 for all
+	 * @param max the most ids to return, all of the kind and readable; 0 for all
 	 * @param kind the files to look at
+	 * @param reader who must be able to read them, with its groups; null for no read check
 	 * @param folderId the folder to stay in, or null for anywhere
 	 * @param subPath true to include the folder's subfolders, at any depth
 	 * @return the live documents of the kind in that place with a value that matches
 	 *         {@code q}, newest first, each once; none if {@code q} has no word
 	 */
-	static List<Long> documentIds(String q, long tenantId, int max, Kind kind, Long folderId, boolean subPath) {
+	static List<Long> documentIds(String q, long tenantId, int max, Kind kind, User reader, Long folderId,
+			boolean subPath) {
 		Double number = number(q);
 		// A minus that starts a number leaves nothing out
 		Words words = number == null ? words(q) : new Words(List.of(q.trim()), List.of());
@@ -131,6 +142,8 @@ public final class ValueMatch {
 				   and d.ld_id in (select ld_docid from found)
 				""").append(kind.condition);
 		params.addValue("emails", HealdanConstants.EMAIL_EXTENSIONS);
+		if (reader != null)
+			sql.append(" and ").append(FolderListing.readable(reader, params)).append('\n');
 		if (folderId != null) {
 			Collection<Long> folders = subPath ? FolderDAO.get().findFolderIdInTree(folderId, false)
 					: List.of(folderId);
@@ -161,8 +174,10 @@ public final class ValueMatch {
 		params.addValue("comments", HealdanConstants.ATTR_COMMENTS);
 		named(offered, Attribute.Type.STRING, params).forEach(named -> text.append(" or ").append(named));
 		text.append(')');
-		text.append(holding(words.required(), "like", "with", params));
-		text.append(holding(words.excluded(), "not like", "without", params));
+		text.append(" and ").append(holding(words.required(), "with", params));
+		for (int i = 0; i < words.excluded().size(); i++)
+			text.append(" and not (").append(holding(words.excluded().get(i), "without%dx".formatted(i), params))
+					.append(')');
 		any.add(text.toString());
 
 		if (number != null) {
@@ -176,15 +191,15 @@ public final class ValueMatch {
 		return String.join("\n or ", any);
 	}
 
-	/** @return a condition for each word on the row's text, each after an {@code and} */
-	private static String holding(List<String> words, String operator, String param, MapSqlParameterSource params) {
-		StringBuilder all = new StringBuilder();
+	/** @return a condition that the row's text holds every word */
+	private static String holding(List<String> words, String param, MapSqlParameterSource params) {
+		List<String> all = new ArrayList<>();
 		for (int i = 0; i < words.size(); i++) {
-			all.append(" and lower(v.ld_stringvalue) %s :%s%d %s".formatted(operator, param, i,
-					ListingSql.LIKE_ESCAPE));
+			// Both sides in the database's lower case, which needn't be Java's
+			all.add("lower(v.ld_stringvalue) like lower(:%s%d) %s".formatted(param, i, ListingSql.LIKE_ESCAPE));
 			params.addValue(param + i, ListingSql.containing(words.get(i)));
 		}
-		return all.toString();
+		return String.join(" and ", all);
 	}
 
 	/**
@@ -222,25 +237,63 @@ public final class ValueMatch {
 	}
 
 	/**
-	 * @return the words of the query, without Lucene's operators, quotes,
-	 *         parentheses and wildcards
+	 * @return the words of the query, without Lucene's operators, quotes, parentheses and wildcards: a word with some
+	 *         inside it, as {@code INV-2041(b)}, is the parts between them
 	 */
 	private static Words words(String q) {
 		Words words = new Words(new ArrayList<>(), new ArrayList<>());
 		if (q == null)
 			return words;
 		boolean not = false;
-		for (String raw : q.trim().split("\\s+")) {
-			if (NOT.equals(raw))
+		// What comes next goes with what was left out last, as AND in a group left out ties them
+		boolean tied = false;
+		int depth = 0;
+		// The depth of the group being left out, 0 for none
+		int outDepth = 0;
+		// Where what was left out last ended: what follows with no space is part of it, as (b) of -INV-2041(b)
+		int outEnd = -1;
+		Matcher token = TOKEN.matcher(q);
+		while (token.find()) {
+			String raw = token.group();
+			if (")".equals(raw)) {
+				if (depth == outDepth && depth > 0) {
+					outDepth = 0;
+					outEnd = token.end();
+				}
+				depth = Math.max(depth - 1, 0);
+				continue;
+			}
+			if (NOT.equals(raw)) {
 				not = true;
-			if (NOT.equals(raw) || OPERATORS.contains(raw))
 				continue;
-			String word = raw.replaceAll("[\"*()]", "").replaceFirst("^[+-]+", "").toLowerCase(Locale.ROOT);
-			if (word.isEmpty())
+			}
+			if (OPERATORS.contains(raw)) {
+				tied = "AND".equals(raw) && outDepth > 0;
 				continue;
-			boolean minus = raw.replaceAll("[()]", "").startsWith("-");
-			(not || minus ? words.excluded() : words.required()).add(word);
+			}
+
+			boolean attached = token.start() == outEnd;
+			boolean out = not || attached || outDepth > 0 || token.group("signs").startsWith("-");
 			not = false;
+			tied |= attached;
+			if (token.group("open") != null) {
+				depth++;
+				if (out && outDepth == 0)
+					outDepth = depth;
+				continue;
+			}
+			String typed = token.group("phrase") != null ? token.group("phrase") : token.group("word");
+			// A lone sign is no word
+			List<String> parts = Stream.of(typed.split("[\\s*()]+")).filter(part -> !part.matches("[+-]*")).toList();
+			if (!out)
+				words.required().addAll(parts);
+			else if (!parts.isEmpty()) {
+				if (!tied || words.excluded().isEmpty())
+					words.excluded().add(new ArrayList<>());
+				words.excluded().getLast().addAll(parts);
+			}
+			outEnd = out ? token.end() : -1;
+			tied = false;
 		}
 		return words;
 	}

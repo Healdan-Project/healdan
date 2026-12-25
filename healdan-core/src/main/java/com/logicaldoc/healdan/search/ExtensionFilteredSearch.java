@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -61,8 +62,11 @@ public abstract class ExtensionFilteredSearch extends FulltextSearch implements 
 	/** The most rows FulltextSearch asks the index for, Healdan's cap in its edit */
 	static final int ENGINE_ROWS = 10000;
 
-	/** How many documents matched by a value ({@link ValueMatch}) are checked for access, at most */
+	/** How many documents the user can read that a value matches ({@link ValueMatch}) are found, at most */
 	static final int VALUES_WINDOW = 1000;
+
+	/** A character with the backslash that escapes it, or a slash with none */
+	private static final Pattern SLASH = Pattern.compile("(?s)(\\\\.)|/");
 
 	/** Documents matched by a value loaded and checked at a time */
 	private static final int CHUNK = 500;
@@ -171,12 +175,25 @@ public abstract class ExtensionFilteredSearch extends FulltextSearch implements 
 		super.enrichAndPopulateHits(opt, hitsMap, tenantId, accessibleFolderIds);
 	}
 
+	/**
+	 * Lucene reads what is between two slashes as a regular expression, and refuses a lone one, as in {@code 2026/041}.
+	 *
+	 * @param q the user's query
+	 * @return it with every slash escaped, so that each is a plain character
+	 */
+	public static String plainSlashes(String q) {
+		return SLASH.matcher(q).replaceAll(found -> found.group(1) != null ? "$1" : "\\\\/");
+	}
+
 	@Override
 	public void internalSearch() throws SearchException {
+		String expression = options.getExpression();
 		int maxHits = options.getMaxHits();
 		// Wider, never narrower: 0 asks for every hit
 		int window = maxHits > 0 && widened ? Math.max(maxHits, FILTER_WINDOW) : maxHits;
 		options.setMaxHits(window);
+		if (expression != null)
+			options.setExpression(plainSlashes(expression));
 		// FulltextSearch leaves them as they were when the index finds nothing
 		estimatedHitsNumber = 0;
 		scores = new int[0];
@@ -184,6 +201,7 @@ public abstract class ExtensionFilteredSearch extends FulltextSearch implements 
 			super.internalSearch();
 		} finally {
 			options.setMaxHits(maxHits);
+			options.setExpression(expression);
 		}
 
 		// The index's own count of the hits, before CE's checks: more than it handed back means some were left there
@@ -223,7 +241,7 @@ public abstract class ExtensionFilteredSearch extends FulltextSearch implements 
 		Set<Long> seen = new HashSet<>();
 		hits.forEach(hit -> seen.add(hit.getId()));
 		List<Long> matches = ValueMatch.documentIds(options.getExpression(), user.getTenantId(), VALUES_WINDOW,
-				kind(), options.getFolderId(), options.isSearchInSubPath());
+				kind(), user, options.getFolderId(), options.isSearchInSubPath());
 		// More documents may match than their window, whatever the search's: the total is a floor, but widening would
 		// find the same matches again
 		if (matches.size() >= VALUES_WINDOW)
@@ -244,7 +262,10 @@ public abstract class ExtensionFilteredSearch extends FulltextSearch implements 
 			}
 	}
 
-	/** @return those of the documents the user may read, in the order given; checked together, as one by one is slow */
+	/**
+	 * @return those of the documents the user may read, in the order given; checked together, as one by one is slow, and
+	 *         again after {@link ValueMatch}'s SQL, as the one rule is Java's
+	 */
 	private static List<Document> readable(List<Long> ids, FolderReads reads) throws PersistenceException {
 		Map<Long, Document> readable = new HashMap<>();
 		for (Document document : AccessChecks.readableDocuments(
