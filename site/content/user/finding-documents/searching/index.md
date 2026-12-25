@@ -34,8 +34,10 @@ properties, such as an invoice's number that isn't in its file:
 - **Comments, and your firm's Text and List properties.** One value must contain every word you type, in any case and
   any order, and part of a word counts: `inv-204` finds INV-2041. With one word in Comments and the other in Invoice No,
   neither value matches.
+- **A word after `-` or `NOT`** must not be in the value: `acme -draft` and `acme NOT draft` find Acme Final and not
+  Acme Draft. Type another word too, as an excluded word alone finds no value.
 - **Your firm's Number properties.** Type the number alone: `4500`, `4500.00` and `4,500` each find 4,500.00. With other
-  words beside it, it isn't compared as a number.
+  words beside it, it isn't compared as a number. A minus in front of it is part of the number: `-12.5` finds -12.50.
 - **Dates, people and Yes or No** aren't searched. Use [Filters](#filtering-by-your-firms-properties).
 - **A property counts only on the Classes it applies to.** A value Healdan keeps out of sight, because the property
   doesn't apply to the document's Class, never finds it.
@@ -44,9 +46,11 @@ A value is found as soon as it's saved. Documents found this way come after thos
 
 **An older document can be missing** when a great many match. The search looks at the newest 1,000 matching documents or
 emails, of the kinds the scope searches, and only then leaves out those you can't read and those your filters don't
-allow. When there are 1,000 or more, the count reads "More than … documents": type more of the value, or more words from
-it, so that fewer match. When the words are in the text of so many files that they alone fill the 10,000 hits the server
-reads, it doesn't look at values at all, whichever column you sort by.
+allow. When there are 1,000 or more, the count reads "More than … documents". For Comments, Text and List values, type
+more of the value, or more words from it, so that fewer match. For a number, which is found only when it's all you type,
+open a folder and [filter its list](#filtering-by-your-firms-properties) by the property instead. When the words are in
+the names, text and tags of so many files of the kinds the scope searches that those alone fill the 10,000 hits the
+server reads, it doesn't look at values at all, whichever column you sort by.
 
 ## Suggestions
 

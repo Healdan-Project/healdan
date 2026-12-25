@@ -435,9 +435,11 @@ The sections below say more about the parts a client needs to know before it sta
   after Subclass in the form and the properties. A search finds a document by them: see the next item.
 - **Finding by a value.** After the full-text hits, `GET /search`'s `documents`, `emails` and `all` scopes add the
   documents, newest first, with one value that matches `q`: Comments or a Text or List custom property holding every
-  word of it, in any case, part of a longer word included (Lucene's operators, quotes, brackets, `*` and a leading `+` or `-` are dropped), or, when the
-  whole of `q` is one number (`4500`, `4500.00`, `4,500`), a Number custom property equal to it. Date, Person and Yes or
-  No properties aren't searched, nor a property on a document whose Class it doesn't apply to. `within`, the filters and
+  word of it, in any case, part of a longer word included, or, when the whole of `q` is one number (`4500`, `4500.00`,
+  `4,500`, `-12.5`), a Number custom property equal to it. A word after `-` or `NOT` must not be in the value, and a `q`
+  with no other word finds none, unless it's one negative number, whose minus is part of it. `AND`, `OR`, quotes,
+  brackets, `*` and a leading `+` are left out, and every other word must be in the value. Date, Person and Yes or No
+  properties aren't searched, nor a property on a document whose Class it doesn't apply to. `within`, the filters and
   a sort apply to these hits too. The search looks at the newest 1,000 matching files of the scope's kind (emails,
   other files or both), inside `within` if given, and only then checks access and the filters, so an older match behind
   1,000 newer ones can be left out. At 1,000 or more matching files the page has `totalAtLeast` and no `total`. When

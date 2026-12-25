@@ -421,6 +421,60 @@ public class ValueSearchTest extends AbstractHealdanTestCase {
 	}
 
 	@Test
+	public void testAnExcludedWordIsNotInTheValue() throws Exception {
+		text(invoice, status, "Acme draft");
+		long finished = file(documents, "f.txt", null).getId();
+		text(finished, status, "Acme final");
+		for (String q : List.of("acme -draft", "-DRAFT acme", "acme NOT draft", "acme AND NOT (draft)", "acme NOT -draft"))
+			assertEquals(q, List.of(finished), search(q));
+		assertEquals(List.of(), matches("acme -draft NOT final"));
+		// What an excluded word is part of is left out too, and its wildcards are plain
+		assertEquals(List.of(finished), matches("acme -raf"));
+		assertEquals(List.of(finished, invoice), matches("acme -%"));
+		// One NOT excludes one word
+		assertEquals(List.of(), matches("NOT draft paid"));
+		assertEquals(List.of(finished), matches("NOT draft final"));
+
+		for (String q : List.of("-draft", "NOT draft", "-draft -final", "-paid", "NOT 4500"))
+			assertEquals(q, List.of(), matches(q));
+
+		// Comments too
+		assertEquals(List.of(), search("brexit -clause"));
+		assertEquals(List.of(), search("brexit NOT clause"));
+		assertEquals(List.of(commented.getId()), search("brexit -annex"));
+	}
+
+	@Test
+	public void testALoneNegativeNumberIsNotAnExcludedWord() throws Exception {
+		text(invoice, status, "Adjusted by -0.75");
+		text(commented.getId(), status, "Adjusted by 0.75");
+		assertEquals(List.of(invoice), matches("-0.75"));
+		// Beside another word, it is
+		assertEquals(List.of(), matches("adjusted -0.75"));
+	}
+
+	@Test
+	public void testDeletedAndOtherTenantsDocumentsAreNotFound() throws Exception {
+		text(invoice, status, "Long overdue");
+		text(commented.getId(), status, "Long overdue");
+		jdbc.update("update ld_document set ld_deleted = 1 where ld_id = ?", invoice);
+		jdbc.update("update ld_document set ld_tenantid = 99 where ld_id = ?", commented.getId());
+		new BulkHits().evict(List.of(invoice, commented.getId()));
+		assertEquals(List.of(), matches("overdue"));
+		assertEquals(List.of(), search("overdue"));
+		assertEquals(List.of(commented.getId()), ValueMatch.documentIds("overdue", 99, 0));
+	}
+
+	@Test
+	public void testATypeInCapitals() throws Exception {
+		text(invoice, status, "Long overdue");
+		jdbc.update("update ld_document set ld_type = 'EML' where ld_id = ?", invoice);
+		new BulkHits().evict(List.of(invoice));
+		assertEquals(List.of(invoice), search(HealdanConstants.SEARCH_EMAILS_ONLY, "overdue"));
+		assertEquals(List.of(), search(HealdanConstants.SEARCH_DOCUMENTS_ONLY, "overdue"));
+	}
+
+	@Test
 	public void testAFileWithNoTypeIsADocument() throws Exception {
 		text(invoice, status, "Long overdue");
 		jdbc.update("update ld_document set ld_type = null where ld_id = ?", invoice);

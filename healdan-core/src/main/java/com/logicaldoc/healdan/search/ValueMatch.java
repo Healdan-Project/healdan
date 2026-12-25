@@ -34,6 +34,9 @@ import com.logicaldoc.util.spring.Context;
  * <li>its Comments, or a Text or List property, holding every word of the query, in any case;</li>
  * <li>a Number property equal to the query, when the whole of it is one number.</li>
  * </ul>
+ * A word after {@code -} or {@code NOT} must not be in the value that holds the others; a query with no other word finds
+ * nothing.
+ * <p>
  * Only the custom properties offered now are looked at ({@link PropertyScope#allOffered}), each only on the documents
  * whose Class it applies to, so a removed property's values and a hidden one find nothing. A value is read from the
  * column of the type the profile gives its property, as {@code PropertySql} reads it, and from the row that has the
@@ -45,8 +48,11 @@ import com.logicaldoc.util.spring.Context;
  */
 public final class ValueMatch {
 
-	/** Words Lucene reads as operators, not as text to find */
-	private static final Set<String> OPERATORS = Set.of("AND", "OR", "NOT");
+	/** Words Lucene reads as operators, not as text to find; {@link #NOT} is one more */
+	private static final Set<String> OPERATORS = Set.of("AND", "OR");
+
+	/** Leaves out the values that hold the next word */
+	private static final String NOT = "NOT";
 
 	/** A number as a person types one: a leading minus, commas between thousands and decimals, each optional */
 	private static final Pattern NUMBER = Pattern.compile("-?([0-9]+|[0-9]{1,3}(,[0-9]{3})+)(\\.[0-9]+)?");
@@ -66,6 +72,15 @@ public final class ValueMatch {
 		Kind(String condition) {
 			this.condition = condition;
 		}
+	}
+
+	/**
+	 * A query's words, lower case
+	 *
+	 * @param required those a value must hold
+	 * @param excluded those it must not
+	 */
+	private record Words(List<String> required, List<String> excluded) {
 	}
 
 	private ValueMatch() {
@@ -93,8 +108,10 @@ public final class ValueMatch {
 	 *         {@code q}, newest first, each once; none if {@code q} has no word
 	 */
 	static List<Long> documentIds(String q, long tenantId, int max, Kind kind, Long folderId, boolean subPath) {
-		List<String> words = words(q);
-		if (words.isEmpty())
+		Double number = number(q);
+		// A minus that starts a number leaves nothing out
+		Words words = number == null ? words(q) : new Words(List.of(q.trim()), List.of());
+		if (words.required().isEmpty())
 			return List.of();
 
 		MapSqlParameterSource params = new MapSqlParameterSource("tenant", tenantId).addValue("docclass",
@@ -105,7 +122,7 @@ public final class ValueMatch {
 				  select v.ld_docid
 				    from ld_document_ext v
 				    left join ld_document_ext c on c.ld_docid = v.ld_docid and c.ld_name = :docclass
-				   where\s""").append(value(words, number(q), params)).append("""
+				   where\s""").append(value(words, number, params)).append("""
 				)
 				select d.ld_id
 				  from ld_document d
@@ -136,7 +153,7 @@ public final class ValueMatch {
 	 * @return the condition that a row {@code v} of {@code ld_document_ext}, of a document whose Class is the row
 	 *         {@code c}'s, matches the query
 	 */
-	private static String value(List<String> words, Double number, MapSqlParameterSource params) {
+	private static String value(Words words, Double number, MapSqlParameterSource params) {
 		List<OfferedColumns.Offered> offered = PropertyScope.get().allOffered().columns();
 		List<String> any = new ArrayList<>();
 
@@ -144,10 +161,8 @@ public final class ValueMatch {
 		params.addValue("comments", HealdanConstants.ATTR_COMMENTS);
 		named(offered, Attribute.Type.STRING, params).forEach(named -> text.append(" or ").append(named));
 		text.append(')');
-		for (int i = 0; i < words.size(); i++) {
-			text.append(" and lower(v.ld_stringvalue) like :w").append(i).append(' ').append(ListingSql.LIKE_ESCAPE);
-			params.addValue("w" + i, ListingSql.containing(words.get(i)));
-		}
+		text.append(holding(words.required(), "like", "with", params));
+		text.append(holding(words.excluded(), "not like", "without", params));
 		any.add(text.toString());
 
 		if (number != null) {
@@ -159,6 +174,17 @@ public final class ValueMatch {
 				any.add(named + " and v.ld_doublevalue = :number");
 		}
 		return String.join("\n or ", any);
+	}
+
+	/** @return a condition for each word on the row's text, each after an {@code and} */
+	private static String holding(List<String> words, String operator, String param, MapSqlParameterSource params) {
+		StringBuilder all = new StringBuilder();
+		for (int i = 0; i < words.size(); i++) {
+			all.append(" and lower(v.ld_stringvalue) %s :%s%d %s".formatted(operator, param, i,
+					ListingSql.LIKE_ESCAPE));
+			params.addValue(param + i, ListingSql.containing(words.get(i)));
+		}
+		return all.toString();
 	}
 
 	/**
@@ -189,24 +215,32 @@ public final class ValueMatch {
 
 	/** @return the whole query as a number, or null if it isn't one */
 	private static Double number(String q) {
+		if (q == null)
+			return null;
 		String typed = q.trim();
 		return NUMBER.matcher(typed).matches() ? Double.valueOf(typed.replace(",", "")) : null;
 	}
 
 	/**
-	 * @return the words of the query, lower case, without Lucene's operators,
-	 *         quotes, parentheses and wildcards
+	 * @return the words of the query, without Lucene's operators, quotes,
+	 *         parentheses and wildcards
 	 */
-	private static List<String> words(String q) {
-		List<String> words = new ArrayList<>();
+	private static Words words(String q) {
+		Words words = new Words(new ArrayList<>(), new ArrayList<>());
 		if (q == null)
 			return words;
+		boolean not = false;
 		for (String raw : q.trim().split("\\s+")) {
-			if (OPERATORS.contains(raw))
+			if (NOT.equals(raw))
+				not = true;
+			if (NOT.equals(raw) || OPERATORS.contains(raw))
 				continue;
-			String word = raw.replaceAll("[\"*()]", "").replaceFirst("^[+-]+", "").toLowerCase();
-			if (!word.isEmpty())
-				words.add(word);
+			String word = raw.replaceAll("[\"*()]", "").replaceFirst("^[+-]+", "").toLowerCase(Locale.ROOT);
+			if (word.isEmpty())
+				continue;
+			boolean minus = raw.replaceAll("[()]", "").startsWith("-");
+			(not || minus ? words.excluded() : words.required()).add(word);
+			not = false;
 		}
 		return words;
 	}

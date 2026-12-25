@@ -1289,11 +1289,12 @@ paths:
         document. By its values, a document is found when one of these holds
         every word of `q`, in any order and any case, a part of a longer word
         included: its Comments, or one Text or List custom property. The words
-        must all be in the same value. `AND`, `OR`, `NOT`, quotes, round
-        brackets, `*` and a word's leading `+` or `-` are left out here, and
-        `%`, `_` and `?` are plain characters. When the whole of `q` is one
-        number, such as `4500`, `4,500.00` or `-12.5`, a Number property equal
-        to it finds its document too. A Date, Yes or No or Person property is
+        must all be in the same value. A word after `-` or `NOT` must not be
+        in it, and a `q` with no other word finds no value. `AND`, `OR`,
+        quotes, round brackets, `*` and a word's leading `+` are left out
+        here, and `%`, `_` and `?` are plain characters. When the whole of `q`
+        is one number, such as `4500`, `4,500.00` or `-12.5`, its minus is
+        part of it, and a Number property equal to it finds its document too. A Date, Yes or No or Person property is
         never searched: the `p.` filters below do that. A property finds only
         documents whose Class it applies to, so a hidden value finds nothing.
 
