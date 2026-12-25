@@ -1,6 +1,6 @@
 # The search box finds a custom property's value
 
-Status: approved 2026-12-25.
+Status: approved 2026-12-25, built.
 
 The last piece of "finding documents by custom property" (stage three of the columns-by-Class work). The earlier pieces
 filter a folder's list and a search by properties, show them as columns, and let a search folder's rule name them. This

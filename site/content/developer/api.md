@@ -432,8 +432,14 @@ The sections below say more about the parts a client needs to know before it sta
   at any depth, and a `#` lookup keeps its document only if it is in there. A Store as `within` is
   `409 not-browsable`; the other scopes with `within` are `400`.
 - **Comments.** Every document has a Comments property (`comments`), free text of up to 4000 characters that comes
-  after Subclass in the form and the properties. The `documents` search scope finds a document by its Comments: it
-  matches those whose Comments contain every word of `q`, in any case, along with the full-text hits.
+  after Subclass in the form and the properties. A search finds a document by them: see the next item.
+- **Finding by a value.** After the full-text hits, `GET /search`'s `documents`, `emails` and `all` scopes add the
+  documents, newest first, with one value that matches `q`: Comments or a Text or List custom property holding every
+  word of it, in any case (Lucene's operators, quotes, brackets, `*` and a leading `+` or `-` are dropped), or, when the
+  whole of `q` is one number (`4500`, `4500.00`, `4,500`), a Number custom property equal to it. Date, Person and Yes or
+  No properties aren't searched, nor a property on a document whose Class it doesn't apply to. `within`, the filters and
+  a sort apply to these hits too. At most 1,000 of them are checked for access; at that cap the page has `totalAtLeast`
+  and no `total`.
 
 - **Where a property's value comes from.** `GET /documents/{docNumber}/properties` gives each property a `source`:
   `local` for a value set on the document, `inherited` with `inheritedFrom` naming the folder it comes from, or

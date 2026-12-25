@@ -11,9 +11,9 @@ is open, and the cursor jumps to the box.
 
 | Scope | Type | Finds |
 |---|---|---|
-| Documents | words | documents containing them, or whose Comments contain them all, without emails |
-| Emails | words | emails containing them |
-| Docs & Emails | words | documents and emails containing them |
+| Documents | words, or a number | documents containing them, or with a [value](#values) that matches, without emails |
+| Emails | words, or a number | emails containing them, or with a [value](#values) that matches |
+| Docs & Emails | words, or a number | documents and emails containing them, or with a [value](#values) that matches |
 | Folders | words | folders, inside matters, whose names contain them |
 | Matters | a matter number such as `998.1`, or words | the matter with that number, opened straight away; or the matters whose name or description contains the words |
 | Clients | a client number or words | the matters of every client whose number or name matches |
@@ -25,6 +25,24 @@ Opening an entry under **Recent** in the left pane sets the picker to that scope
 the address of a search. A choice you make in the picker stands until one of those changes it. Nothing about your
 searches is kept: the box starts empty each time you open the page, except that the address of a search puts its
 words in the box.
+
+## Values {#values}
+
+In the **Documents**, **Emails** and **Docs & Emails** scopes, the box also finds what someone typed into a document's
+properties, such as an invoice's number that isn't in its file:
+
+- **Comments, and your firm's Text and List properties.** One value must contain every word you type, in any case and
+  any order, and part of a word counts: `inv-204` finds INV-2041. With one word in Comments and the other in Invoice No,
+  neither value matches.
+- **Your firm's Number properties.** Type the number alone: `4500`, `4500.00` and `4,500` each find 4,500.00. With other
+  words beside it, it isn't compared as a number.
+- **Dates, people and Yes or No** aren't searched. Use [Filters](#filtering-by-your-firms-properties).
+- **A property counts only on the Classes it applies to.** A value Healdan keeps out of sight, because the document's
+  Class no longer has the property, never finds it.
+
+A value is found as soon as it's saved. Documents found this way come after those whose text matches, newest first. The
+search looks at the newest 1,000 of them at most, before it leaves out those you can't read and those outside the scope;
+when there are that many, the count reads "More than … documents".
 
 ## Suggestions
 
@@ -69,7 +87,8 @@ In the **Matters** scope:
 Enter on words opens the results at `/app/search`, with your words and the scope under the heading, such as `"charter"`
 *in Documents, by relevance*.
 
-- **Documents come by relevance,** best first, until you click a column header. A header sorts the results by that
+- **Documents come by relevance,** best first, with those found only by a [value](#values) after them, newest first,
+  until you click a column header. A header sorts the results by that
   column, the server doing the sorting, and a second click reverses it. Every column sorts; no header is marked while
   the order is relevance. **Sort by Relevance**, in a header's menu, puts a sorted search back in that order.
 - **Your firm's properties can be columns** in the Documents, Emails and Docs & Emails scopes: see
