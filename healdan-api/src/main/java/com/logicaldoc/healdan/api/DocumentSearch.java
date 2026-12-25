@@ -101,8 +101,8 @@ final class DocumentSearch {
 
 			List<Long> passed = checks.passing(readable, query);
 			// The hits that come in this order in every window: all of them, or those above the lowest score. A window
-			// that wasn't full (only a cap of the search's own, that of the values matched, left hits out) is the same
-			// wider
+			// that wasn't full is the same wider: only a cap of the search's own, on the documents a value matches,
+			// left hits out
 			boolean whole = complete || window >= SearchResource.MAX_WINDOW || fulltext == null
 					|| !fulltext.isWindowFull();
 			int lowest = whole ? 0 : fulltext.lowestScore();

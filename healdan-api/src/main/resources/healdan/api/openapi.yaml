@@ -1284,25 +1284,27 @@ paths:
 
         A leading wildcard, such as `*report` or `?ar`, is accepted.
 
-        **What words find.** Those three scopes look for `q` in the names and
-        the text of files, and then in the values people gave a document. A
-        document is found when one of these holds every word of `q`, in any
-        order and any case, a part of a longer word included: its Comments, or
-        one Text or List custom property. The words must all be in the same
-        value. `AND`, `OR`, `NOT`, quotes, round brackets, `*` and a word's
-        leading `+` or `-` are left out here, and `%`, `_` and `?` are plain
-        characters. When the whole of `q` is one number, such as `4500`,
-        `4,500.00` or `-12.5`, a Number property equal to it finds its
-        document too. A Date, Yes or No or Person property is never searched:
-        the `p.` filters below do that. A property finds only documents whose
-        Class it applies to, so a hidden value finds nothing.
+        **What words find.** Those three scopes look for `q` in the names, the
+        text and the tags of files, and then in the values people gave a
+        document. By its values, a document is found when one of these holds
+        every word of `q`, in any order and any case, a part of a longer word
+        included: its Comments, or one Text or List custom property. The words
+        must all be in the same value. `AND`, `OR`, `NOT`, quotes, round
+        brackets, `*` and a word's leading `+` or `-` are left out here, and
+        `%`, `_` and `?` are plain characters. When the whole of `q` is one
+        number, such as `4500`, `4,500.00` or `-12.5`, a Number property equal
+        to it finds its document too. A Date, Yes or No or Person property is
+        never searched: the `p.` filters below do that. A property finds only
+        documents whose Class it applies to, so a hidden value finds nothing.
 
         Without `sort`, the documents only a value finds come after the
-        others, newest first. Of the documents a value matches, the search
-        looks at the newest 1,000 at most: when there are that many, `total`
-        is `null` and `totalAtLeast` says how many hits it found. The
-        `folders`, `matters` and `clients` scopes look at no document's
-        values.
+        others, newest first. Of the files of the scope's kind that a value
+        matches, the search takes the newest 1,000 at most, before it leaves
+        out those the caller can't read and those the filters don't keep:
+        when there are that many, `total` is `null` and `totalAtLeast` says
+        how many hits it found. When the hits by name, text and tags alone
+        fill the 10,000 below, the values aren't looked at. The `folders`,
+        `matters` and `clients` scopes look at no document's values.
 
         The `documents`, `emails` and `all` scopes page to the last hit, up to
         the first 10,000 hits the search engine finds, each hit on one page

@@ -30,8 +30,8 @@ let token = ''
 let matterFolder = 0
 let documentsFolder = 0
 let alpha = 0
-/** What the test of a property's value made, as far as it got: the Class, the property's internal name and the document's doc # */
-const made = { docClass: '', property: '', bill: 0 }
+/** What the test of a property's value made, as far as it got: the Class, the property's label and internal name, and the document's doc # */
+const made = { docClass: '', label: '', property: '', bill: 0 }
 let adminContext: BrowserContext | undefined
 let admin: Page
 
@@ -65,8 +65,23 @@ test.afterAll(async () => {
       failed ??= failure
     }
   }
-  // The document first, as only what holds nothing can be removed
-  if (made.bill) await attempt(dropBill)
+  // By its label, as an add that failed after the server's write leaves no internal name in `made`
+  if (made.label && !made.property)
+    await attempt(async () => {
+      const answer = await sessionApi<{ custom: CustomProperty[] }>(admin, 'GET', '/v1/admin/properties')
+      expect(answer.status, 'GET /admin/properties').toBe(200)
+      made.property = named(answer.body!.custom, made.label)
+    })
+  // The document first, as only what holds nothing can be removed: the value, then the Class, taken off it. The value on
+  // its own, as one sent with a Class its property doesn't apply to is refused. Then it's deleted, even when they failed
+  if (made.bill) {
+    for (const name of [made.property, 'docclass']) await attempt(() => takeOffBill(name))
+    let trashed = 0
+    await attempt(async () => {
+      trashed = (await call<{ id: number }>(api!.delete(`/api/v1/documents/${made.bill}`, authorized(token)), `deleting # ${made.bill}`)).id
+    })
+    if (trashed) await attempt(() => call(api!.delete(`/api/v1/trash/${trashed}`, authorized(token)), `removing # ${made.bill} from the Trash`))
+  }
   if (made.property) await attempt(() => removed(`/admin/properties/custom?name=${encodeURIComponent(made.property)}`))
   if (made.docClass) await attempt(() => removed(`/admin/properties/classes?class=${encodeURIComponent(made.docClass)}`))
   await adminContext?.close()
@@ -78,19 +93,23 @@ test.afterAll(async () => {
   if (failed !== undefined) throw failed
 })
 
+interface CustomProperty {
+  name: string
+  label: string
+}
+
+/** The internal name of the property with a label, or '' when there's none */
+const named = (custom: CustomProperty[], label: string) => custom.find((one) => one.label === label)?.name ?? ''
+
 /** Removes one of the admin's lists' entries; one that isn't there is fine */
 async function removed(path: string) {
   const answer = await sessionApi(admin, 'DELETE', `/v1${path}`)
   expect([200, 404], `DELETE ${path}: HTTP ${answer.status}`).toContain(answer.status)
 }
 
-/** The value, then the Class, taken off the document, and it deleted and removed from the Trash */
-async function dropBill() {
-  // The value on its own and first: one sent with a Class its property doesn't apply to is refused
-  for (const values of [{ [made.property]: null }, { docclass: null }])
-    await call(api!.patch(`/api/v1/documents/${made.bill}/properties`, { ...authorized(token), data: { values } }), `taking ${Object.keys(values).join()} off # ${made.bill}`)
-  const deleted = await call<{ id: number }>(api!.delete(`/api/v1/documents/${made.bill}`, authorized(token)), `deleting # ${made.bill}`)
-  await call(api!.delete(`/api/v1/trash/${deleted.id}`, authorized(token)), `removing # ${made.bill} from the Trash`)
+/** Takes one of the document's own values off it, by the property's name */
+async function takeOffBill(name: string) {
+  await call(api!.patch(`/api/v1/documents/${made.bill}/properties`, { ...authorized(token), data: { values: { [name]: null } } }), `taking ${name} off # ${made.bill}`)
 }
 
 const box = (page: Page) => page.getByRole('combobox', { name: 'Search' })
@@ -170,10 +189,11 @@ test("the search box finds a document by a property's value", async ({ page, bro
     made.docClass = `Spec Bills ${letters()}`
     const classes = await sessionApi(admin, 'POST', '/v1/admin/properties/classes', { name: made.docClass })
     expect(classes.status, `adding ${made.docClass}`).toBe(200)
-    const label = `Spec Bill No ${letters()}`
-    const added = await sessionApi<{ custom: { name: string; label: string }[] }>(admin, 'POST', '/v1/admin/properties/custom', { label, kind: 'TEXT', classes: [made.docClass] })
-    expect(added.status, `adding ${label}`).toBe(200)
-    made.property = added.body!.custom.find((one) => one.label === label)!.name
+    made.label = `Spec Bill No ${letters()}`
+    const added = await sessionApi<{ custom: CustomProperty[] }>(admin, 'POST', '/v1/admin/properties/custom', { label: made.label, kind: 'TEXT', classes: [made.docClass] })
+    expect(added.status, `adding ${made.label}`).toBe(200)
+    made.property = named(added.body!.custom, made.label)
+    expect(made.property, `${made.label}'s internal name`).not.toBe('')
     made.bill = await fileDocument(api!, token, documentsFolder, BILL.name, 'text/plain', Buffer.from('Carriage to the northern depot'), {
       docclass: made.docClass,
       [made.property]: BILL.value,
