@@ -1,23 +1,39 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { PASSWORD, apiContext, authorized, deviceToken, fileDocument, matterFolders, signIn } from './helpers'
+import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test'
+import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, call, deviceToken, escape, fileDocument, matterFolders, sessionApi, signIn } from './helpers'
 
 // Finding in the User app (M6 spec section 6.3): the search box and its scopes, a matter opened by its number, My Matters
 // and its tree, a document found by its words and by its #, Filters, and Copy Link. The documents are made here, through
 // the API with a device token, in matter 1.1's Documents folder (which the smoke fixture makes), with names that are
 // this run's own, so nothing depends on what an earlier step left. Both browser projects run this file against one
 // stack, each with its own run.
+//
+// One test finds a document by a custom property's value (the search box property values spec, section 7). The stack's
+// admin adds a Text property for it, limited to a Class of the run's own so that no other spec's form shows it, through
+// the admin API, which takes a web session alone, so from a page of the admin's. afterAll takes the value and the Class
+// off the document, deletes it and removes it from the Trash, then removes the property and the Class. A run that's
+// killed rather than one that fails leaves them on the stack.
 const RUN = `fnd${Date.now().toString(36)}`
 const NAMES = { alpha: `Charterparty ${RUN} Alpha.txt`, beta: `Charterparty ${RUN} Beta.txt`, scan: `Charterparty ${RUN} Scan.png` }
 // One pixel, for the Picture among the documents
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+/** Eight letters, so the index takes them as one word, which nothing else on the stack holds */
+const letters = () => Array.from({ length: 8 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join('')
+// The document found by a value: neither its name nor its text holds the value, nor any of them the run's word, which
+// the other tests count the documents of
+const BILL = { name: `Freight Bill ${letters()}.txt`, value: `INV-${letters().toUpperCase()}` }
 
 let api: APIRequestContext | undefined
 let token = ''
 let matterFolder = 0
+let documentsFolder = 0
 let alpha = 0
+/** What the test of a property's value made, as far as it got: the Class, the property's internal name and the document's doc # */
+const made = { docClass: '', property: '', bill: 0 }
+let adminContext: BrowserContext | undefined
+let admin: Page
 
 const file = (folderId: number, name: string, mimeType: string, buffer: Buffer) => fileDocument(api!, token, folderId, name, mimeType, buffer)
 
@@ -27,6 +43,7 @@ test.beforeAll(async ({ playwright }, testInfo) => {
   token = await deviceToken(api, RUN)
   const folders = await matterFolders(api, token)
   matterFolder = folders.matter
+  documentsFolder = folders.documents
   const documents = { id: folders.documents }
   // The contents don't hold the run's word, so a hit is the title's: the search looks in both
   alpha = await file(documents.id, NAMES.alpha, 'text/plain', Buffer.from('Quarterly note, first'))
@@ -39,12 +56,42 @@ test.beforeAll(async ({ playwright }, testInfo) => {
 test.afterAll(async () => {
   // beforeAll may have failed before there was anything to clean up
   if (!api) return
+  // Each step even when one before it fails; the first failure is thrown at the end
+  let failed: unknown
+  const attempt = async (step: () => Promise<void>) => {
+    try {
+      await step()
+    } catch (failure) {
+      failed ??= failure
+    }
+  }
+  // The document first, as only what holds nothing can be removed
+  if (made.bill) await attempt(dropBill)
+  if (made.property) await attempt(() => removed(`/admin/properties/custom?name=${encodeURIComponent(made.property)}`))
+  if (made.docClass) await attempt(() => removed(`/admin/properties/classes?class=${encodeURIComponent(made.docClass)}`))
+  await adminContext?.close()
   if (token) {
     if (matterFolder) await api.delete(`/api/v1/me/matters/${matterFolder}`, authorized(token))
     await api.delete('/api/v1/auth/tokens/current', authorized(token))
   }
   await api.dispose()
+  if (failed !== undefined) throw failed
 })
+
+/** Removes one of the admin's lists' entries; one that isn't there is fine */
+async function removed(path: string) {
+  const answer = await sessionApi(admin, 'DELETE', `/v1${path}`)
+  expect([200, 404], `DELETE ${path}: HTTP ${answer.status}`).toContain(answer.status)
+}
+
+/** The value, then the Class, taken off the document, and it deleted and removed from the Trash */
+async function dropBill() {
+  // The value on its own and first: one sent with a Class its property doesn't apply to is refused
+  for (const values of [{ [made.property]: null }, { docclass: null }])
+    await call(api!.patch(`/api/v1/documents/${made.bill}/properties`, { ...authorized(token), data: { values } }), `taking ${Object.keys(values).join()} off # ${made.bill}`)
+  const deleted = await call<{ id: number }>(api!.delete(`/api/v1/documents/${made.bill}`, authorized(token)), `deleting # ${made.bill}`)
+  await call(api!.delete(`/api/v1/trash/${deleted.id}`, authorized(token)), `removing # ${made.bill} from the Trash`)
+}
 
 const box = (page: Page) => page.getByRole('combobox', { name: 'Search' })
 const main = (page: Page) => page.getByRole('main')
@@ -109,6 +156,44 @@ test('finds a document by its title, and by its #', async ({ page }) => {
   const details = page.getByRole('region', { name: 'Details' })
   await expect(details.getByRole('heading', { name: NAMES.alpha })).toBeVisible()
   await expect(details.getByText('Location')).toBeVisible()
+})
+
+test("the search box finds a document by a property's value", async ({ page, browser }, testInfo) => {
+  await test.step('a document of a Class of its own, with a value in a Text property', async () => {
+    expect(ADMIN_PASSWORD, 'ADMIN_PASSWORD is set by docker/tests/test-web.sh').not.toBe('')
+    adminContext = await browser.newContext(testInfo.project.use)
+    admin = await adminContext.newPage()
+    await admin.goto('/signin/')
+    await signIn(admin, { username: ADMIN_USERNAME, password: ADMIN_PASSWORD })
+    await expect(admin).toHaveURL(/\/app\/$/)
+    // Counted as made before the call, so afterAll removes it whatever happens after the server's write
+    made.docClass = `Spec Bills ${letters()}`
+    const classes = await sessionApi(admin, 'POST', '/v1/admin/properties/classes', { name: made.docClass })
+    expect(classes.status, `adding ${made.docClass}`).toBe(200)
+    const label = `Spec Bill No ${letters()}`
+    const added = await sessionApi<{ custom: { name: string; label: string }[] }>(admin, 'POST', '/v1/admin/properties/custom', { label, kind: 'TEXT', classes: [made.docClass] })
+    expect(added.status, `adding ${label}`).toBe(200)
+    made.property = added.body!.custom.find((one) => one.label === label)!.name
+    made.bill = await fileDocument(api!, token, documentsFolder, BILL.name, 'text/plain', Buffer.from('Carriage to the northern depot'), {
+      docclass: made.docClass,
+      [made.property]: BILL.value,
+    })
+  })
+
+  await start(page)
+  // In small letters, as the case doesn't matter. The database finds it, so it's there at once, whatever the index has
+  const typed = BILL.value.toLowerCase()
+  await box(page).fill(typed)
+  await box(page).press('Enter')
+  await expect(page).toHaveURL(/\/app\/search\?scope=documents&q=/)
+  await expect(main(page).getByRole('heading', { level: 1, name: `"${typed}"` })).toBeVisible()
+  const row = main(page).getByRole('row', { name: escape(BILL.name) })
+  await expect(row).toBeVisible()
+
+  await row.getByRole('rowheader').click()
+  const details = page.getByRole('region', { name: 'Details' })
+  await expect(details.getByRole('heading', { name: BILL.name })).toBeVisible()
+  await expect(details.getByRole('definition').filter({ hasText: BILL.value })).toBeVisible()
 })
 
 test('filters the results by file type', async ({ page }) => {
