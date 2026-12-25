@@ -64,6 +64,8 @@ public class ValueSearchTest extends AbstractHealdanTestCase {
 
 	private User bob;
 
+	private Group readers;
+
 	private Folder documents;
 
 	private Folder other;
@@ -91,7 +93,7 @@ public class ValueSearchTest extends AbstractHealdanTestCase {
 		SearchEngine.get().dropIndex();
 
 		admin = fx.admin();
-		Group readers = fx.group("readers");
+		readers = fx.group("readers");
 		bob = fx.user("bob");
 		Folder store = fx.store("Main");
 		Folder workspace = FolderDAO.get()
@@ -229,7 +231,7 @@ public class ValueSearchTest extends AbstractHealdanTestCase {
 		Document outside = file(other, "c.txt", "Brexit notes elsewhere");
 
 		assertEquals(List.of(outside.getId()),
-				ValueMatch.documentIds("brexit", Tenant.DEFAULT_ID, 10, other.getId(), false));
+				ValueMatch.documentIds("brexit", Tenant.DEFAULT_ID, 10, ValueMatch.Kind.ALL, other.getId(), false));
 		assertEquals(List.of(commented.getId()), search("brexit", admin, documents.getId(), false));
 		assertEquals(List.of(outside.getId()), search("brexit", admin, other.getId(), true));
 
@@ -276,6 +278,8 @@ public class ValueSearchTest extends AbstractHealdanTestCase {
 
 		number(invoice, -0.75);
 		assertEquals(List.of(invoice), matches("-0.75"));
+		// Which the index reads as leaving a word out
+		assertEquals(List.of(invoice), search("-0.75"));
 		assertEquals(List.of(), matches("0.75"));
 		number(invoice, 1234567.5);
 		assertEquals(List.of(invoice), matches("1,234,567.50"));
@@ -414,6 +418,56 @@ public class ValueSearchTest extends AbstractHealdanTestCase {
 		assertEquals(List.of(email), search(HealdanConstants.SEARCH_EMAILS_ONLY, "brexit"));
 		assertEquals(List.of(commented.getId()), search(HealdanConstants.SEARCH_DOCUMENTS_ONLY, "brexit"));
 		assertEquals(List.of(email, commented.getId()), search(HealdanConstants.SEARCH_ALL_FILES, "brexit"));
+	}
+
+	@Test
+	public void testAFileWithNoTypeIsADocument() throws Exception {
+		text(invoice, status, "Long overdue");
+		jdbc.update("update ld_document set ld_type = null where ld_id = ?", invoice);
+		new BulkHits().evict(List.of(invoice));
+		assertEquals(List.of(invoice), search(HealdanConstants.SEARCH_DOCUMENTS_ONLY, "overdue"));
+		assertEquals(List.of(), search(HealdanConstants.SEARCH_EMAILS_ONLY, "overdue"));
+	}
+
+	@Test
+	public void testDocumentsDontFillTheEmailsCap() throws Exception {
+		long email = file(documents, "mail.eml", null).getId();
+		text(email, status, "Long overdue");
+		newerOverdue("txt");
+		assertEquals(List.of(email), search(HealdanConstants.SEARCH_EMAILS_ONLY, "overdue"));
+	}
+
+	@Test
+	public void testEmailsDontFillTheDocumentsCap() throws Exception {
+		text(invoice, status, "Long overdue");
+		newerOverdue("eml");
+		assertEquals(List.of(invoice), search(HealdanConstants.SEARCH_DOCUMENTS_ONLY, "overdue"));
+	}
+
+	/** Adds more matching files than are checked, newer than the rest */
+	private void newerOverdue(String ext) {
+		BulkHits bulk = new BulkHits();
+		bulk.set(bulk.copies(invoice, documents, ExtensionFilteredSearch.VALUES_WINDOW + 1,
+				i -> "copy-" + i + "." + ext), status, Attribute.Type.STRING, "Long overdue", null);
+	}
+
+	@Test
+	public void testAReaderFindsWhatTheyMayRead() throws Exception {
+		User carol = fx.user("carol", readers.getName());
+		// The folder's rights are its matter's
+		fx.grant(FolderDAO.get().findById(documents.getParentId()), readers, Permission.READ);
+		text(invoice, status, "Long overdue");
+		text(commented.getId(), status, "Long overdue");
+		assertEquals(List.of(invoice, commented.getId()), search("overdue", carol, null, false));
+
+		// The document's own grants come before its folder's
+		fx.documentRow(invoice, readers.getId(), Permission.WRITE);
+		assertEquals(List.of(commented.getId()), search("overdue", carol, null, false));
+
+		jdbc.update("update ld_document set ld_published = 0 where ld_id = ?", commented.getId());
+		new BulkHits().evict(List.of(commented.getId()));
+		assertEquals(List.of(), search("overdue", carol, null, false));
+		assertEquals(List.of(invoice, commented.getId()), search("overdue"));
 	}
 
 	@Test

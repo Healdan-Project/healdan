@@ -51,6 +51,23 @@ public final class ValueMatch {
 	/** A number as a person types one: a leading minus, commas between thousands and decimals, each optional */
 	private static final Pattern NUMBER = Pattern.compile("-?([0-9]+|[0-9]{1,3}(,[0-9]{3})+)(\\.[0-9]+)?");
 
+	/** Which files a search looks at, as its {@link ExtensionFilteredSearch#accepts} decides */
+	enum Kind {
+
+		ALL(""),
+
+		EMAILS(" and lower(d.ld_type) in (:emails)\n"),
+
+		/** A file with no extension too */
+		ALL_BUT_EMAILS(" and (d.ld_type is null or lower(d.ld_type) not in (:emails))\n");
+
+		private final String condition;
+
+		Kind(String condition) {
+			this.condition = condition;
+		}
+	}
+
 	private ValueMatch() {
 	}
 
@@ -58,23 +75,24 @@ public final class ValueMatch {
 	 * @param q the user's query
 	 * @param tenantId the tenant whose documents are searched
 	 * @param max the most ids to return; 0 for all
-	 * @return the live documents with a value that matches {@code q}, newest
+	 * @return the live documents and emails with a value that matches {@code q}, newest
 	 *         first, each once; none if {@code q} has no word
 	 */
 	public static List<Long> documentIds(String q, long tenantId, int max) {
-		return documentIds(q, tenantId, max, null, false);
+		return documentIds(q, tenantId, max, Kind.ALL, null, false);
 	}
 
 	/**
 	 * @param q the user's query
 	 * @param tenantId the tenant whose documents are searched
-	 * @param max the most ids to return; 0 for all
+	 * @param max the most ids to return, all of the kind; 0 for all
+	 * @param kind the files to look at
 	 * @param folderId the folder to stay in, or null for anywhere
 	 * @param subPath true to include the folder's subfolders, at any depth
-	 * @return the live documents in that place with a value that matches
+	 * @return the live documents of the kind in that place with a value that matches
 	 *         {@code q}, newest first, each once; none if {@code q} has no word
 	 */
-	public static List<Long> documentIds(String q, long tenantId, int max, Long folderId, boolean subPath) {
+	static List<Long> documentIds(String q, long tenantId, int max, Kind kind, Long folderId, boolean subPath) {
 		List<String> words = words(q);
 		if (words.isEmpty())
 			return List.of();
@@ -94,7 +112,8 @@ public final class ValueMatch {
 				 where d.ld_deleted = 0
 				   and d.ld_tenantid = :tenant
 				   and d.ld_id in (select ld_docid from found)
-				""");
+				""").append(kind.condition);
+		params.addValue("emails", HealdanConstants.EMAIL_EXTENSIONS);
 		if (folderId != null) {
 			Collection<Long> folders = subPath ? FolderDAO.get().findFolderIdInTree(folderId, false)
 					: List.of(folderId);

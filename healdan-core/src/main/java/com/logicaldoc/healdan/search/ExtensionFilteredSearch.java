@@ -3,7 +3,9 @@
 
 package com.logicaldoc.healdan.search;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +23,7 @@ import com.logicaldoc.core.searchengine.SearchOptions;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.security.AccessChecks;
+import com.logicaldoc.healdan.security.FolderReads;
 
 /**
  * CE's full-text search, keeping only the hits whose file extension a subclass
@@ -61,6 +64,9 @@ public abstract class ExtensionFilteredSearch extends FulltextSearch implements 
 	/** How many documents matched by a value ({@link ValueMatch}) are checked for access, at most */
 	static final int VALUES_WINDOW = 1000;
 
+	/** Documents matched by a value loaded and checked at a time */
+	private static final int CHUNK = 500;
+
 	private boolean widened = true;
 
 	private boolean complete;
@@ -81,6 +87,12 @@ public abstract class ExtensionFilteredSearch extends FulltextSearch implements 
 	 * @return true if hits with that extension are kept
 	 */
 	protected abstract boolean accepts(String ext);
+
+	/**
+	 * @return the files {@link #accepts} keeps, for the search by value to look
+	 *         at no others, which would count toward {@link #VALUES_WINDOW}
+	 */
+	abstract ValueMatch.Kind kind();
 
 	/**
 	 * @param widened whether to read at least {@link #FILTER_WINDOW} hits, as
@@ -211,30 +223,62 @@ public abstract class ExtensionFilteredSearch extends FulltextSearch implements 
 		Set<Long> seen = new HashSet<>();
 		hits.forEach(hit -> seen.add(hit.getId()));
 		List<Long> matches = ValueMatch.documentIds(options.getExpression(), user.getTenantId(), VALUES_WINDOW,
-				options.getFolderId(), options.isSearchInSubPath());
+				kind(), options.getFolderId(), options.isSearchInSubPath());
 		// More documents may match than their window, whatever the search's: the total is a floor, but widening would
 		// find the same matches again
 		if (matches.size() >= VALUES_WINDOW)
 			setIncomplete();
-		for (Long id : matches) {
-			if (seen.contains(id))
-				continue;
-			Document document = AccessChecks.readableDocument(DocumentDAO.get().findById(id, true), user)
-					.orElse(null);
-			if (document == null || !accepts(StringUtils.lowerCase(document.getType())))
-				continue;
-			if (maxHits > 0 && hits.size() >= maxHits) {
-				moreHitsPresent = true;
-				setWindowFull();
-				break;
+		List<Long> fresh = matches.stream().filter(id -> !seen.contains(id)).toList();
+		FolderReads reads = new FolderReads(user);
+		for (int from = 0; from < fresh.size(); from += CHUNK)
+			for (Document document : readable(fresh.subList(from, Math.min(from + CHUNK, fresh.size())), reads)) {
+				if (!accepts(StringUtils.lowerCase(document.getType())))
+					continue;
+				if (maxHits > 0 && hits.size() >= maxHits) {
+					moreHitsPresent = true;
+					setWindowFull();
+					return;
+				}
+				hits.add(hit(document));
+				estimatedHitsNumber++;
 			}
-			// A new hit with the document's values, so that nothing done to the hit reaches the document
-			Hit hit = new Hit();
-			hit.copyAttributes(document);
-			hit.setId(document.getId());
-			hits.add(hit);
-			estimatedHitsNumber++;
-		}
+	}
+
+	/** @return those of the documents the user may read, in the order given; checked together, as one by one is slow */
+	private static List<Document> readable(List<Long> ids, FolderReads reads) throws PersistenceException {
+		Map<Long, Document> readable = new HashMap<>();
+		for (Document document : AccessChecks.readableDocuments(
+				DocumentDAO.get().findByWhere("_entity.id in (:ids)", Map.of("ids", ids), null, null), reads))
+			readable.put(document.getId(), document);
+		List<Document> ordered = new ArrayList<>();
+		for (Long id : ids)
+			if (readable.containsKey(id))
+				ordered.add(readable.get(id));
+		return ordered;
+	}
+
+	/**
+	 * A new hit, so that nothing done to it reaches the document. Like the index's hits it has no properties or tags,
+	 * which {@code copyAttributes} would load one document at a time.
+	 */
+	private static Hit hit(Document document) {
+		Hit hit = new Hit();
+		hit.setId(document.getId());
+		hit.setTenantId(document.getTenantId());
+		hit.setDocRef(document.getDocRef());
+		hit.setFolder(document.getFolder());
+		hit.setCustomId(document.getCustomId());
+		hit.setFileName(document.getFileName());
+		// CE's search fails on a first hit whose type is null
+		hit.setType(StringUtils.defaultString(document.getType()));
+		hit.setFileSize(document.getFileSize());
+		hit.setVersion(document.getVersion());
+		hit.setFileVersion(document.getFileVersion());
+		hit.setDate(document.getDate());
+		hit.setPublisher(document.getPublisher());
+		hit.setCreation(document.getCreation());
+		hit.setCreator(document.getCreator());
+		return hit;
 	}
 
 	/** A cap of the search's own, which no window changes, left some hits out */
