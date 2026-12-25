@@ -18,6 +18,7 @@ import org.junit.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.logicaldoc.core.security.Client;
+import com.logicaldoc.core.security.HealdanKeys;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.apikey.ApiKey;
@@ -28,7 +29,6 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.support.HealdanFixtures;
-import com.logicaldoc.util.crypt.Encrypter;
 import com.logicaldoc.util.spring.Context;
 
 public class HealdanTokenAuthenticatorTest extends AbstractHealdanTestCase {
@@ -71,7 +71,7 @@ public class HealdanTokenAuthenticatorTest extends AbstractHealdanTestCase {
 		assertEquals("clerk", session.getUsername());
 		assertTrue(SessionManager.get().isOpen(session.getSid()));
 		assertEquals(session.getSid(), ApiTokens.get().find(issued.token()).get().getSid());
-		assertNotEquals(Encrypter.encodeSHA256(issued.token()), session.getKey());
+		assertNotEquals(HealdanKeys.hash(issued.token()), session.getKey());
 		assertEquals(issued.row().getId(), session.getDictionary().get(ApiTokens.SESSION_TOKEN));
 		assertTrue(session.getKeyLabel(), session.getKeyLabel().startsWith("hd_api_"));
 	}

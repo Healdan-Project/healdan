@@ -3,7 +3,6 @@
 
 package com.logicaldoc.healdan.api;
 
-import java.security.NoSuchAlgorithmException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
@@ -90,8 +89,10 @@ final class PasswordChanges {
 	static void store(User user, String newPassword, Session sessionOrNull, Client client) {
 		try {
 			user.setDecodedPassword(newPassword);
-		} catch (NoSuchAlgorithmException e) {
-			throw new IllegalStateException("Can't encode the password", e);
+		} catch (IllegalArgumentException e) {
+			// The callers refuse an empty one, so it's longer than PasswordEncoder hashes
+			throw ApiProblem.validation(
+					List.of(new FieldError(NEW, "weak", "Give a password of 4096 characters at most.")));
 		}
 		user.setPasswordChanged(new Date());
 		user.setPasswordExpired(false);

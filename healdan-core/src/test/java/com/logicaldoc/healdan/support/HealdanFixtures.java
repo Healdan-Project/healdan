@@ -24,6 +24,7 @@ import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.folder.FolderEvent;
 import com.logicaldoc.core.folder.FolderHistory;
+import com.logicaldoc.core.security.HealdanKeys;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
@@ -46,7 +47,6 @@ import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.token.ApiTokens;
 import com.logicaldoc.healdan.token.Handovers;
 import com.logicaldoc.healdan.util.CacheEvictor;
-import com.logicaldoc.util.crypt.Encrypter;
 import com.logicaldoc.util.spring.Context;
 
 import jakarta.servlet.ServletContext;
@@ -423,7 +423,7 @@ public class HealdanFixtures {
 	 * @param password the password, which a session gives to open it in the Classic Interface
 	 */
 	public static void protectFromBefore(Document document, String password) throws Exception {
-		String hash = Encrypter.encodeSHA256(password);
+		String hash = HealdanKeys.hash(password);
 		jdbc().update("update ld_document set ld_password = ? where ld_id = ?", hash, document.getId());
 		jdbc().update("update ld_version set ld_password = ? where ld_documentid = ?", hash, document.getId());
 		Context.get(CacheEvictor.class).evictDocuments(List.of(document.getId()));

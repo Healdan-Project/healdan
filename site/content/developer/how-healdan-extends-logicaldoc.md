@@ -167,6 +167,13 @@ Source](../building-from-source/#running-the-war-outside-docker).
     seed step (`ClearDocumentPasswordsSeed`) took them off once, with JDBC, the documents' and their versions', those
     in the Trash included, and recorded `event.password.unprotected` in each live document's history as the system
     user, without notifying, so it's no activity.
+  - **Password hashes** are LogicalDOC's `PasswordEncoder`'s: salted PBKDF2, with 600,000 iterations, for a password
+    set since the sync of December 25, 2026, and SHA-256 for one from before, which keeps its hash until it's changed.
+    Two hashes of one password differ, so compare a password with `PasswordEncoder.matches`, never two hashes as
+    text. A sign-in doesn't hash an old password again: `ApiTokens.issue` takes a device token back when the account's
+    hash isn't the one that signed in, as that's how it knows the password changed meanwhile. The keys a session or
+    LogicalDOC's API key is found by stay SHA-256, through `HealdanKeys` in `logicaldoc-core`, as a key is long and
+    random, and one is looked up by its hash.
 - **`healdan-api`** is Healdan's [API](../api/), a plugin of its own that requires `healdan-core`. Its code is under
   `com.logicaldoc.healdan.api`, where `healdan-core`'s Spring scan finds it.
   - `ApiServlet` serves `/api/*`, and registers with `@WebServlet`. It runs CXF's JAX-RS on a CXF bus of its own,

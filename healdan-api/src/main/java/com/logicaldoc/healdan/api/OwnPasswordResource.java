@@ -96,7 +96,8 @@ public class OwnPasswordResource {
 		if (!PasswordChanges.currentIsRight(user.getUsername(), body.currentPassword(),
 				SessionManager.get().buildClient(request)))
 			throw ApiProblem.validation(List.of(new FieldError(CURRENT, "wrong", WRONG)));
-		// Refused whatever the install's password history: CE's store would see no change and revoke no device token
+		// Refused whatever the install's password history: CE's store checks only that, and takes the same password as a
+		// new one
 		if (body.newPassword().equals(body.currentPassword()))
 			throw ApiProblem.validation(List.of(new FieldError(NEW, "used-before", SAME)));
 		PasswordChanges.store(user, body.newPassword(), caller.session(), null);

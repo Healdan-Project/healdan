@@ -20,8 +20,10 @@ import org.junit.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.logicaldoc.core.security.Client;
+import com.logicaldoc.core.security.HealdanKeys;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.setting.HealdanSettings;
@@ -189,6 +191,28 @@ public class ApiTokensTest extends AbstractHealdanTestCase {
 			assertEquals(1, issued.row().getDeleted());
 			assertEquals(Optional.empty(), tokens().find(issued.token()));
 			assertFalse(SessionManager.get().isOpen(sid));
+		} finally {
+			SessionManager.get().kill(sid);
+		}
+	}
+
+	// A password hashed before LogicalDOC 9.3.2 signs in as itself: a new hash made at the sign-in would read as a
+	// password changed meanwhile, and take the device token back at once
+	@Test
+	public void testIssueForAPasswordHashedBefore() throws Exception {
+		User clerk = fx.user("clerk");
+		jdbc().update("update ld_user set ld_password = ? where ld_id = ?", HealdanKeys.hash(HealdanFixtures.PASSWORD),
+				clerk.getId());
+		UserDAO.get().evict(clerk.getId());
+		String sid = SessionManager.get().newSession(clerk.getUsername(), HealdanFixtures.PASSWORD, (Client) null)
+				.getSid();
+		try {
+			User signedIn = SessionManager.get().get(sid).getUser();
+			ApiTokens.Issued issued = tokens().issue(signedIn, "Laptop", sid);
+
+			assertEquals(0, issued.row().getDeleted());
+			assertTrue(tokens().find(issued.token()).isPresent());
+			assertTrue(SessionManager.get().isOpen(sid));
 		} finally {
 			SessionManager.get().kill(sid);
 		}

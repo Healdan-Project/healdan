@@ -3,7 +3,6 @@
 
 package com.logicaldoc.core.security;
 
-import java.security.NoSuchAlgorithmException;
 import java.util.Date;
 import java.util.Locale;
 
@@ -24,7 +23,7 @@ import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.sequence.Sequence;
 import com.logicaldoc.core.sequence.SequenceDAO;
 import com.logicaldoc.util.config.ContextProperties;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -230,9 +229,8 @@ public final class HealdanThrottle {
             return false;
         try {
             User user = UserDAO.get().getUser(account);
-            return user != null && user.getPassword() != null
-                    && user.getPassword().equals(Encrypter.encodeSHA256(password));
-        } catch (PersistenceException | NoSuchAlgorithmException e) {
+            return user != null && PasswordEncoder.matches(password, user.getPassword());
+        } catch (PersistenceException e) {
             // Counted, rather than let a sign-in off unchecked
             log.warn("{}", e.getMessage(), e);
             return false;
@@ -249,11 +247,7 @@ public final class HealdanThrottle {
      * @return the counter's name
      */
     static String keyCounter(String key) {
-        try {
-            return LoginThrottle.LOGINFAIL_APIKEY + Encrypter.encodeSHA256(key);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+        return LoginThrottle.LOGINFAIL_APIKEY + HealdanKeys.hash(key);
     }
 
     /**
@@ -269,7 +263,7 @@ public final class HealdanThrottle {
             ApiKey apiKey = ApiKeyDAO.get().findByKey(key);
             if (apiKey != null)
                 return apiKey.getLabel();
-        } catch (PersistenceException | NoSuchAlgorithmException e) {
+        } catch (PersistenceException e) {
             log.warn("{}", e.getMessage(), e);
         }
         return "unknown";

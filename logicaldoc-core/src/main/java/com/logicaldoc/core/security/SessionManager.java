@@ -1,7 +1,6 @@
 package com.logicaldoc.core.security;
 
 import java.nio.charset.StandardCharsets;
-import java.security.NoSuchAlgorithmException;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -32,7 +31,7 @@ import com.logicaldoc.core.security.user.UserEvent;
 import com.logicaldoc.core.security.user.UserHistory;
 import com.logicaldoc.core.security.user.UserHistoryDAO;
 import com.logicaldoc.core.ticket.TicketDAO;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.spring.Context;
 
 import jakarta.annotation.PreDestroy;
@@ -154,7 +153,7 @@ public class SessionManager extends ConcurrentHashMap<String, Session> {
      * the pool of opened sessions
      * 
      * @param username the username
-     * @param password the passowrd
+     * @param password the password
      * @param key the secret key
      * @param client client informations
      * 
@@ -170,6 +169,7 @@ public class SessionManager extends ConcurrentHashMap<String, Session> {
 
         try {
             User user = authenticationChain.authenticate(username, password, key, client);
+            
             if (user == null)
                 return null;
             else {
@@ -556,18 +556,14 @@ public class SessionManager extends ConcurrentHashMap<String, Session> {
         if (session != null && isOpen(session.getSid()) && session.getUsername().equals(client.getUsername())) {
             String[] credentials = getBasicCredentials(request);
             if (credentials.length == 2) {
-                try {
-                    /*
-                     * In case the current user has defined a password, also
-                     * check it matches with the basic authentication
-                     */
-                    final String sessionUserPassword = session.getUser().getPassword();
-                    if (StringUtils.isEmpty(sessionUserPassword)
-                            || Encrypter.encodeSHA256(credentials[1]).equals(sessionUserPassword)) {
-                        return session.getSid();
-                    }
-                } catch (NoSuchAlgorithmException e) {
-                    log.error("Unable to check credentials", e);
+                /*
+                 * In case the current user has defined a password, also check
+                 * it matches with the basic authentication
+                 */
+                final String sessionUserPassword = session.getUser().getPassword();
+                if (StringUtils.isEmpty(sessionUserPassword)
+                        || PasswordEncoder.matches(credentials[1], sessionUserPassword)) {
+                    return session.getSid();
                 }
             }
         }
@@ -607,19 +603,16 @@ public class SessionManager extends ConcurrentHashMap<String, Session> {
 
     private String getSessionFromApiKey(HttpServletRequest request) {
         String sid = null;
-        try {
-            if (StringUtils.isNotEmpty(request.getHeader(HEADER_APIKEY))) {
-                log.debug("Found API Key in header {}", HEADER_APIKEY);
-                String apiKey = Encrypter.encodeSHA256(request.getHeader(HEADER_APIKEY));
-                sid = getSessions().stream().filter(s -> apiKey.equals(s.getKey()) && s.isOpen()).map(Session::getSid)
-                        .findFirst().orElse(null);
-                if (StringUtils.isNotEmpty(sid))
-                    log.debug("Found SID bound to API Key in header {}", HEADER_APIKEY);
-            }
-        } catch (NoSuchAlgorithmException e) {
-            log.warn(e.getMessage(), e);
-        }
+        if (StringUtils.isNotEmpty(request.getHeader(HEADER_APIKEY))) {
+            log.debug("Found API Key in header {}", HEADER_APIKEY);
 
+            // Healdan edit: the header is hashed once, not once per session
+            String apiKey = HealdanKeys.hash(request.getHeader(HEADER_APIKEY));
+            sid = getSessions().stream().filter(s -> apiKey.equals(s.getKey()) && s.isOpen()).map(Session::getSid)
+                    .findFirst().orElse(null);
+            if (StringUtils.isNotEmpty(sid))
+                log.debug("Found SID bound to API Key in header {}", HEADER_APIKEY);
+        }
         return sid;
     }
 

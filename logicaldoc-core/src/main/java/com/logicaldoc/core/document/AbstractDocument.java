@@ -1,6 +1,5 @@
 package com.logicaldoc.core.document;
 
-import java.security.NoSuchAlgorithmException;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Locale;
@@ -22,7 +21,7 @@ import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.core.metadata.TemplateDAO;
 import com.logicaldoc.core.util.IconSelector;
 import com.logicaldoc.util.LocaleUtil;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.io.FileUtil;
 
 import jakarta.persistence.Column;
@@ -730,13 +729,11 @@ public abstract class AbstractDocument extends Fillable implements Transactional
      * Sets the password and encode it
      * 
      * @param pwd The password in readable format
-     * 
-     * @throws NoSuchAlgorithmException Cripting error
      */
-    public void setDecodedPassword(String pwd) throws NoSuchAlgorithmException {
-        if (org.apache.commons.lang.StringUtils.isNotEmpty(pwd)) {
+    public void setDecodedPassword(String pwd) {
+        if (StringUtils.isNotEmpty(pwd)) {
             decodedPassword = pwd;
-            password = Encrypter.encodeSHA256(pwd);
+            password = PasswordEncoder.encode(pwd);
         } else {
             decodedPassword = null;
             password = null;
@@ -759,8 +756,7 @@ public abstract class AbstractDocument extends Fillable implements Transactional
             return true;
 
         try {
-            String test = Encrypter.encodeSHA256(myPassword);
-            return test.equals(getPassword());
+            return PasswordEncoder.matches(myPassword, getPassword());
         } catch (Exception t) {
             return false;
         }

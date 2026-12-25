@@ -42,7 +42,7 @@ import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.io.FileUtil;
 import com.logicaldoc.util.plugin.PluginException;
 import com.logicaldoc.util.spring.Context;
@@ -867,7 +867,7 @@ public class HibernateDocumentDAOTest extends AbstractCoreTestCase {
         testSubject.setPassword(3L, "test", history);
 
         doc = testSubject.findById(3L);
-        assertEquals(Encrypter.encodeSHA256("test"), doc.getPassword());
+        assertTrue(PasswordEncoder.matches("test", doc.getPassword()));
 
         testSubject.unsetPassword(3L, history);
         doc = testSubject.findById(3L);
@@ -968,6 +968,25 @@ public class HibernateDocumentDAOTest extends AbstractCoreTestCase {
 
         // Testing document without permissions
         assertEquals(Collections.emptySet(), testSubject.getAllowedPermissions(8L, 2L));
+    }
+
+    @Test
+    public void testDocumentPolicyWithoutPermissionsOverridesFolder() throws PersistenceException {
+        // The user 4 (not an administrator) inherits the folder permissions of group 2
+        assertTrue(testSubject.isDownloadAllowed(9L, 4L));
+
+        // A document policy that grants nothing to a group of the user
+        testSubject.jdbcUpdate("""
+                               insert into ld_document_acl(ld_docid, ld_groupid, ld_read, ld_preview, ld_write, ld_security,
+                                      ld_immutable, ld_delete, ld_rename, ld_sign, ld_archive, ld_workflow, ld_download,
+                                      ld_calendar, ld_subscription, ld_print, ld_password, ld_move, ld_email, ld_automation,
+                                      ld_readingreq, ld_customid, ld_revision)
+                               values (9,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)
+                               """);
+
+        assertEquals(Collections.emptySet(), testSubject.getAllowedPermissions(9L, 4L));
+        assertFalse(testSubject.isReadAllowed(9L, 4L));
+        assertFalse(testSubject.isDownloadAllowed(9L, 4L));
     }
 
     @Test

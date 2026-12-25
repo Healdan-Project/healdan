@@ -158,16 +158,15 @@ them more. Someone who loses Security that way can't change it back: only the pe
 taking away their own. Give the groups that should keep more an exception of their own too, or move the document to
 a folder instead. Administrators keep every permission whatever the rows say.
 
-A row with nothing ticked on a document doesn't keep anyone out. LogicalDOC reads it as no row, so its group keeps
-the folder's access, though LogicalDOC's folder list and search hide the document from them. Healdan
-refuses to save such a row, and the upgrade that brought this removed the ones already there (see
-[Upgrading](../../install/upgrading/#document-permissions-with-nothing-ticked)). To keep someone out of a document,
-move it to a folder they can't read.
+Healdan refuses to save a row with nothing ticked on a document. To keep someone out of a document, move it to a
+folder they can't read. LogicalDOC reads such a row as no access: its group can't open the document, whatever the
+folder gives them, unless another row on the document lets them in. An upgrade removed the rows of that kind already
+there (see [Upgrading](../../install/upgrading/#document-permissions-with-nothing-ticked)).
 
 A read-only user's row, and the guest group's, holds none of the permissions that change a document, such as Write,
 Delete or Move. So a row for a read-only user with only those ticked would grant nothing, and is refused too. Making a
-user read-only takes them off the user's rows already there, so a row that granted only those then keeps no one out, and
-the next save of that document's permissions is refused until the row is ticked or removed.
+user read-only takes them off the user's rows already there, so a row that granted only those then keeps the user out
+of that document. The document's exceptions don't list it, and the next change to them takes it off.
 
 ## What These Rules Don't Do
 

@@ -22,6 +22,7 @@ import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
+import com.logicaldoc.core.security.HealdanKeys;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.User;
@@ -29,7 +30,6 @@ import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.util.CacheEvictor;
-import com.logicaldoc.util.crypt.Encrypter;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -78,7 +78,7 @@ public class ClearDocumentPasswordsSeedTest extends AbstractHealdanTestCase {
 
 	/** Gives the document a password with JDBC, past the listeners, as one protected before Healdan has it */
 	private static void protect(Document document) throws Exception {
-		String hash = Encrypter.encodeSHA256("from before");
+		String hash = HealdanKeys.hash("from before");
 		jdbc().update("update ld_document set ld_password = ? where ld_id = ?", hash, document.getId());
 		jdbc().update("update ld_version set ld_password = ? where ld_documentid = ?", hash, document.getId());
 		Context.get(CacheEvictor.class).evictDocuments(List.of(document.getId()));
