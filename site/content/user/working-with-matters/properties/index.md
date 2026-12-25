@@ -73,9 +73,10 @@ else has it checked out or locked, or it's checked out to you on another compute
 
 Comments is free text for anything worth noting about a document: what it is, who it's for, what's still to do.
 
-- **It's searchable.** The search box's **Documents** scope finds a document whose Comments contain every word you
-  type, in any case, as well as the documents containing them. `lease renewal` finds one whose Comments say "Draft
-  renewal of the lease".
+- **It's searchable.** The search box's **Documents**, **Emails** and **Docs & Emails** scopes find a document whose
+  Comments contain every word you type, in any case, as well as the documents containing them. `lease renewal` finds one
+  whose Comments say "Draft renewal of the lease". Your firm's Text, List and Number properties are found too: see
+  [Values](../../finding-documents/searching/#values).
 - **From LibreOffice,** the [Healdan Helper](../../office/)'s Save to Healdan window asks for Comments as you file a
   document.
 

@@ -653,7 +653,12 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   ten at most, what is ignored, a search folder ignoring them all, and `facets.properties`. `SearchPropertyFiltersTest`
   checks the same of a search: each form, the Classes ticked deciding what filters, the refusals, the ten at most, the
   scopes that take none, and the counts. It also checks the hits' `properties` in each document scope, a sort by a property
-  whatever Classes are ticked, one not offered answered by relevance, and the scopes that refuse one.
+  whatever Classes are ticked, one not offered answered by relevance, and the scopes that refuse one. And it checks the
+  documents a value finds: in each document scope, none by a hidden value, none in the other scopes, and with the filters,
+  their counts and a sort by a property on top. The matcher's own cases are `healdan-core`'s `ValueSearchTest`: Comments
+  and each kind of property, words split across two values, a number beside other words, words, phrases and groups left
+  out, operators in quotes, brackets and slashes in a value, Classes, removed properties, unreadable documents, the
+  folder kept to and the cap, which counts only what the person can read.
   `PropertyColumnsResourceTest` checks what `GET /v1/properties/columns` offers for no, one and more Classes, and with
   `all`, `limited`, the refusals, and that a folder's answer names no Classes. `FolderResourceTest` checks
   `propertyColumns`, the rows' `properties` and the sort, a stale one among them, and a search folder's rows and sort.
@@ -1145,7 +1150,9 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
   matter 1.1's **Documents** folder through the API with a device token, under a word unique to the run, and then,
   through the page: opens the matter by its number in the Matters scope, adds it to My Matters and opens it from the
   tree, finds a document by that word and by its `#`, filters by **Picture** after reading the counts the panel shows
-  (**Picture, 1** and **Other, 2**), and copies a document's link and follows it. The Indexer reads new documents into the index every 30 minutes, so `smoke-test.sh` sets it to every 5 seconds in
+  (**Picture, 1** and **Other, 2**), and copies a document's link and follows it. It also finds a document by the value
+  of a Text property: it signs in as the stack's administrator to add a Class of the run's own and a Text property
+  limited to it, both of which its `afterAll` removes. The Indexer reads new documents into the index every 30 minutes, so `smoke-test.sh` sets it to every 5 seconds in
   `context.properties` and restarts the app at the start of step 9. Step 9 is the last, so that no other step runs with a fast Indexer, which would read storage document C through Garage and fill the read cache that step 8 checks it never did. The spec asks again until the document shows. Run by hand, `test-web.sh` has no such setting: make it yourself (`sed -i` the `schedule.delay.IndexerTask` and `schedule.interval.IndexerTask` lines of the conf volume's `context.properties` to `5000` and restart the app) and set `HEALDAN_INDEXER_FAST=1`, which only silences the script's warning, or `finding.spec` waits 80 seconds for a document the index doesn't have and fails. WebKit has no
   permission to read the clipboard, so the spec keeps what the page passes to `navigator.clipboard.writeText` on
   `window` and reads the link from there; Chromium's real clipboard is read as well. `working.spec.ts` files a one-page

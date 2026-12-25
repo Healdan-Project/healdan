@@ -847,6 +847,33 @@ public class SearchResourceTest extends ApiTestCase {
 		assertEquals(ascending, numbers);
 	}
 
+	/** The documents a value finds, scored 0, are counted with an index's hits that don't fill the first window */
+	@Test
+	public void testCountsTakeAValuesDocumentsAtTheirCap() throws Exception {
+		Document first = source(documents, "first.docx");
+		CustomProperties.get().add("Supplier", PropertyKind.LIST, List.of("Northgate"), null, fx.admin());
+		BulkHits bulk = new BulkHits();
+		List<Long> letters = bulk.copies(first.getId(), documents, 1500, i -> "letter-" + i + ".docx");
+		bulk.set(letters, HealdanConstants.ATTR_DOCCLASS, Attribute.Type.STRING, "Letters", null);
+		bulk.index(letters, "About northgate");
+		List<Long> invoices = bulk.copies(first.getId(), documents, 1000, i -> "invoice-" + i + ".docx");
+		bulk.set(invoices, HealdanConstants.ATTR_DOCCLASS, Attribute.Type.STRING, "Invoices", null);
+		bulk.set(invoices, "supplier", Attribute.Type.STRING, "Northgate", null);
+		String token = signIn(clerk);
+
+		JsonNode page = page("q=northgate&limit=1&facets=class", token);
+		assertEquals(2500, page.path("totalAtLeast").asLong());
+		assertEquals(Map.of("Letters", 1500L, "Invoices", 1000L), counts(page.path("facets").path("class")));
+		assertTrue(page.path("facets").path("partial").asBoolean());
+
+		// One of the index's more, and the first window leaves one of the others out
+		List<Long> more = bulk.copies(first.getId(), documents, 1, i -> "more.docx");
+		bulk.set(more, HealdanConstants.ATTR_DOCCLASS, Attribute.Type.STRING, "Letters", null);
+		bulk.index(more, "About northgate");
+		assertEquals(Map.of("Letters", 1501L, "Invoices", 999L),
+				counts(page("q=northgate&limit=1&facets=class", token).path("facets").path("class")));
+	}
+
 	/**
 	 * @return a text of twelve words, of which {@code 12 - band} are the
 	 *         word: band 0 scores highest, and each band lower than the one
