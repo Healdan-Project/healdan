@@ -1150,8 +1150,8 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
   through the page: opens the matter by its number in the Matters scope, adds it to My Matters and opens it from the
   tree, finds a document by that word and by its `#`, filters by **Picture** after reading the counts the panel shows
   (**Picture, 1** and **Other, 2**), and copies a document's link and follows it. It also finds a document by the value
-  of a Text property that the stack's administrator adds for it, limited to a Class of the run's own, both removed at
-  its end. The Indexer reads new documents into the index every 30 minutes, so `smoke-test.sh` sets it to every 5 seconds in
+  of a Text property: it signs in as the stack's administrator to add a Class of the run's own and a Text property
+  limited to it, both of which its `afterAll` removes. The Indexer reads new documents into the index every 30 minutes, so `smoke-test.sh` sets it to every 5 seconds in
   `context.properties` and restarts the app at the start of step 9. Step 9 is the last, so that no other step runs with a fast Indexer, which would read storage document C through Garage and fill the read cache that step 8 checks it never did. The spec asks again until the document shows. Run by hand, `test-web.sh` has no such setting: make it yourself (`sed -i` the `schedule.delay.IndexerTask` and `schedule.interval.IndexerTask` lines of the conf volume's `context.properties` to `5000` and restart the app) and set `HEALDAN_INDEXER_FAST=1`, which only silences the script's warning, or `finding.spec` waits 80 seconds for a document the index doesn't have and fails. WebKit has no
   permission to read the clipboard, so the spec keeps what the page passes to `navigator.clipboard.writeText` on
   `window` and reads the link from there; Chromium's real clipboard is read as well. `working.spec.ts` files a one-page

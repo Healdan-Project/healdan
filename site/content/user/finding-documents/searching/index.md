@@ -37,12 +37,16 @@ properties, such as an invoice's number that isn't in its file:
 - **Your firm's Number properties.** Type the number alone: `4500`, `4500.00` and `4,500` each find 4,500.00. With other
   words beside it, it isn't compared as a number.
 - **Dates, people and Yes or No** aren't searched. Use [Filters](#filtering-by-your-firms-properties).
-- **A property counts only on the Classes it applies to.** A value Healdan keeps out of sight, because the document's
-  Class no longer has the property, never finds it.
+- **A property counts only on the Classes it applies to.** A value Healdan keeps out of sight, because the property
+  doesn't apply to the document's Class, never finds it.
 
-A value is found as soon as it's saved. Documents found this way come after those whose text matches, newest first. The
-search looks at the newest 1,000 of them at most, before it leaves out those you can't read and those outside the scope;
-when there are that many, the count reads "More than … documents".
+A value is found as soon as it's saved. Documents found this way come after those whose text matches, newest first.
+
+**An older document can be missing** when a great many match. The search looks at the newest 1,000 matching documents or
+emails, of the kinds the scope searches, and only then leaves out those you can't read and those your filters don't
+allow. When there are 1,000 or more, the count reads "More than … documents": type more of the value, or more words from
+it, so that fewer match. When the words are in the text of so many files that they alone fill the 10,000 hits the server
+reads, it doesn't look at values at all, whichever column you sort by.
 
 ## Suggestions
 
@@ -131,8 +135,8 @@ button at the end of the headings, and click one under **Properties**, at the en
 
 Full-text search finds words inside documents, including Word, Excel and PowerPoint files, PDFs, and emails' text
 and attachment names. A document's words are searchable once the server's Indexer has read it, which it does every 30
-minutes unless your administrator has changed that, so a document filed a moment ago may not show up in a search yet.
-A `#` and its doc # finds it at once.
+minutes unless your administrator has changed that, so a document filed a moment ago may not show up in a search by
+its text yet. A `#` and its doc # finds it at once, and so does a [value](#values) saved on it.
 
 Search keeps working while an administrator reindexes documents: each document's entry in the index is replaced as
 it's done, so search goes on finding it. Only a reindex that empties a damaged index first leaves documents out, until
