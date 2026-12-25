@@ -4,8 +4,7 @@
 import { act, render, waitFor } from '@testing-library/react'
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { describe, expect, it } from 'vitest'
-import { parseSearch, stringifySearch } from '@healdan/shell'
-import type { PropertyColumn } from './propertyFilters'
+import { parseSearch, stringifySearch, type PropertyColumn } from '@healdan/shell'
 import { multiFilters, useFilters, type UseFilters, type UseFiltersOptions } from './useFilters'
 
 const columns: PropertyColumn[] = [

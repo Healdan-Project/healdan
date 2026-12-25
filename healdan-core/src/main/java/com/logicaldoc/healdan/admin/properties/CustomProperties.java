@@ -5,6 +5,7 @@ package com.logicaldoc.healdan.admin.properties;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -27,6 +28,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.PersistentObject;
+import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.core.metadata.AttributeOption;
 import com.logicaldoc.core.metadata.AttributeOptionDAO;
@@ -49,6 +51,10 @@ import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.profile.ProfileTemplateLock;
 import com.logicaldoc.healdan.profile.PropertyKind;
 import com.logicaldoc.healdan.profile.PropertyScope;
+import com.logicaldoc.healdan.rules.StoredRows;
+import com.logicaldoc.healdan.rules.StoredRows.FolderRow;
+import com.logicaldoc.healdan.searchfolder.SearchFolderRuleDAO;
+import com.logicaldoc.healdan.searchfolder.SearchFolderRuleDAO.Naming;
 import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.healdan.util.StorableText;
 import com.logicaldoc.healdan.util.Transactions;
@@ -66,6 +72,8 @@ import com.logicaldoc.util.spring.Context;
  * ({@link ClassOptions}): a renamed choice carries every document and folder that holds it (the Trash's, removed
  * items' and workspace templates' folders included, the documents marked to be indexed again, versions keeping the old
  * word), and one that anything holds can't be removed. A property that anything holds a value of can't be removed.
+ * Search folders' rules, the Trash's included, count too ({@link SearchFolderRuleDAO#naming}): a renamed choice is
+ * renamed in their conditions, and nothing here takes away what one names, as a rule never goes stale.
  * <p>
  * A property applies to every Class or to the Classes it's given, which {@link PropertyScope} keeps and alone judges.
  * <p>
@@ -152,10 +160,15 @@ public class CustomProperties {
 
 	private final PropertyScope scope;
 
+	private final SearchFolderRuleDAO searchFolders;
+
+	private final StoredRows folders;
+
 	@Autowired
 	public CustomProperties(ProfileSchema schema, ListWords words, WordRows rows, AdminEvents events,
 			SettingsSave settingsSave, ProfileTemplateLock templateLock, PlatformTransactionManager transactionManager,
-			DataSource dataSource, CacheEvictor evictor, PropertyScope scope) {
+			DataSource dataSource, CacheEvictor evictor, PropertyScope scope, SearchFolderRuleDAO searchFolders,
+			StoredRows folders) {
 		this.schema = schema;
 		this.words = words;
 		this.rows = rows;
@@ -166,6 +179,8 @@ public class CustomProperties {
 		this.jdbc = new JdbcTemplate(dataSource);
 		this.evictor = evictor;
 		this.scope = scope;
+		this.searchFolders = searchFolders;
+		this.folders = folders;
 	}
 
 	/**
@@ -371,7 +386,8 @@ public class CustomProperties {
 	 * @throws NameTaken ({@code name}) for a label another property has; ({@code choices}) for a new name that another
 	 *         choice of the list has now, compared trimmed and without case (so two choices are never merged, nor
 	 *         swapped in one edit), or that LogicalDOC keeps for a removed choice
-	 * @throws InUse if a document or folder holds a choice the edit removes, in the Trash or not
+	 * @throws InUse if a document or folder holds a choice the edit removes, or a search folder's condition does, or a
+	 *         search folder's rule names the property and its Class would lose it, in the Trash or not
 	 * @throws Busy if people filed throughout its short wait for the lists' lock; nothing changed
 	 * @throws PersistenceException if it can't be stored; nothing changed
 	 */
@@ -394,7 +410,7 @@ public class CustomProperties {
 			labelTaken(template, name, clean);
 			Map<String, Change> changes = new LinkedHashMap<>();
 			if (classes != null)
-				editClasses(name, classes.orElse(null), changes);
+				editClasses(name, before, classes.orElse(null), changes);
 
 			if (edits != null && kind == PropertyKind.LIST)
 				editChoices(name, before, attribute, edits, changes);
@@ -420,14 +436,14 @@ public class CustomProperties {
 	}
 
 	/**
-	 * Removes a property no document or folder holds a value of, in the Trash or not, with its choices. Earlier
-	 * versions keep their values, and its internal name is never made again.
+	 * Removes a property no document or folder holds a value of and no search folder's rule names, in the Trash or not,
+	 * with its choices. Earlier versions keep their values, and its internal name is never made again.
 	 *
 	 * @param name the property's internal name
 	 * @param actor who removes it
 	 * @throws BuiltIn if it names a built-in property
 	 * @throws NotFound if there's no such custom property
-	 * @throws InUse if a document or folder holds a value of it, in the Trash or not
+	 * @throws InUse if a document or folder holds a value of it or a search folder's rule names it, in the Trash or not
 	 * @throws Busy if people filed throughout its short wait for the lists' lock; nothing changed
 	 * @throws PersistenceException if it can't be stored
 	 */
@@ -439,9 +455,10 @@ public class CustomProperties {
 			Attribute attribute = find(template, name);
 			String label = label(name, attribute);
 			long[] held = rows.valueHeld(name);
-			WordUse use = new WordUse(held[0], held[1], 0, held[2]);
+			NamingRules rules = rules(searchFolders.naming(name));
+			WordUse use = new WordUse(held[0], held[1], rules.live(), held[2] + rules.inTrash());
 			if (use.held())
-				throw new InUse("Property " + label, use);
+				throw new InUse("Property " + label, use, rules);
 			PropertyKind kind = PropertyKind.of(attribute);
 			List<String> choices = kind == PropertyKind.LIST
 					? options(attribute, name).stream().map(AttributeOption::getValue).toList()
@@ -625,15 +642,56 @@ public class CustomProperties {
 				"%\"name\":{\"before\":\"" + name + "\"%"));
 	}
 
-	/** Gives a property the Classes an edit names, in the change's transaction, recording them if they differ */
-	private void editClasses(String name, List<String> classes, Map<String, Change> changes) throws FieldRefusal {
+	/**
+	 * Gives a property the Classes an edit names, in the change's transaction, recording them if they differ. Refused
+	 * while a search folder's rule names the property and its Class isn't among them, or it has no Class, as such a rule
+	 * is offered the properties of every Class alone ({@link PropertyScope#offeredFor}).
+	 */
+	private void editClasses(String name, String label, List<String> classes, Map<String, Change> changes)
+			throws HealdanRuleException {
 		List<String> after = classes == null ? null : checked(classes);
 		List<String> before = scope.classesOf(name);
 		// The same Classes in another order, as after the Class list is reordered, are no change
 		if (before == null ? after == null : after != null && new HashSet<>(before).equals(new HashSet<>(after)))
 			return;
+		if (after != null) {
+			List<Naming> cut = searchFolders.naming(name).stream()
+					.filter(rule -> rule.docClass() == null || !scope.covers(after, rule.docClass())).toList();
+			if (!cut.isEmpty())
+				throw InUse.classes(label, cut.stream().anyMatch(rule -> rule.docClass() == null) ? List.of()
+						: cut.stream().map(Naming::docClass).distinct().toList(), rules(cut));
+		}
 		scope.set(name, after);
 		changes.put(CLASSES_FIELD, new Change(words(before), words(after)));
+	}
+
+	/** @return these rules' search folders counted, and the first of them named, for a refusal */
+	private NamingRules rules(List<Naming> naming) {
+		List<Naming> trashLast = naming.stream().sorted(Comparator.comparing(Naming::inTrash)).toList();
+		long inTrash = naming.stream().filter(Naming::inTrash).count();
+		return new NamingRules(naming.size() - inTrash, inTrash,
+				trashLast.stream().limit(NamingRules.MAX_NAMED).map(this::named)
+						.filter(Objects::nonNull).toList());
+	}
+
+	/**
+	 * Names a search folder and the matter or template it's in, walking up by id, as the Trash keeps the parents; null
+	 * for one the Trash's job destroyed just now
+	 */
+	private NamingRules.Named named(Naming naming) {
+		List<FolderRow> chain = new ArrayList<>();
+		Set<Long> seen = new HashSet<>();
+		FolderRow row = folders.folder(naming.folderId());
+		while (row != null && row.id() != Folder.ROOTID && seen.add(row.id())) {
+			chain.add(row);
+			row = folders.folder(row.parentId());
+		}
+		if (chain.isEmpty())
+			return null;
+		// Up to a Store or the Templates Store, directly under the root; a matter's own folder or a template is in it
+		String in = row != null && row.id() == Folder.ROOTID && chain.size() > 1 ? chain.get(chain.size() - 2).name()
+				: null;
+		return new NamingRules.Named(naming.folderId(), chain.get(0).name(), in, naming.inTrash());
 	}
 
 	/** Refuses, on {@link #CLASSES_FIELD}, a list of Classes that's empty, or names one not offered or one twice */
@@ -694,11 +752,13 @@ public class CustomProperties {
 		Set<String> kept = new HashSet<>();
 		edits.stream().map(ChoiceEdit::from).filter(Objects::nonNull).forEach(kept::add);
 		List<AttributeOption> removed = current.stream().filter(o -> !kept.contains(o.getValue())).toList();
+		List<Naming> naming = searchFolders.naming(name);
 		for (AttributeOption option : removed) {
 			long[] held = rows.held(name, option.getValue(), null);
-			WordUse use = new WordUse(held[0], held[1], 0, held[2]);
+			NamingRules rules = rules(naming.stream().filter(rule -> rule.values().contains(option.getValue())).toList());
+			WordUse use = new WordUse(held[0], held[1], rules.live(), held[2] + rules.inTrash());
 			if (use.held())
-				throw new InUse("Choice %s of %s".formatted(option.getValue(), label), use);
+				throw new InUse("Choice %s of %s".formatted(option.getValue(), label), use, rules);
 		}
 
 		String before = String.join(", ", current.stream().map(AttributeOption::getValue).toList());
@@ -719,6 +779,7 @@ public class CustomProperties {
 					counts[0] += renamed.documents();
 					counts[1] += renamed.folders();
 					counts[2] += renamed.inTrash();
+					searchFolders.renameValue(name, edit.from(), edit.to());
 					from.add(edit.from());
 					to.add(edit.to());
 					option.setValue(edit.to());
@@ -736,9 +797,13 @@ public class CustomProperties {
 		if (!before.equals(after))
 			changes.put("choices", new Change(before, after));
 		if (!from.isEmpty()) {
+			// A rule that holds two of the renamed choices is one search folder
+			List<Naming> followed = naming.stream().filter(rule -> !Collections.disjoint(rule.values(), from)).toList();
+			long trashed = followed.stream().filter(Naming::inTrash).count();
 			changes.put("documents", new Change(null, Long.toString(counts[0])));
 			changes.put("folders", new Change(null, Long.toString(counts[1])));
-			changes.put("inTrash", new Change(null, Long.toString(counts[2])));
+			changes.put("searchFolders", new Change(null, Long.toString(followed.size() - trashed)));
+			changes.put("inTrash", new Change(null, Long.toString(counts[2] + trashed)));
 			changes.put("renamed", new Change(String.join(", ", from), String.join(", ", to)));
 		}
 	}

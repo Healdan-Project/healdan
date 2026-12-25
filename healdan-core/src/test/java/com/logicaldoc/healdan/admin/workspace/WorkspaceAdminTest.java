@@ -10,8 +10,11 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,6 +45,7 @@ import com.logicaldoc.healdan.profile.ProfileView.ProfileField;
 import com.logicaldoc.healdan.profile.ProfileView.Source;
 import com.logicaldoc.healdan.profile.PropertyKind;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
+import com.logicaldoc.healdan.searchfolder.RuleCondition;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule.Kind;
 import com.logicaldoc.healdan.security.AclMath;
@@ -506,21 +510,23 @@ public class WorkspaceAdminTest extends AbstractRulesTestCase {
 	public void testSearchFolders() throws Exception {
 		// A rule's Class and Subclass are words the lists offer
 		options();
-		SearchFolderRule rule = new SearchFolderRule(0L, 14, true, Kind.EMAILS, "Letters", "Sub1");
+		SearchFolderRule rule = new SearchFolderRule(0L, 14, true, Kind.EMAILS, "Letters", "Sub1", List.of());
 		long created = admins.createSearchFolder(letters.getId(), "Recent Mail", rule, admin);
 		Folder folder = folderDao.findById(created);
 		assertEquals(HealdanConstants.FOLDER_TYPE_SEARCH, folder.getType());
 		assertEquals(letters.getId(), folder.getParentId());
 		assertEquals(rule.withFolderId(created), admins.rule(created));
 		long inMatter = admins.createSearchFolder(workspace.getId(), "Today", new SearchFolderRule(0L, 1, false,
-				Kind.ALL, null, null), admin);
+				Kind.ALL, null, null, List.of()), admin);
 		assertEquals(workspace.getId(), folderDao.findById(inMatter).getParentId());
 
 		// Its rule changes, and only what changed is recorded
-		assertTrue(admins.changeRule(created, new SearchFolderRule(0L, 30, true, Kind.EMAILS, "Letters", null), admin));
-		assertEquals(new SearchFolderRule(created, 30, true, Kind.EMAILS, "Letters", null), admins.rule(created));
+		assertTrue(admins.changeRule(created,
+				new SearchFolderRule(0L, 30, true, Kind.EMAILS, "Letters", null, List.of()), admin));
+		assertEquals(new SearchFolderRule(created, 30, true, Kind.EMAILS, "Letters", null, List.of()), admins.rule(created));
 		assertEquals("Recent Mail", folderDao.findById(created).getName());
-		assertFalse(admins.changeRule(created, new SearchFolderRule(0L, 30, true, Kind.EMAILS, "Letters", null), admin));
+		assertFalse(admins.changeRule(created,
+				new SearchFolderRule(0L, 30, true, Kind.EMAILS, "Letters", null, List.of()), admin));
 
 		List<String> events = events("search-folder.");
 		assertEquals(List.of("search-folder.created search-folder %d Standard/Letters/Recent Mail ".formatted(created)
@@ -539,8 +545,57 @@ public class WorkspaceAdminTest extends AbstractRulesTestCase {
 	}
 
 	@Test
+	public void testTheAuditRecordsTheConditions() throws Exception {
+		CustomProperties properties = CustomProperties.get();
+		String status = properties.add("Status", PropertyKind.LIST, List.of("Open", "Late"), null, admin).name();
+		String amount = properties.add("Amount Due", PropertyKind.NUMBER, null, null, admin).name();
+		String due = properties.add("Due", PropertyKind.DATE, null, null, admin).name();
+		String reference = properties.add("Reference", PropertyKind.TEXT, null, null, admin).name();
+		String paid = properties.add("Paid", PropertyKind.YES_NO, null, null, admin).name();
+		RuleCondition open = new RuleCondition(status, new LinkedHashSet<>(List.of("Open", "Late")), true, null, null,
+				null, null, null);
+		RuleCondition large = new RuleCondition(amount, null, false, null, new BigDecimal("500"), null, null, null);
+		long id = admins.createSearchFolder(letters.getId(), "Unpaid", conditional(30, open), admin);
+
+		// The window goes, and the conditions change
+		assertTrue(admins.changeRule(id, conditional(null, open, large), admin));
+		// The conditions alone
+		assertTrue(admins.changeRule(id, conditional(null,
+				new RuleCondition(due, null, false, null, null, null, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31)),
+				new RuleCondition(reference, null, false, "north", null, null, null, null),
+				new RuleCondition(paid, Set.of("no"), false, null, null, null, null, null),
+				new RuleCondition(amount, null, true, null, null, null, null, null)), admin));
+		// The same again records nothing
+		assertTrue(admins.changeRule(id, conditional(null, large), admin));
+		assertFalse(admins.changeRule(id, conditional(null, new RuleCondition(amount, null, false, null,
+				new BigDecimal("500.00"), null, null, null)), admin));
+		// A window again, and no condition
+		assertTrue(admins.changeRule(id, conditional(7), admin));
+
+		String four = "Due: 2026-01-01 to 2026-01-31; Reference: contains north; Paid: No; Amount Due: no value";
+		List<String> events = events("search-folder.");
+		assertEquals(5, events.size());
+		assertTrue(events.get(0), events.get(0).contains(
+				"{\"conditions\":{\"before\":null,\"after\":\"Status: Open, Late or no value\"},\"days\":"));
+		String changed = "search-folder.rule-changed search-folder %d Standard/Letters/Unpaid ".formatted(id);
+		assertEquals(changed + "{\"conditions\":{\"before\":\"Status: Open, Late or no value\","
+				+ "\"after\":\"Status: Open, Late or no value; Amount Due: at least 500\"},"
+				+ "\"days\":{\"before\":\"30\",\"after\":null}}", events.get(1));
+		assertEquals(changed + "{\"conditions\":{\"before\":\"Status: Open, Late or no value; Amount Due: at least 500\","
+				+ "\"after\":\"%s\"}}".formatted(four), events.get(2));
+		assertEquals(changed + "{\"conditions\":{\"before\":\"%s\",\"after\":\"Amount Due: at least 500\"}}"
+				.formatted(four), events.get(3));
+		assertEquals(changed + "{\"conditions\":{\"before\":\"Amount Due: at least 500\",\"after\":null},"
+				+ "\"days\":{\"before\":null,\"after\":\"7\"}}", events.get(4));
+	}
+
+	private static SearchFolderRule conditional(Integer days, RuleCondition... conditions) {
+		return new SearchFolderRule(0L, days, false, Kind.ALL, null, null, List.of(conditions));
+	}
+
+	@Test
 	public void testSearchFolderRefusals() throws Exception {
-		SearchFolderRule rule = new SearchFolderRule(0L, 7, false, Kind.ALL, null, null);
+		SearchFolderRule rule = new SearchFolderRule(0L, 7, false, Kind.ALL, null, null, List.of());
 		int folders = count("ld_folder");
 
 		refused(() -> admins.createSearchFolder(search.getId(), "Inside", rule, admin),
@@ -550,12 +605,12 @@ public class WorkspaceAdminTest extends AbstractRulesTestCase {
 		// Directly in the Templates Store it would be a template
 		refused(() -> admins.createSearchFolder(templates.getId(), "Odd", rule, admin), WorkspaceAdmin.NOT_IN_WORKSPACE);
 		refused(() -> admins.createSearchFolder(letters.getId(), "Short", new SearchFolderRule(0L, 0, false, Kind.ALL,
-				null, null), admin), "A search folder's window must be at least 1 day.");
+				null, null, List.of()), admin), "A search folder's window must be at least 1 day.");
 		refused(() -> admins.createSearchFolder(letters.getId(), "Odd", new SearchFolderRule(0L, 3, false, Kind.ALL,
-				null, "Sub1"), admin), "A search folder can't filter by Subclass without a Class.");
+				null, "Sub1", List.of()), admin), "A search folder can't filter by Subclass without a Class.");
 		refused(() -> admins.createSearchFolder(letters.getId(), "Mine Too", rule, alice), WorkspaceAdmin.ONLY_ADMINS);
 		refused(() -> admins.changeRule(letters.getId(), rule, admin), "That search folder no longer exists.");
-		refused(() -> admins.changeRule(mine.getId(), new SearchFolderRule(0L, 0, false, Kind.ALL, null, null), admin),
+		refused(() -> admins.changeRule(mine.getId(), new SearchFolderRule(0L, 0, false, Kind.ALL, null, null, List.of()), admin),
 				"A search folder's window must be at least 1 day.");
 		assertNull(admins.rule(letters.getId()));
 

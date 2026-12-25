@@ -68,7 +68,7 @@ public class TemplateAdminTest extends AbstractRulesTestCase {
 		setAcl(template, ace(lawyers, Permission.READ, Permission.WRITE), ace(readers, Permission.READ));
 		letters = fx.folder(reload(template), "Letters");
 		mine = fx.searchFolder(reload(template), "Mine");
-		SearchFolderRuleDAO.get().save(new SearchFolderRule(mine.getId(), 7, true, Kind.EMAILS, "Docs", null));
+		SearchFolderRuleDAO.get().save(new SearchFolderRule(mine.getId(), 7, true, Kind.EMAILS, "Docs", null, List.of()));
 		privileged = fx.folder(reload(template), "Privileged");
 		setAcl(privileged, ace(lawyers, Permission.READ));
 	}
@@ -142,7 +142,7 @@ public class TemplateAdminTest extends AbstractRulesTestCase {
 		assertEquals("Memos", folderDao.findById(copyLetters, true).getValue(HealdanConstants.ATTR_DOCCLASS));
 		assertEquals(com.logicaldoc.healdan.profile.ProfileView.Source.LOCAL,
 				WorkspaceAdmin.get().properties(copyLetters).get(0).source());
-		assertEquals(new SearchFolderRule(copyMine, 7, true, Kind.EMAILS, "Docs", null),
+		assertEquals(new SearchFolderRule(copyMine, 7, true, Kind.EMAILS, "Docs", null, List.of()),
 				SearchFolderRuleDAO.get().find(copyMine).orElseThrow());
 		assertEquals(4, admins.info(id).folders());
 		// Standard is as it was

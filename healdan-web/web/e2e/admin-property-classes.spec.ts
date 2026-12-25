@@ -17,16 +17,21 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, call,
 // ticked, narrows by it and keeps it across a reload (property search filters spec, section 6). Another search shows the
 // Text property as a column with no Class ticked, sorts by it both ways and keeps both across a reload, with the cell blank
 // and last for a document of the other Class whose value is hidden, and Recent Documents shows and sorts by it too (property
-// columns in mixed lists spec, section 6). The admin then ticks the other Class in place of the first, which says what it
-// hides; the details show the value no more, the property can't be removed, and Clear Hidden Values… removes the value,
-// after which it can be.
+// columns in mixed lists spec, section 6). The admin then makes a search folder in the run's folder on the matter's
+// Workspace tab, At Any Time, by the first Class and one option of the List property, added again (search folder property
+// rules spec, sections 4 to 6). webuser opens it and finds the one document that meets the rule: not one of another option,
+// one with no value, or one of the other Class whose same value is hidden. While it's there, unticking the first Class from
+// the List property is refused, and the refusal names it. Last, the admin ticks the other Class in place of the first for
+// the Text property, which says what it hides; the details show the value no more, the property can't be removed, and Clear
+// Hidden Values… removes the value, after which it can be.
 //
 // It must leave alone the stack's own Classes, the Default Class among them, and every property but its own: each applies
 // only to the run's two Classes, so no other spec's form shows it. Its names are the run's own, one set per browser per
 // run, and its folder is in the shared E2E folder in matter 1.1. At the end the properties, the documents and the Classes
 // are removed, and afterAll does the same whatever the run got to, with the folder, whose own Class goes first, each step on
 // its own, and throws the first failure. A test can't destroy a document, so its Class is taken off it before it's deleted,
-// which frees the Class.
+// which frees the Class. Nor can it destroy the search folder, whose rule counts in the Trash too, so the rule is emptied
+// before the folder is deleted, which frees the property and the Class.
 // A run that's killed rather than one that fails leaves its Classes, its properties and its folder on the stack.
 test.describe.configure({ mode: 'serial' })
 
@@ -40,14 +45,16 @@ const CALDER = 'Calder Freight'
 const STANDARD = ['title', 'docNumber', 'version', 'author', 'edited']
 
 /** This run's names, made in beforeAll */
-let names = { invoices: '', manuals: '', property: '', supplier: '', folder: '', file: '', second: '', freight: '', manual: '', word: '', listed: '' }
+let names = { invoices: '', manuals: '', property: '', supplier: '', folder: '', file: '', second: '', freight: '', manual: '', word: '', listed: '', searchFolder: '' }
 
 let api: APIRequestContext | undefined
 let token = ''
 /** The run's folder, in the shared E2E folder */
 let folderId = 0
-/** What the run made, as far as it got: the Classes added, the properties' internal names, the document's doc # and the folder's Class */
-const made = { classes: [] as string[], property: '', supplier: '', docNumber: 0, folderClass: false }
+/** Matter 1.1's own folder, which the run's is in */
+let matterFolder = 0
+/** What the run made, as far as it got: the Classes added, the properties' internal names, the document's doc #, the folder's Class and the search folder */
+const made = { classes: [] as string[], property: '', supplier: '', docNumber: 0, folderClass: false, searchFolder: 0 }
 let adminContext: BrowserContext | undefined
 let admin: Page
 let signedIn = false
@@ -61,7 +68,7 @@ const whole = (text: string) => new RegExp(`^${escape(text).source}$`)
 const said = (page: Page, text: string) => page.getByRole('region', { name: 'Notifications' }).getByRole('status').filter({ hasText: whole(text) })
 
 /** The admin API, asked from the admin's page, so the browser sends it with the web session as the app does */
-const adminApi = <T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) => sessionApi<T>(admin, method, `/v1${path}`, body)
+const adminApi = <T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown) => sessionApi<T>(admin, method, `/v1${path}`, body)
 
 interface CustomProperty {
   name: string
@@ -110,14 +117,14 @@ async function saveAs(details: Locator, docClass: string) {
   await expect(definition(details, docClass)).toBeVisible()
 }
 
-/** Custom Properties, freshly loaded, and the run's property's row */
-async function openCustom(): Promise<Locator> {
+/** Custom Properties, freshly loaded, and the run's property's row, or another's by its label */
+async function openCustom(label = names.property): Promise<Locator> {
   await admin.goto('/admin/settings/properties?tab=custom')
   await expect(main(admin).getByRole('heading', { level: 1, name: 'Properties' })).toBeVisible()
   return main(admin)
     .getByRole('table', { name: 'Custom Properties' })
     .getByRole('row')
-    .filter({ has: admin.getByRole('cell', { name: names.property, exact: true }) })
+    .filter({ has: admin.getByRole('cell', { name: label, exact: true }) })
 }
 
 const grid = (page: Page) => main(page).getByRole('grid')
@@ -194,6 +201,27 @@ async function removeProperty(which: 'property' | 'supplier') {
   made[which] = ''
 }
 
+/** The run's search folder as webuser finds it in the run's folder, by its name, or 0 when it isn't there */
+async function searchFolderId(): Promise<number> {
+  const inside = await call<{ items: { id: number; name: string; kind: string }[] }>(api!.get(`/api/v1/folders/${folderId}/children?type=folder&limit=200`, authorized(token)), `the folders of ${names.folder}`)
+  return inside.items.find((one) => one.kind === 'searchFolder' && one.name === names.searchFolder)?.id ?? 0
+}
+
+/** The search folder's rule naming nothing, then the folder deleted and removed from the admin's Trash; one gone already is fine */
+async function dropSearchFolder() {
+  if (!made.searchFolder) return
+  const rule = { days: 30, onlyMine: false, kind: 'all', docClass: null, docSubclass: null, conditions: [] }
+  const changed = await adminApi('PATCH', `/admin/search-folders/${made.searchFolder}`, { rule })
+  expect([200, 404], `the search folder's rule naming nothing: HTTP ${changed.status}`).toContain(changed.status)
+  const deleted = await adminApi<{ trashItemId: number }>('DELETE', `/admin/folders/${made.searchFolder}`)
+  expect([200, 404], `deleting the search folder: HTTP ${deleted.status}`).toContain(deleted.status)
+  if (deleted.status === 200) {
+    const removed = await adminApi('DELETE', `/trash/${deleted.body!.trashItemId}`)
+    expect([204, 404], `removing the search folder from the Trash: HTTP ${removed.status}`).toContain(removed.status)
+  }
+  made.searchFolder = 0
+}
+
 async function removeClass(docClass: string) {
   const answer = await adminApi('DELETE', `/admin/properties/classes?class=${encodeURIComponent(docClass)}`)
   expect([200, 404], `removing ${docClass}: HTTP ${answer.status}`).toContain(answer.status)
@@ -220,10 +248,12 @@ test.beforeAll(async ({ browser, playwright }, testInfo) => {
     word: `pcs${stamp}`,
     // Another, for the search whose columns are looked at
     listed: `pcl${stamp}`,
+    searchFolder: `From Northgate ${tag}`,
   }
   api = await apiContext(playwright.request, testInfo.project.use.baseURL)
   token = await deviceToken(api, `property-classes-${run}`)
-  const { documents } = await matterFolders(api, token)
+  const { matter, documents } = await matterFolders(api, token)
+  matterFolder = matter
   const e2e = await specsFolder(api, token, documents)
   folderId = (await call<{ id: number }>(api.post('/api/v1/folders', { ...authorized(token), data: { parentId: e2e, name: names.folder } }), `making ${names.folder}`)).id
   adminContext = await browser.newContext(testInfo.project.use)
@@ -248,6 +278,15 @@ test.afterAll(async () => {
       await attempt(async () => {
         made[which] = (await stored(names[which]))?.name ?? ''
       })
+  // The search folder first, as its rule holds the List property and the Class; by its name, as a create that failed after
+  // the server's write leaves none in `made`
+  if (signedIn && api && token && folderId) {
+    if (!made.searchFolder)
+      await attempt(async () => {
+        made.searchFolder = await searchFolderId()
+      })
+    await attempt(dropSearchFolder)
+  }
   // Before the documents, which would inherit it once their own is taken off
   if (signedIn && made.folderClass) await attempt(() => setFolderClass(null))
   if (api && token && folderId) await attempt(dropDocuments)
@@ -786,6 +825,107 @@ test("a search shows a Class's property as a column, sorts by it, leaves another
     // Its value while its Class has the property: a hidden one isn't cleared by an empty value
     await patchProperties(filed.guide, { docclass: names.invoices })
     for (const docNumber of Object.values(filed)) await dropDocument(docNumber)
+    expect(await stored()).toMatchObject({ classes: [names.invoices], heldByClass: { [names.invoices]: 1 }, hiddenClearable: 0 })
+  })
+})
+
+test("a search folder with a condition and no window lists what meets it, and its property can't lose its Class", async () => {
+  expect(made.docNumber, 'the document filed before').toBeGreaterThan(0)
+  const others = { second: 0, freight: 0, manual: 0 }
+  // The matter's own folder, by whose name the refusal says where the search folder is
+  const own = await call<{ name: string; matter: { id: number } }>(api!.get(`/api/v1/folders/${matterFolder}`, authorized(token)), "matter 1.1's own folder")
+
+  await test.step('a List property of the Class, one document that has the option, and three that a rule by it leaves out', async () => {
+    const added = await adminApi('POST', '/admin/properties/custom', { label: names.supplier, kind: 'LIST', choices: [NORTHGATE, CALDER], classes: [names.invoices] })
+    expect(added.status, `adding ${names.supplier}`).toBe(200)
+    made.supplier = (await stored(names.supplier))!.name
+    const file = (name: string, supplier: string) =>
+      fileDocument(api!, token, folderId, name, 'text/plain', Buffer.from(`Another document of the run's own, ${name}`), { docclass: names.invoices, [made.supplier]: supplier })
+    others.second = await file(names.second, NORTHGATE)
+    others.freight = await file(names.freight, CALDER)
+    // The same option, which its new Class hides; the first document, of the first Class, has no value of the property
+    others.manual = await file(names.manual, NORTHGATE)
+    await patchProperties(others.manual, { docclass: names.manuals })
+  })
+
+  const chosen = main(admin).getByRole('region', { name: 'Chosen Folder' })
+  /** The condition's row in the rule's form, wherever the form is drawn */
+  const condition = (form: Locator) => form.getByRole('group', { name: `${names.supplier} Condition`, exact: true })
+
+  await test.step("the admin makes it on the matter's Workspace tab, At Any Time, by the Class and the option", async () => {
+    await admin.goto(`/admin/matters/${own.matter.id}?tab=workspace`)
+    await main(admin)
+      .getByRole('treegrid')
+      .getByRole('row', { name: whole(names.folder) })
+      .click()
+    await expect(chosen.getByRole('heading', { level: 2, name: names.folder, exact: true })).toBeVisible()
+    await main(admin).getByRole('button', { name: 'New Search Folder', exact: true }).click()
+    const dialog = admin.getByRole('dialog', { name: `New Search Folder in ${names.folder}` })
+    await dialog.getByRole('textbox', { name: 'Name' }).fill(names.searchFolder)
+    // A radio and a checkbox are hidden under their labels, as a person would click the words
+    const changed = dialog.getByRole('radiogroup', { name: 'Changed', exact: true })
+    await expect(changed.getByRole('radio', { name: 'Within a Number of Days' })).toBeChecked()
+    await changed.getByText('At Any Time', { exact: true }).click()
+    await expect(changed.getByRole('radio', { name: 'At Any Time' })).toBeChecked()
+    await expect(dialog.getByRole('textbox', { name: 'Changed Within (Days)' })).toHaveCount(0)
+    await dialog.getByRole('combobox', { name: 'Class', exact: true }).selectOption({ label: names.invoices })
+    // Offered only once the rule has the property's Class
+    await dialog.getByRole('combobox', { name: 'Add a Condition' }).selectOption({ label: names.supplier })
+    const create = dialog.getByRole('button', { name: 'Create', exact: true })
+    // A condition that asks for nothing yet holds the button back
+    await expect(create).toBeDisabled()
+    await condition(dialog).getByText(NORTHGATE, { exact: true }).click()
+    await expect(condition(dialog).getByRole('checkbox', { name: NORTHGATE, exact: true })).toBeChecked()
+    await create.click()
+    await expect(dialog).toBeHidden()
+    await expect(said(admin, `Created ${names.searchFolder}`)).toBeVisible()
+    made.searchFolder = await searchFolderId()
+    expect(made.searchFolder, "the search folder is in the run's folder").toBeGreaterThan(0)
+  })
+
+  await test.step('it is chosen, with its rule as made', async () => {
+    await expect(chosen.getByRole('heading', { level: 2, name: names.searchFolder, exact: true })).toBeVisible()
+    const rule = chosen.getByRole('region', { name: 'Rule', exact: true })
+    await expect(rule.getByRole('radio', { name: 'At Any Time' })).toBeChecked()
+    await expect(condition(rule).getByRole('checkbox', { name: NORTHGATE, exact: true })).toBeChecked()
+    await expect(condition(rule).getByRole('checkbox', { name: CALDER, exact: true })).not.toBeChecked()
+    const answer = await adminApi<{ rule: unknown }>('GET', `/admin/search-folders/${made.searchFolder}`)
+    expect(answer.body?.rule).toMatchObject({ days: null, docClass: names.invoices, conditions: [{ property: `p.${made.supplier}`, values: [NORTHGATE] }] })
+  })
+
+  await test.step('webuser opens it and sees the document that meets the rule, and none of the others', async () => {
+    await user.goto(`/app/folders/${made.searchFolder}`)
+    await expect(main(user).getByRole('heading', { level: 1, name: names.searchFolder })).toBeVisible()
+    await expect.poll(async () => (await grid(user).getByRole('rowheader').allInnerTexts()).map((name) => name.trim())).toEqual([names.second])
+    await expect(main(user).getByText('1 document', { exact: true })).toBeVisible()
+  })
+
+  await test.step('the Class unticked from the property is refused, and the refusal names the search folder', async () => {
+    const row = await openCustom(names.supplier)
+    await row.getByRole('button', { name: `Edit ${names.supplier}`, exact: true }).click()
+    const edit = admin.getByRole('dialog', { name: `Edit ${names.supplier}` })
+    const classes = edit.getByRole('group', { name: 'Classes' })
+    // Another Class in its place, as a property has at least one
+    await classes.getByText(names.manuals, { exact: true }).click()
+    await expect(classes.getByRole('checkbox', { name: names.manuals })).toBeChecked()
+    await classes.getByText(names.invoices, { exact: true }).click()
+    await expect(classes.getByRole('checkbox', { name: names.invoices })).not.toBeChecked()
+    await edit.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(edit.getByRole('alert')).toHaveText(
+      `The rules of search folders name ${names.supplier} where it would stop applying, so nothing was saved: 1 search folder. Search folders whose rules name it: ${names.searchFolder} (${own.name}).`,
+    )
+    await edit.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(edit).toBeHidden()
+    expect(await stored(names.supplier)).toMatchObject({ classes: [names.invoices] })
+  })
+
+  await test.step('the search folder, the documents and the List property gone again', async () => {
+    await dropSearchFolder()
+    // Its value while its Class has the property: a hidden one isn't cleared by an empty value
+    await patchProperties(others.manual, { docclass: names.invoices })
+    for (const docNumber of Object.values(others)) await dropDocument(docNumber)
+    await removeProperty('supplier')
+    expect(await stored(names.supplier)).toBeUndefined()
     expect(await stored()).toMatchObject({ classes: [names.invoices], heldByClass: { [names.invoices]: 1 }, hiddenClearable: 0 })
   })
 })

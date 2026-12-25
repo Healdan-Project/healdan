@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useEffect, useEffectEvent, useState } from 'react'
-import { TYPING_DELAY_MS } from '@healdan/shell'
-import { isFilterNumber, isReversedNumbers, offeredFilters, type PropertyColumn, type PropertyFilterValue } from './propertyFilters'
+import { numberProblems, TYPING_DELAY_MS, ungrouped, type NumberProblems, type PropertyColumn, type PropertyFilterValue } from '@healdan/shell'
+import { offeredFilters } from './propertyFilters'
 
 /** What a Text's or a Number's fields hold, as typed */
 export interface TypedDraft {
@@ -12,26 +12,12 @@ export interface TypedDraft {
   max?: string
 }
 
-export interface TypedProblems {
-  min?: 'invalid'
-  max?: 'invalid' | 'reversed'
-}
-
 const keyOf = ({ text, min, max }: TypedDraft) => JSON.stringify([text ?? '', min ?? '', max ?? ''])
 
 // A number may be typed as the closed row shows it, 2,000, which the API doesn't take
-const ungrouped = (number: string | undefined) => (number !== undefined && /^\s*-?\d{1,3}(?:,\d{3})+(?:\.\d*)?\s*$/.test(number) ? number.replaceAll(',', '') : number)
+const plain = ({ text, min, max }: TypedDraft): TypedDraft => ({ text, min: min && ungrouped(min), max: max && ungrouped(max) })
 
-const plain = ({ text, min, max }: TypedDraft): TypedDraft => ({ text, min: ungrouped(min), max: ungrouped(max) })
-
-function problemsOf(draft: TypedDraft): TypedProblems {
-  const { min = '', max = '' } = plain(draft)
-  const wrong = (number: string) => number.trim() !== '' && !isFilterNumber(number)
-  return {
-    min: wrong(min) ? 'invalid' : undefined,
-    max: wrong(max) ? 'invalid' : isReversedNumbers(min, max) ? 'reversed' : undefined,
-  }
-}
+const problemsOf = ({ min, max }: TypedDraft) => numberProblems(min, max)
 
 /**
  * A property's filter that is typed. What is typed shows as typed, and is sent once the typing pauses or at `apply`
@@ -91,6 +77,6 @@ export function useTypedFilter(column: PropertyColumn, value: PropertyFilterValu
 
   // Shown only once the typing has paused on it, and gone as soon as it's put right
   const [now, then] = [problemsOf(draft), problemsOf(judged)]
-  const problems: TypedProblems = { min: now.min && then.min, max: then.max && now.max }
+  const problems: NumberProblems = { min: now.min && then.min, max: then.max && now.max }
   return { draft, type: setDraft, apply, problems }
 }

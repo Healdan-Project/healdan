@@ -3,8 +3,9 @@
 
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
+import { isDay, type PropertyColumn, type PropertyFilterValue } from '@healdan/shell'
 import { scopeOf } from '../search/scopes'
-import { isDay, offeredFilters, propertyParams, readPropertyFilters, replaceProperties, type PropertyColumn, type PropertyFilterValue } from './propertyFilters'
+import { offeredFilters, propertyParams, readPropertyFilters, replaceProperties } from './propertyFilters'
 
 /** The file kinds the API's `type` takes (not `folder`, which lists subfolders alone). */
 export const fileTypes = ['word', 'excel', 'powerpoint', 'pdf', 'email', 'opendocument', 'picture', 'other'] as const

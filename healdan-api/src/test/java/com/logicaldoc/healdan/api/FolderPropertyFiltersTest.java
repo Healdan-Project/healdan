@@ -268,7 +268,7 @@ public class FolderPropertyFiltersTest extends ApiTestCase {
 	public void testASearchFolderIgnoresThemAll() throws Exception {
 		Folder search = fx.searchFolder(workspace, "Recent");
 		SearchFolderRuleDAO.get()
-				.save(new SearchFolderRule(search.getId(), 7, false, SearchFolderRule.Kind.ALL, null, null));
+				.save(new SearchFolderRule(search.getId(), 7, false, SearchFolderRule.Kind.ALL, null, null, List.of()));
 		JsonNode usual = page(search, "limit=50");
 		assertEquals(4, usual.path("total").asInt());
 

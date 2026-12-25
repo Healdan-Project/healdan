@@ -20,8 +20,11 @@ import {
   personRow,
   problem,
   restoredFolder,
+  ruleColumns,
+  ruleRoutes,
   searchFolders,
   tom,
+  userList,
   workspaceRoutes,
   wsPartners,
   type FakeApi,
@@ -70,6 +73,8 @@ const putsTo = (api: FakeApi, id: number) => api.callsTo(`PUT /v1/admin/folders/
 
 /** A toast, by its message: an alert dialog of the toast region */
 const toastOf = async (text: string) => (await screen.findByText(text)).closest('[role="alertdialog"]') as HTMLElement
+
+const isDisabled = (element: Element) => element.matches(':disabled')
 
 /** Presses Tab until the element has the focus, as a person with no mouse would, 40 presses at most */
 async function tabTo(element: Element) {
@@ -749,13 +754,292 @@ describe("A search folder's rule", () => {
     await userEvent.click(within(rule).getByRole('button', { name: 'Save Rule' }))
     await waitFor(() =>
       expect(api.callsTo('PATCH /v1/admin/search-folders/119').map((call) => call.body)).toEqual([
-        { rule: { days: 7, onlyMine: true, kind: 'all', docClass: 'Evidence', docSubclass: 'Witness Statements' } },
+        { rule: { days: 7, onlyMine: true, kind: 'all', docClass: 'Evidence', docSubclass: 'Witness Statements', conditions: [] } },
       ]),
     )
   })
 
+  describe('with conditions on properties', () => {
+    const PATCH = 'PATCH /v1/admin/search-folders/119'
+    const status: A['SearchFolderCondition'] = { property: 'p.status', label: 'Status', type: 'string', list: true, values: ['Late', 'Open'], none: true }
+    const reference: A['SearchFolderCondition'] = { property: 'p.reference', label: 'Reference', type: 'string', list: false, text: 'north' }
+    const exhibit: A['SearchFolderCondition'] = { property: 'p.exhibit', label: 'Exhibit No', type: 'string', list: false, text: 'JS' }
+    const court: A['SearchFolderCondition'] = { property: 'p.court', label: 'Court', type: 'string', list: false, none: true }
+    const everyKind: A['SearchFolderCondition'][] = [
+      status,
+      reference,
+      { property: 'p.amountdue', label: 'Amount Due', type: 'decimal', list: false, min: '-0.5', max: '1250.5' },
+      { property: 'p.due', label: 'Due', type: 'date', list: false, from: '2026-01-01', to: '2026-01-31' },
+      { property: 'p.paid', label: 'Paid', type: 'boolean', list: false, values: ['no'] },
+      { property: 'p.approver', label: 'Approver', type: 'user', list: false, values: ['alee', 'gone'], people: [{ username: 'alee', displayName: 'Ann Lee' }, { username: 'gone', displayName: 'gone' }] },
+    ]
+    const ruleWith = (over: Partial<A['SearchFolderRule']>): A['SearchFolderRule'] => ({ days: null, onlyMine: false, kind: 'all', docClass: null, docSubclass: null, conditions: [], ...over })
+
+    async function openRule(stored: A['SearchFolderRule'], routes: Routes = {}, classLabel = 'Evidence') {
+      const answer: A['SearchFolder'] = { id: 119, name: 'My Recent Docs Here', rule: stored }
+      const rendered = await openWorkspace({ ...ruleRoutes(), 'GET /v1/admin/search-folders/119': answer, [PATCH]: answer, ...routes })
+      await choose('My Recent Docs Here')
+      const rule = await within(panel()).findByRole('region', { name: 'Rule' })
+      await within(rule).findByRole('option', { name: classLabel })
+      const save = within(rule).getByRole('button', { name: 'Save Rule' })
+      const sent = () => rendered.api.callsTo(PATCH).map((call) => (call.body as A['SearchFolderChange']).rule)
+      const condition = (label: string) => within(rule).getByRole('group', { name: `${label} Condition` })
+      return { ...rendered, rule, save, sent, condition }
+    }
+
+    it('draws what the server gave, people by name, and sends each form as the route takes it', async () => {
+      const { rule, save, sent, condition, view } = await openRule(ruleWith({ conditions: everyKind }))
+      expect((within(rule).getByRole('radio', { name: 'At Any Time' }) as HTMLInputElement).checked).toBe(true)
+      const ticks = within(condition('Status')).getAllByRole('checkbox') as HTMLInputElement[]
+      expect(ticks.map((box) => [box.closest('label')!.textContent, box.checked])).toEqual([['Late', true], ['Open', true], ['Paid', false], ['None', true]])
+      expect((within(condition('Reference')).getByRole('textbox') as HTMLInputElement).value).toBe('north')
+      expect((within(condition('Amount Due')).getByRole('textbox', { name: 'At Most' }) as HTMLInputElement).value).toBe('1250.5')
+      expect(within(condition('Due')).getByRole('group', { name: 'From' }).textContent).toContain('2026')
+      expect((within(condition('Paid')).getByRole('checkbox', { name: 'No' }) as HTMLInputElement).checked).toBe(true)
+      // One removed since is still there, by username, and can be taken off
+      expect(within(within(condition('Approver')).getByRole('list')).getAllByRole('listitem').map((one) => one.textContent)).toEqual(['Ann Lee', 'gone'])
+      await expectNoAxeViolations(view.container)
+      expect(isDisabled(save)).toBe(true)
+
+      await userEvent.click(within(condition('Approver')).getByRole('button', { name: 'Remove gone' }))
+      await userEvent.click(save)
+      await waitFor(() =>
+        expect(sent()).toEqual([
+          {
+            days: null,
+            onlyMine: false,
+            kind: 'all',
+            docClass: null,
+            docSubclass: null,
+            conditions: [
+              { property: 'p.status', values: ['Late', 'Open'], none: true },
+              { property: 'p.reference', text: 'north' },
+              { property: 'p.amountdue', min: '-0.5', max: '1250.5' },
+              { property: 'p.due', from: '2026-01-01', to: '2026-01-31' },
+              { property: 'p.paid', values: ['no'] },
+              { property: 'p.approver', values: ['alee'] },
+            ],
+          },
+        ]),
+      )
+    })
+
+    it('draws the days as saved, not one left unfinished under Has No Value', async () => {
+      const due: A['SearchFolderCondition'] = { property: 'p.due', label: 'Due', type: 'date', list: false, to: '2026-03-31' }
+      const saved = { id: 119, name: 'My Recent Docs Here', rule: ruleWith({ conditions: [{ property: 'p.due', label: 'Due', type: 'date', list: false, none: true }] }) }
+      const { save, condition } = await openRule(ruleWith({ conditions: [due] }), { [PATCH]: saved })
+      const from = () => within(within(condition('Due')).getByRole('group', { name: /^From/ }))
+      await userEvent.click(from().getByRole('spinbutton', { name: /month/i }))
+      await userEvent.keyboard('030126')
+      expect(isDisabled(save)).toBe(true)
+      await userEvent.click(within(condition('Due')).getByRole('checkbox', { name: 'Has No Value' }))
+      await userEvent.click(save)
+      await waitFor(() => expect(from().getByRole('spinbutton', { name: /month/i }).textContent).toMatch(/mm/i))
+    })
+
+    it('takes a window or none, Only Changes by Whoever Opens It needing one', async () => {
+      const { rule, save, sent } = await openRule(ruleWith({ days: 14, onlyMine: true }))
+      const mine = () => within(rule).getByRole('checkbox', { name: 'Only Changes by Whoever Opens It' }) as HTMLInputElement
+      expect(within(rule).getByText(/changed within the window/)).toBeTruthy()
+      expect(mine().checked).toBe(true)
+      await userEvent.click(within(rule).getByRole('radio', { name: 'At Any Time' }))
+      expect(within(rule).queryByRole('textbox', { name: /Changed Within/ })).toBeNull()
+      expect(within(rule).getByText(/whenever they changed/)).toBeTruthy()
+      expect(mine().checked).toBe(false)
+      expect(mine().getAttribute('aria-disabled')).toBe('true')
+      await userEvent.click(mine())
+      expect(mine().checked).toBe(false)
+      // Put back as it was, there's nothing to save
+      await userEvent.click(within(rule).getByRole('radio', { name: 'Within a Number of Days' }))
+      expect(isDisabled(save)).toBe(true)
+      await userEvent.click(within(rule).getByRole('radio', { name: 'At Any Time' }))
+      await userEvent.click(save)
+      await waitFor(() => expect(sent()).toEqual([{ days: null, onlyMine: false, kind: 'all', docClass: null, docSubclass: null, conditions: [] }]))
+    })
+
+    it('needs the days once a rule with no window is given one', async () => {
+      const { rule, save, sent } = await openRule(ruleWith({}))
+      await userEvent.click(within(rule).getByRole('radio', { name: 'Within a Number of Days' }))
+      expect(isDisabled(save)).toBe(true)
+      await userEvent.type(within(rule).getByRole('textbox', { name: /Changed Within/ }), '7')
+      await userEvent.click(save)
+      await waitFor(() => expect(sent()).toEqual([{ days: 7, onlyMine: false, kind: 'all', docClass: null, docSubclass: null, conditions: [] }]))
+    })
+
+    it("asks before a new Class drops the conditions on what it doesn't have: Cancel keeps the Class, Change Class drops them", async () => {
+      const { rule, save, sent } = await openRule(ruleWith({ docClass: 'Evidence', conditions: [exhibit, court, reference] }))
+      const docClass = () => within(rule).getByRole('combobox', { name: 'Class' }) as HTMLSelectElement
+      await userEvent.selectOptions(docClass(), 'Pleadings')
+      let question = await screen.findByRole('alertdialog', { name: 'Change the Class?' })
+      expect(within(question).getByText("Changing the Class removes the conditions on Exhibit No, which Pleadings doesn't have.")).toBeTruthy()
+      await userEvent.click(within(question).getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+      expect(docClass().value).toBe('Evidence')
+      expect(within(rule).getAllByRole('group', { name: / Condition$/ })).toHaveLength(3)
+      expect(isDisabled(save)).toBe(true)
+
+      await userEvent.selectOptions(docClass(), 'Correspondence')
+      question = await screen.findByRole('alertdialog', { name: 'Change the Class?' })
+      expect(within(question).getByText("Changing the Class removes the conditions on Exhibit No and Court, which Correspondence doesn't have.")).toBeTruthy()
+      await userEvent.click(within(question).getByRole('button', { name: 'Change Class' }))
+      await waitFor(() => expect(docClass().value).toBe('Correspondence'))
+      await userEvent.click(save)
+      await waitFor(() => expect(sent()).toEqual([{ days: null, onlyMine: false, kind: 'all', docClass: 'Correspondence', docSubclass: null, conditions: [{ property: 'p.reference', text: 'north' }] }]))
+    })
+
+    it('calls a Class by its label beside the conditions and in the question', async () => {
+      const labelled = classOptions.map((one) => ({ ...one, label: `${one.label} Papers` }))
+      const routes: Routes = { 'GET /v1/admin/folders/110/properties': folderProperties(110, { docclass: { options: labelled } }) }
+      const { rule } = await openRule(ruleWith({ docClass: 'Evidence', conditions: [exhibit] }), routes, 'Evidence Papers')
+      expect(within(rule).getByText(/those of Evidence Papers\./)).toBeTruthy()
+      await userEvent.selectOptions(within(rule).getByRole('combobox', { name: 'Class' }), 'Pleadings Papers')
+      const question = await screen.findByRole('alertdialog', { name: 'Change the Class?' })
+      expect(within(question).getByText("Changing the Class removes the conditions on Exhibit No, which Pleadings Papers doesn't have.")).toBeTruthy()
+    })
+
+    it('asks too when the Class is taken away, and not when every condition stays', async () => {
+      const { rule } = await openRule(ruleWith({ docClass: 'Evidence', conditions: [court] }))
+      const docClass = within(rule).getByRole('combobox', { name: 'Class' }) as HTMLSelectElement
+      await userEvent.selectOptions(docClass, 'Pleadings')
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+      expect(docClass.value).toBe('Pleadings')
+      await userEvent.selectOptions(docClass, '')
+      const question = await screen.findByRole('alertdialog', { name: 'Change the Class?' })
+      expect(within(question).getByText("Taking the Class away removes the conditions on Court, as a rule with no Class has only the properties of every Class.")).toBeTruthy()
+    })
+
+    it("shows the server's refusal of each condition beside it, what was typed kept, until that condition changes", async () => {
+      const { ApiError } = await import('@healdan/api')
+      const fields = [
+        { field: 'rule.conditions[0].values', code: 'not-an-option', detail: "Late isn't in Status's list any more. Choose another." },
+        { field: 'rule.conditions[1]', code: 'required', detail: 'Say what Reference has to be, or remove the condition.' },
+      ]
+      const { rule, save, condition } = await openRule(ruleWith({ conditions: [status, reference] }), { [PATCH]: new ApiError(422, 'validation', 'No.', { code: 'validation', fields }) })
+      await userEvent.type(within(condition('Reference')).getByRole('textbox'), 'gate')
+      await userEvent.click(save)
+      expect((await within(condition('Status')).findByRole('alert')).textContent).toBe(fields[0]!.detail)
+      expect(within(condition('Reference')).getByRole('alert').textContent).toBe(fields[1]!.detail)
+      // Each has its place, so nothing is said again above Save
+      expect(within(rule).getAllByRole('alert')).toHaveLength(2)
+      expect((within(condition('Reference')).getByRole('textbox') as HTMLInputElement).value).toBe('northgate')
+      await userEvent.click(within(condition('Status')).getByRole('checkbox', { name: 'Late' }))
+      expect(within(condition('Status')).queryByRole('alert')).toBeNull()
+      expect(within(condition('Reference')).getByRole('alert')).toBeTruthy()
+      // A condition is judged by the rule's Class, so another one takes what was said with it
+      await userEvent.selectOptions(within(rule).getByRole('combobox', { name: 'Class' }), 'Evidence')
+      expect(within(rule).queryByRole('alert')).toBeNull()
+    })
+
+    it('keeps a changed Class and what was typed when the server refuses a condition that stayed, and saves once it is mended', async () => {
+      const { ApiError } = await import('@healdan/api')
+      const detail = "Late isn't in Status's list any more. Choose another."
+      const refused = new ApiError(422, 'validation', 'No.', { code: 'validation', fields: [{ field: 'rule.conditions[1].values', code: 'not-an-option', detail }] })
+      const saved = ruleWith({ docClass: 'Correspondence', conditions: [{ ...reference, text: 'northgate' }, { ...status, values: ['Open'] }] })
+      let saves = 0
+      const { rule, save, sent, condition } = await openRule(ruleWith({ docClass: 'Evidence', conditions: [exhibit, reference, status] }), {
+        [PATCH]: () => (++saves === 1 ? refused : { id: 119, name: 'My Recent Docs Here', rule: saved }),
+      })
+      const docClass = () => (within(rule).getByRole('combobox', { name: 'Class' }) as HTMLSelectElement).value
+      await userEvent.type(within(condition('Reference')).getByRole('textbox'), 'gate')
+      await userEvent.selectOptions(within(rule).getByRole('combobox', { name: 'Class' }), 'Correspondence')
+      const question = await screen.findByRole('alertdialog', { name: 'Change the Class?' })
+      await userEvent.click(within(question).getByRole('button', { name: 'Change Class' }))
+      await waitFor(() => expect(within(rule).queryByRole('group', { name: 'Exhibit No Condition' })).toBeNull())
+      await userEvent.click(save)
+
+      // The second of the conditions as they were sent, the dropped one no longer among them
+      expect((await within(condition('Status')).findByRole('alert')).textContent).toBe(detail)
+      expect(within(rule).getAllByRole('alert')).toHaveLength(1)
+      expect(docClass()).toBe('Correspondence')
+      expect(within(rule).queryByRole('group', { name: 'Exhibit No Condition' })).toBeNull()
+      expect((within(condition('Reference')).getByRole('textbox') as HTMLInputElement).value).toBe('northgate')
+      expect((within(condition('Status')).getByRole('checkbox', { name: 'Late' }) as HTMLInputElement).checked).toBe(true)
+
+      await userEvent.click(within(condition('Status')).getByRole('checkbox', { name: 'Late' }))
+      expect(within(rule).queryByRole('alert')).toBeNull()
+      await userEvent.click(save)
+      await waitFor(() => expect(sent()).toHaveLength(2))
+      const text = { property: 'p.reference', text: 'northgate' }
+      expect(sent().map((one) => [one.docClass, one.conditions])).toEqual([
+        ['Correspondence', [text, { property: 'p.status', values: ['Late', 'Open'], none: true }]],
+        ['Correspondence', [text, { property: 'p.status', values: ['Open'], none: true }]],
+      ])
+      await waitFor(() => expect(isDisabled(save)).toBe(true))
+    })
+
+    it('says a refusal that names no condition above Save, as before', async () => {
+      const { rule, save, condition } = await openRule(ruleWith({ conditions: [reference] }), { [PATCH]: problem(409, 'refused', 'The rule was refused, for a reason.') })
+      await userEvent.type(within(condition('Reference')).getByRole('textbox'), 'gate')
+      await userEvent.click(save)
+      expect((await within(rule).findByRole('alert')).textContent).toBe('The rule was refused, for a reason.')
+      expect(within(condition('Reference')).queryByRole('alert')).toBeNull()
+      expect((within(condition('Reference')).getByRole('textbox') as HTMLInputElement).value).toBe('northgate')
+    })
+
+    it("keeps the rest of the form when the properties can't be read, with Try Again", async () => {
+      let down = true
+      const { rule, save, sent } = await openRule(ruleWith({ conditions: [reference] }), { 'GET /v1/properties/columns': () => (down ? problem(500, 'server-error') : { columns: ruleColumns, limited: false }) })
+      const again = await within(rule).findByRole('button', { name: 'Try Again' })
+      expect(within(rule).queryByRole('combobox', { name: 'Add a Condition' })).toBeNull()
+      await userEvent.selectOptions(within(rule).getByRole('combobox', { name: 'Kind' }), 'emails')
+      await userEvent.click(save)
+      await waitFor(() => expect(sent()[0]!.conditions).toEqual([{ property: 'p.reference', text: 'north' }]))
+      down = false
+      await userEvent.click(again)
+      expect(await within(rule).findByRole('combobox', { name: 'Add a Condition' })).toBeTruthy()
+    })
+  })
+
+  it('gives a new search folder conditions, the server naming one beside it', async () => {
+    const { ApiError } = await import('@healdan/api')
+    const POST = 'POST /v1/admin/folders/115/search-folders'
+    const refused = new ApiError(422, 'validation', 'No.', { code: 'validation', fields: [{ field: 'rule.conditions[0].values', code: 'not-an-option', detail: "Open isn't in Status's list any more. Choose another." }] })
+    const { api } = await openWorkspace({ ...ruleRoutes(), [POST]: refused })
+    await choose('Privileged')
+    await userEvent.click(within(main()).getByRole('button', { name: 'New Search Folder' }))
+    const dialog = await screen.findByRole('dialog', { name: 'New Search Folder in Privileged' })
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /Name/ }), 'Open Items')
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'At Any Time' }))
+    await userEvent.selectOptions(await within(dialog).findByRole('combobox', { name: 'Add a Condition' }), 'Status')
+    const create = within(dialog).getByRole('button', { name: 'Create' })
+    expect(isDisabled(create)).toBe(true)
+    const row = within(dialog).getByRole('group', { name: 'Status Condition' })
+    await userEvent.click(within(row).getByRole('checkbox', { name: 'Open' }))
+    await expectNoAxeViolations(dialog)
+    await userEvent.click(create)
+    await waitFor(() =>
+      expect(api.callsTo(POST).map((call) => call.body)).toEqual([
+        { name: 'Open Items', rule: { days: null, onlyMine: false, kind: 'all', docClass: null, docSubclass: null, conditions: [{ property: 'p.status', values: ['Open'] }] } },
+      ]),
+    )
+    expect((await within(row).findByRole('alert')).textContent).toBe("Open isn't in Status's list any more. Choose another.")
+    expect(within(dialog).getAllByRole('alert')).toHaveLength(1)
+    expect((within(row).getByRole('checkbox', { name: 'Open' }) as HTMLInputElement).checked).toBe(true)
+  })
+
+  it("keeps the focus among a condition's people in the dialog, which holds it", async () => {
+    await openWorkspace({ ...ruleRoutes(), 'GET /v1/admin/users': ({ query }: { query?: Record<string, unknown> }) => userList(query) })
+    await choose('Privileged')
+    await userEvent.click(within(main()).getByRole('button', { name: 'New Search Folder' }))
+    const dialog = await screen.findByRole('dialog', { name: 'New Search Folder in Privileged' })
+    await userEvent.selectOptions(await within(dialog).findByRole('combobox', { name: 'Add a Condition' }), 'Approver')
+    const approver = within(within(dialog).getByRole('group', { name: 'Approver Condition' }))
+    const box = () => approver.getByRole('combobox', { name: 'Add a Person' })
+    // What holds the focus in a dialog may act a frame later
+    const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+    await settle()
+    expect(document.activeElement).toBe(box())
+    await userEvent.keyboard('hel')
+    await userEvent.click(await screen.findByRole('option', { name: /Helen Ashcombe/ }))
+    await settle()
+    expect(document.activeElement).toBe(box())
+    await userEvent.click(approver.getByRole('button', { name: 'Remove Helen Ashcombe' }))
+    await settle()
+    expect(document.activeElement).toBe(box())
+  })
+
   it('makes a search folder in the folder chosen, its name checked as a folder’s is', async () => {
-    const { api } = await openWorkspace({ 'POST /v1/admin/folders/115/search-folders': { id: 130, name: 'Advice Emails', rule: { days: 30, onlyMine: false, kind: 'emails', docClass: null, docSubclass: null } } })
+    const { api } = await openWorkspace({ 'POST /v1/admin/folders/115/search-folders': { id: 130, name: 'Advice Emails', rule: { days: 30, onlyMine: false, kind: 'emails', docClass: null, docSubclass: null, conditions: [] } } })
     await choose('Privileged')
     await userEvent.click(within(main()).getByRole('button', { name: 'New Search Folder' }))
     const dialog = await screen.findByRole('dialog', { name: 'New Search Folder in Privileged' })
@@ -768,7 +1052,7 @@ describe("A search folder's rule", () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create' }))
     await waitFor(() =>
       expect(api.callsTo('POST /v1/admin/folders/115/search-folders').map((call) => call.body)).toEqual([
-        { name: 'Advice Emails', rule: { days: 30, onlyMine: false, kind: 'emails', docClass: null, docSubclass: null } },
+        { name: 'Advice Emails', rule: { days: 30, onlyMine: false, kind: 'emails', docClass: null, docSubclass: null, conditions: [] } },
       ]),
     )
   })
@@ -949,8 +1233,6 @@ describe("The Workspace Editor keeps what's being edited", () => {
     expect(level('Everyone')).toBe('Read Only')
   })
 })
-
-const isDisabled = (element: Element) => element.matches(':disabled')
 
 describe('The Workspace Editor holds what it saves', () => {
   it('holds who can use the folder while its save is on its way, so nothing changed meanwhile is lost under Saved', async () => {

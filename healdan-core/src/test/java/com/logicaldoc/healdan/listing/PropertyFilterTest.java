@@ -209,6 +209,37 @@ public class PropertyFilterTest extends AbstractRulesTestCase {
 		assertKept(List.of(), ticked(colour, "Red"));
 	}
 
+	/** The three kinds that a text or a range filters, over the listing's one join of the Class */
+	@Test
+	public void testAHiddenTextNumberOrDateNeverMatches() throws Exception {
+		PropertyColumn reference = property("Reference", PropertyKind.TEXT, null);
+		PropertyColumn amount = property("Amount", PropertyKind.NUMBER, null);
+		PropertyColumn due = property("Due", PropertyKind.DATE, null);
+		for (PropertyColumn property : List.of(reference, amount, due))
+			PropertyScope.get().set(property.name(), List.of("Invoice"));
+		docClass(d2, "Letter");
+		for (long id : List.of(d1, d2)) {
+			string(id, reference, "Northgate");
+			value(id, amount, "ld_doublevalue", 5d);
+			date(id, due, "2026-03-01T00:00:00Z");
+		}
+		PropertyFilter text = PropertyFilter.text(reference, "north");
+		PropertyFilter number = numbers(amount, "1", null);
+		PropertyFilter days = PropertyFilter.days(due, LocalDate.of(2026, 3, 1), null);
+
+		assertKept(List.of(d1), text);
+		assertKept(List.of(d1), number);
+		assertKept(List.of(d1), days);
+		assertKept(List.of(d1), text, number, days);
+		// With the Class's own filter, which reads the same row
+		assertEquals(List.of(d1),
+				page(query(text, number, days).withClasses(Set.of("Invoice", "Letter"))).docIds());
+		// Shown again once it's the letter's too
+		PropertyScope.get().set(amount.name(), List.of("Invoice", "Letter"));
+		assertKept(List.of(d1, d2), number);
+		assertKept(List.of(d1), number, text);
+	}
+
 	@Test
 	public void testTwoLimitedPropertiesKeepTheirOwnClasses() throws Exception {
 		PropertyColumn supplier = property("Supplier", PropertyKind.LIST, List.of("Red"));

@@ -652,6 +652,48 @@ describe('FolderView', () => {
     for (const header of within(list()).getAllByRole('columnheader')) expect(header.getAttribute('aria-sort')).not.toBe('ascending')
   })
 
+  describe("a search folder's count", () => {
+    const finder = folder({ id: 112, name: 'Open Invoices', kind: 'searchFolder', path: [store, workspace, { id: 112, name: 'Open Invoices', kind: 'searchFolder' }] })
+    const lists = 'GET /v1/folders/112/children'
+    const count = () => within(within(main()).getByRole('toolbar')).getByRole('status').textContent
+
+    it('says the list is the newest of more when the answer says there are more', async () => {
+      await renderApp('/folders/112', routes({ 'GET /v1/folders/112': finder, [lists]: children(seven, { total: 1000, documents: 1000, more: true }) }))
+      await findRow(/Letter from Dunmere Pryce/)
+      expect(count()).toBe('The newest 1,000 of more')
+    })
+
+    it('says how many there are when the answer has them all', async () => {
+      await renderApp('/folders/112', routes({ 'GET /v1/folders/112': finder, [lists]: children(seven, { total: 1000, documents: 1000 }) }))
+      await findRow(/Letter from Dunmere Pryce/)
+      expect(count()).toBe('1,000 documents')
+    })
+
+    it('says how many of the newest pass the filters, when there are more', async () => {
+      await renderApp(
+        '/folders/112?type=pdf',
+        routes({
+          'GET /v1/folders/112': finder,
+          [lists]: ({ query }: { query?: Record<string, unknown> }) => (query?.type ? children(seven, { more: true }) : children(seven, { total: 1000, documents: 1000, more: true })),
+        }),
+      )
+      await findRow(/Letter from Dunmere Pryce/)
+      await waitFor(() => expect(count()).toBe('7 of the newest 1,000'))
+    })
+
+    it("still says the list was cut when how many the newest are can't be had", async () => {
+      await renderApp(
+        '/folders/112?type=pdf',
+        routes({
+          'GET /v1/folders/112': finder,
+          [lists]: ({ query }: { query?: Record<string, unknown> }) => (query?.type ? children(seven, { more: true }) : problem(500, 'server-error')),
+        }),
+      )
+      await findRow(/Letter from Dunmere Pryce/)
+      await waitFor(() => expect(count()).toBe('7 of the newest documents'))
+    })
+  })
+
   describe("a search folder's custom properties", () => {
     const finder = folder({ id: 112, name: 'Open Invoices', kind: 'searchFolder', path: [store, workspace, { id: 112, name: 'Open Invoices', kind: 'searchFolder' }], propertyColumns: [] })
     const found = [document({ docNumber: 10500, name: 'Invoice.pdf', properties: { amount: 12 } }), document({ docNumber: 10501, name: 'Letter.pdf', properties: {} })]

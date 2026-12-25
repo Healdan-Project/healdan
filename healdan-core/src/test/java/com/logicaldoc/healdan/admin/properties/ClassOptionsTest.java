@@ -133,7 +133,7 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		setFolderValue(lettersFolder, SUBCLASS, "Sub2");
 		Document trashed = createWith(correspondence, "t.txt", Map.of(CLASS, "Pleadings", SUBCLASS, "Motions"));
 		documentDao.delete(trashed.getId(), documentHistory(admin));
-		SearchFolderRuleDAO.get().save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Memos", null));
+		SearchFolderRuleDAO.get().save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Memos", null, List.of()));
 
 		List<ClassRow> rows = options.classes();
 
@@ -271,7 +271,7 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		Document local = createWith(correspondence, "local.txt", Map.of(CLASS, "Letters", SUBCLASS, "Sub1"));
 		Document trashed = createWith(correspondence, "trashed.txt", Map.of(CLASS, "Letters"));
 		documentDao.delete(trashed.getId(), documentHistory(admin));
-		SearchFolderRuleDAO.get().save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Letters", "Sub1"));
+		SearchFolderRuleDAO.get().save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Letters", "Sub1", List.of()));
 		HealdanSettings.get().set(HealdanSettings.CLASS_DEFAULT, "Letters");
 		jdbc.update("update ld_document set ld_indexed = ? where ld_id in (?, ?)", IndexingStatus.INDEXED.ordinal(),
 				filed.getId(), local.getId());
@@ -378,7 +378,7 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 				""", doc.getId(), doc.getId());
 		jdbc.update("update ld_document_ext set ld_stringvalue = 'Sub1' where ld_docid = ? and ld_name = 'docsubclass'",
 				doc.getId());
-		SearchFolderRuleDAO.get().save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Letters", "Sub1"));
+		SearchFolderRuleDAO.get().save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Letters", "Sub1", List.of()));
 
 		options.renameSubclass("Letters", "Sub1", "Replies", admin);
 
@@ -400,7 +400,7 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 	public void testARenameThatFailsChangesNothing() throws Exception {
 		Document local = createWith(correspondence, "local.txt", Map.of(CLASS, "Letters", SUBCLASS, "Sub1"));
 		setFolderValue(template, CLASS, "Letters");
-		SearchFolderRuleDAO.get().save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Letters", null));
+		SearchFolderRuleDAO.get().save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Letters", null, List.of()));
 		HealdanSettings.get().set(HealdanSettings.CLASS_DEFAULT, "Letters");
 		ClassOptions.beforeCommit = () -> {
 			throw new IllegalStateException("The commit fails");
@@ -528,7 +528,7 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 	@Test(timeout = 120_000)
 	public void testARuleSavedBehindARenameEndsWithTheNewWord() throws Exception {
 		behindARename(() -> inTransaction(() -> SearchFolderRuleDAO.get()
-				.save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Letters", "Sub1"))));
+				.save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Letters", "Sub1", List.of()))));
 
 		SearchFolderRule rule = SearchFolderRuleDAO.get().find(search.getId()).orElseThrow();
 		assertEquals("Mail", rule.docClass());
@@ -691,13 +691,13 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		NotOfferedCheck.refused("docclass", () -> setFolderValue(folder, CLASS, "Pleadings"));
 		assertEquals("Docs", text(reload(folder), CLASS));
 		NotOfferedCheck.refused("rule.docClass", () -> inTransaction(() -> SearchFolderRuleDAO.get()
-				.save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Pleadings", null))));
+				.save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Pleadings", null, List.of()))));
 		NotOfferedCheck.refused("rule.docSubclass", () -> inTransaction(() -> SearchFolderRuleDAO.get()
-				.save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Letters", "Motions"))));
+				.save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Letters", "Motions", List.of()))));
 		// Another Class's Subclass, though documents hold it with that Class: a Subclass is a word of its Class's list
 		createWith(correspondence, "letter.txt", Map.of(CLASS, "Letters", SUBCLASS, "Sub1"));
 		NotOfferedCheck.refused("rule.docSubclass", () -> inTransaction(() -> SearchFolderRuleDAO.get()
-				.save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Docs", "Sub1"))));
+				.save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Docs", "Sub1", List.of()))));
 		assertTrue(SearchFolderRuleDAO.get().find(search.getId()).map(r -> r.docClass() == null).orElse(true));
 	}
 
@@ -818,7 +818,8 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		assertEquals(new WordUse(0, 1, 0, 0), byFolder.use());
 		setFolderValue(template, CLASS, "");
 
-		SearchFolderRuleDAO.get().save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Pleadings", "Motions"));
+		SearchFolderRuleDAO.get()
+				.save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Pleadings", "Motions", List.of()));
 		InUse bySearchFolder = assertThrows(InUse.class, () -> options.removeClass("Pleadings", admin));
 		assertEquals(new WordUse(0, 0, 1, 0), bySearchFolder.use());
 		InUse subclassBySearchFolder = assertThrows(InUse.class,

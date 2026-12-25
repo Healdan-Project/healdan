@@ -23,6 +23,16 @@ describe('Toolbar', () => {
     expect(countText({ documents: 1200, of: 4500 })).toBe('1,200 of 4,500 documents')
   })
 
+  it('says the documents are the newest of more, and how many of those pass the filters', () => {
+    expect(countText({ documents: 1000, more: true })).toBe('The newest 1,000 of more')
+    expect(countText({ documents: 3, of: 1000, more: true })).toBe('3 of the newest 1,000')
+    expect(countText({ documents: 1000, more: false })).toBe('1,000 documents')
+    // How many the newest are isn't known
+    expect(countText({ ofNewest: 1200 })).toBe('1,200 of the newest documents')
+    expect(countText({ ofNewest: 1 })).toBe('1 of the newest documents')
+    expect(countText({ ofNewest: 0 })).toBe('0 of the newest documents')
+  })
+
   it('says "more than" when the server stopped counting', () => {
     expect(countText({ atLeast: 10000 })).toBe('More than 10,000 documents')
   })

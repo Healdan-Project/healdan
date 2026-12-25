@@ -7,6 +7,11 @@ export const enUS = {
   'common.cancel': 'Cancel',
   'toast.region': 'Notifications',
   'toast.dismiss': 'Dismiss',
+  // A search folder's list, when its rule matches more than the newest it shows; the second, once filters leave some of those out;
+  // the third, when how many the newest are can't be had
+  'list.count.newestOf': 'The newest {count} of more',
+  'list.count.ofNewest': '{shown} of the newest {count}',
+  'list.count.ofNewestCut': '{count} of the newest documents',
   'filters.title': 'Filters',
   'filters.button': 'Filters',
   'filters.buttonInUse': 'Filters {n} in Use',
@@ -19,6 +24,7 @@ export const enUS = {
   'filters.partial': 'Counts from the most relevant matches',
   'filters.unavailable': "The counts aren't available right now.",
   'filters.date.reversed': 'The end date is before the start date.',
+  'filters.date.unfinished': 'Enter a whole day, with all four digits of the year.',
   'filters.chip': '{name}: {text}',
   'filters.empty': 'No documents match the filters.',
   'filters.editDate': 'Edit Date',

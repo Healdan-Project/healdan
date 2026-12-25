@@ -10,6 +10,8 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +36,7 @@ import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.admin.properties.ClassOptions;
 import com.logicaldoc.healdan.admin.properties.CustomProperties;
@@ -110,7 +113,7 @@ public class AdminWorkspaceResourceTest extends ApiTestCase {
 		standard = fx.folder(templates, "Standard");
 		letters = fx.folder(FolderDAO.get().findById(standard.getId()), "Letters");
 		mine = fx.searchFolder(FolderDAO.get().findById(standard.getId()), "Mine");
-		SearchFolderRuleDAO.get().save(new SearchFolderRule(mine.getId(), 7, false, Kind.ALL, null, null));
+		SearchFolderRuleDAO.get().save(new SearchFolderRule(mine.getId(), 7, false, Kind.ALL, null, null, List.of()));
 	}
 
 	// The tree
@@ -697,6 +700,246 @@ public class AdminWorkspaceResourceTest extends ApiTestCase {
 		assertEquals("Mine", FolderDAO.get().findById(mine.getId()).getName());
 	}
 
+	// A rule's conditions on custom properties, and its window
+
+	/** Each form a condition has, sent, answered, read again and changed */
+	@Test
+	public void testARulesConditions() throws Exception {
+		options();
+		property("Status", PropertyKind.LIST, List.of("Open", "Late"), null);
+		property("Reference", PropertyKind.TEXT, null, null);
+		property("Amount Due", PropertyKind.NUMBER, null, List.of("Letters"));
+		property("Due", PropertyKind.DATE, null, null);
+		property("Paid", PropertyKind.YES_NO, null, null);
+		property("Closed On", PropertyKind.DATE, null, null);
+		Body rule = rule(null, false, "all", "Letters", null).with("conditions", List.of(
+				condition("p.status").with("values", List.of(" Late ", "Open")).with("none", true),
+				condition("p.reference").with("text", " north "),
+				condition("p.amountdue").with("min", "-0.50").with("max", " 1250.5 "),
+				condition("p.due").with("from", "0001-01-01").with("to", "9999-12-31"),
+				condition("p.paid").with("values", List.of("no")), condition("p.closedon").with("none", true)));
+		String expected = """
+				{"days":null,"onlyMine":false,"kind":"all","docClass":"Letters","docSubclass":null,"conditions":[\
+				{"property":"p.status","label":"Status","type":"string","list":true,"values":["Late","Open"],"none":true},\
+				{"property":"p.reference","label":"Reference","type":"string","list":false,"text":"north"},\
+				{"property":"p.amountdue","label":"Amount Due","type":"decimal","list":false,"min":"-0.5","max":"1250.5"},\
+				{"property":"p.due","label":"Due","type":"date","list":false,"from":"0001-01-01","to":"9999-12-31"},\
+				{"property":"p.paid","label":"Paid","type":"boolean","list":false,"values":["no"]},\
+				{"property":"p.closedon","label":"Closed On","type":"date","list":false,"none":true}]}""";
+
+		ApiResponse created = post(FOLDERS + workspace.getId() + "/search-folders").webSession(web)
+				.json(new Body().with("name", "Unpaid").with("rule", rule)).send();
+		assertEquals(created.toString(), 201, created.status());
+		assertEquals(expected, created.json().path("rule").toString());
+		assertEquals(expected,
+				get(created.header("Location")).webSession(web).send().json().path("rule").toString());
+
+		// The same through a change, and one end of a range alone; null is as leaving a member out
+		ApiResponse changed = changeMine(rule);
+		assertEquals(changed.toString(), 200, changed.status());
+		assertEquals(expected, changed.json().path("rule").toString());
+		changed = changeMine(rule(7, true, "all", "Letters", null).with("conditions", List.of(
+				condition("p.amountdue").with("min", "100").with("max", null).with("values", null).with("none", null),
+				condition("p.due").with("to", "2026-01-31").with("from", null).with("text", null))));
+		assertEquals(changed.toString(), 200, changed.status());
+		assertEquals("""
+				[{"property":"p.amountdue","label":"Amount Due","type":"decimal","list":false,"min":"100"},\
+				{"property":"p.due","label":"Due","type":"date","list":false,"to":"2026-01-31"}]""",
+				changed.json().path("rule").path("conditions").toString());
+		assertEquals(7, changed.json().path("rule").path("days").asInt());
+	}
+
+	@Test
+	public void testARuleWithoutConditionsInTheRequest() throws Exception {
+		property("Paid", PropertyKind.YES_NO, null, null);
+		Body conditions = rule(7, false, "all", null, null).with("conditions",
+				List.of(condition("p.paid").with("values", List.of("no"))));
+		for (Body none : List.of(rule(7, false, "all", null, null),
+				rule(7, false, "all", null, null).with("conditions", null),
+				rule(7, false, "all", null, null).with("conditions", List.of()))) {
+			assertEquals(1, changeMine(conditions).json().path("rule").path("conditions").size());
+
+			ApiResponse changed = changeMine(none);
+
+			assertEquals(changed.toString(), 200, changed.status());
+			assertEquals("[]", changed.json().path("rule").path("conditions").toString());
+		}
+	}
+
+	@Test
+	public void testDaysNull() throws Exception {
+		Body absent = rule(7, false, "all", null, null);
+		absent.remove("days");
+		for (Body rule : List.of(rule(null, false, "all", null, null), absent)) {
+			assertEquals(14, changeMine(rule(14, false, "all", null, null)).json().path("rule").path("days").asInt());
+
+			ApiResponse changed = changeMine(rule);
+
+			assertEquals(changed.toString(), 200, changed.status());
+			assertTrue(changed.json().path("rule").has("days"));
+			assertTrue(changed.json().path("rule").path("days").isNull());
+		}
+		ApiResponse created = post(FOLDERS + workspace.getId() + "/search-folders").webSession(web)
+				.json(new Body().with("name", "All").with("rule", absent)).send();
+		assertEquals(created.toString(), 201, created.status());
+		assertTrue(created.json().path("rule").path("days").isNull());
+
+		// The changes of whoever opens it are the window's
+		for (Body mine : List.of(rule(null, true, "all", null, null), new Body().with("onlyMine", true)
+				.with("kind", "all").with("docClass", null).with("docSubclass", null)))
+			for (ApiResponse refused : List.of(changeMine(mine), createWith(mine)))
+				assertProblem(refused, 409, "refused", "Only changes by whoever opens it needs a window of days.");
+	}
+
+	@Test
+	public void testAPersonsValueCarriesTheDisplayName() throws Exception {
+		property("Approver", PropertyKind.PERSON, null, null);
+		User pat = fx.user("pat");
+		pat.setFirstName("Pat");
+		pat.setName("Lindqvist");
+		UserDAO.get().store(pat);
+		fx.user("sam");
+		Body rule = rule(null, false, "all", null, null).with("conditions",
+				List.of(condition("p.approver").with("values", List.of("pat", "sam"))));
+
+		ApiResponse changed = changeMine(rule);
+
+		assertEquals(changed.toString(), 200, changed.status());
+		JsonNode condition = changed.json().path("rule").path("conditions").get(0);
+		assertEquals("user", condition.path("type").textValue());
+		assertEquals("[\"pat\",\"sam\"]", condition.path("values").toString());
+		assertEquals("[{\"username\":\"pat\",\"displayName\":\"Pat Lindqvist\"},"
+				+ "{\"username\":\"sam\",\"displayName\":\"sam sam\"}]", condition.path("people").toString());
+
+		// Removed since: still there, by the username, and the rule can be saved with them
+		UserDAO.get().delete(pat.getId());
+		for (ApiResponse now : List.of(get("/api/v1/admin/search-folders/" + mine.getId()).webSession(web).send(),
+				changeMine(rule))) {
+			assertEquals(now.toString(), 200, now.status());
+			assertEquals("[{\"username\":\"pat\",\"displayName\":\"pat\"},"
+					+ "{\"username\":\"sam\",\"displayName\":\"sam sam\"}]",
+					now.json().path("rule").path("conditions").get(0).path("people").toString());
+		}
+		// None alone names nobody
+		JsonNode none = changeMine(rule(null, false, "all", null, null).with("conditions",
+				List.of(condition("p.approver").with("none", true)))).json().path("rule").path("conditions").get(0);
+		assertFalse(none.has("people"));
+		assertFalse(none.has("values"));
+	}
+
+	@Test
+	public void testConditionRefusals() throws Exception {
+		options();
+		property("Status", PropertyKind.LIST, List.of("Open", "Late"), null);
+		property("Reference", PropertyKind.TEXT, null, null);
+		property("Amount", PropertyKind.NUMBER, null, null);
+		property("Due", PropertyKind.DATE, null, null);
+		property("Paid", PropertyKind.YES_NO, null, null);
+		property("Approver", PropertyKind.PERSON, null, null);
+		property("Fee", PropertyKind.NUMBER, null, List.of("Letters"));
+
+		// What isn't a property's id, a number or a day never reaches the service, and all of it is said at once
+		assertConditions(new String[] { "[0].property:required", "[1].property:invalid", "[2].min:invalid",
+				"[2].max:invalid", "[3].from:invalid", "[3].to:invalid" }, condition(null).with("none", true),
+				condition("status").with("none", true),
+				condition("p.amount").with("min", "1e3").with("max", "1".repeat(31)),
+				condition("p.due").with("from", "2026-02-30").with("to", "0000-01-01"));
+		for (String number : List.of("NaN", "Infinity", "", " ", "1,5", "+1", "0x1", "."))
+			assertConditions(new String[] { "[0].min:invalid" }, condition("p.amount").with("min", number));
+		for (String day : List.of("", "10000-01-01", "2026-1-1", "2026-01-01T00:00:00Z"))
+			assertConditions(new String[] { "[0].to:invalid" }, condition("p.due").with("to", day));
+		// 31 characters as typed, whatever the number is written plainly, and a plus sign at any length
+		for (String number : List.of("0." + "1".repeat(29), "." + "1".repeat(30), "+" + "1".repeat(29)))
+			assertConditions(new String[] { "[0].max:invalid" }, condition("p.amount").with("max", number));
+
+		// The service's own, each field at once
+		assertConditions(new String[] { "[0].property:not-an-option", "[1].property:not-an-option",
+				"[2].values:not-an-option", "[3].text:too-long", "[4].max:invalid", "[5].to:invalid",
+				"[6].values:invalid", "[7].values:not-an-option" }, condition("p.fee").with("min", "1"),
+				condition("p.nosuch").with("none", true), condition("p.status").with("values", List.of("Closed")),
+				condition("p.reference").with("text", "x".repeat(201)),
+				condition("p.amount").with("min", "2").with("max", "1"),
+				condition("p.due").with("from", "2026-02-01").with("to", "2026-01-01"),
+				condition("p.paid").with("values", List.of("maybe")),
+				condition("p.approver").with("values", List.of("nobody")));
+		assertConditions(new String[] { "[0]:required", "[1].none:invalid", "[2].text:invalid", "[3].property:invalid" },
+				condition("p.status"), condition("p.amount").with("min", "1").with("none", true),
+				condition("p.paid").with("text", "no"), condition("p.status").with("none", true));
+		Body[] eleven = new Body[11];
+		Arrays.fill(eleven, condition("p.status").with("none", true));
+		assertConditions(new String[] { "[10]:invalid" }, eleven);
+
+		// The name and the rule's other members with them
+		assertFields(post(FOLDERS + letters.getId() + "/search-folders").webSession(web).json(new Body()
+				.with("name", "A/B").with("rule", new Body().with("kind", "all").with("docClass", null)
+						.with("docSubclass", null).with("conditions", List.of(condition("status"))))).send(),
+				"name:invalid", "rule.onlyMine:required", "rule.conditions[0].property:invalid");
+		// Before the conditions, as a Class decides which properties there are
+		assertFields(changeMine(rule(7, false, "all", "Nonesuch", null).with("conditions",
+				List.of(condition("p.nosuch").with("none", true)))), "rule.docClass:not-an-option");
+
+		assertEquals(List.of(), events("search-folder."));
+	}
+
+	/** A member of the wrong type, and one that only an answer has, are 400 before anything is looked up */
+	@Test
+	public void testConditionsOfTheWrongShape() throws Exception {
+		property("Amount", PropertyKind.NUMBER, null, null);
+		List<Object> wrong = new ArrayList<>(List.of("p.amount", List.of(), condition("p.amount").with("min", 5),
+				condition("p.amount").with("max", true), condition("p.amount").with("from", 2026),
+				condition("p.amount").with("to", List.of()), condition("p.amount").with("text", 1),
+				condition("p.amount").with("none", "true"), condition("p.amount").with("values", "a"),
+				condition("p.amount").with("values", List.of(1)),
+				condition("p.amount").with("values", Arrays.asList("a", null)),
+				new Body().with("property", 5)));
+		for (String answered : List.of("label", "type", "list", "people"))
+			wrong.add(condition("p.amount").with("min", "1").with(answered, null));
+		wrong.add(null);
+		for (Object condition : wrong) {
+			Body rule = rule(7, false, "all", null, null).with("conditions",
+					Collections.singletonList(condition));
+			for (ApiResponse refused : List.of(changeMine(rule), createWith(rule),
+					patch("/api/v1/admin/search-folders/99999").webSession(web).json(new Body().with("rule", rule))
+							.send()))
+				assertProblem(refused, 400, "bad-request");
+		}
+		assertProblem(changeMine(rule(7, false, "all", null, null).with("conditions", "none")), 400, "bad-request");
+	}
+
+	/** Healdan can't keep them, and says so before anything is looked up */
+	@Test
+	public void testConditionsOfCharactersHealdanCantKeep() throws Exception {
+		property("Reference", PropertyKind.TEXT, null, null);
+		property("Status", PropertyKind.LIST, List.of("Open"), null);
+		for (String unstorable : List.of("a\\u0000b", "a\\ud83db"))
+			for (String condition : List.of("{\"property\":\"p.reference\",\"text\":\"" + unstorable + "\"}",
+					"{\"property\":\"p.status\",\"values\":[\"Open\",\"" + unstorable + "\"]}")) {
+				String rule = "{\"rule\":{\"days\":7,\"onlyMine\":false,\"kind\":\"all\",\"docClass\":null,"
+						+ "\"docSubclass\":null,\"conditions\":[" + condition + "]}";
+				assertProblem(patch("/api/v1/admin/search-folders/" + mine.getId()).webSession(web).json(rule + "}")
+						.send(), 400, "bad-request");
+				assertProblem(post(FOLDERS + letters.getId() + "/search-folders").webSession(web)
+						.json(rule + ",\"name\":\"Refused\"}").send(), 400, "bad-request");
+			}
+	}
+
+	/** A number of 30 characters with no zero before its point is answered as it can be sent again */
+	@Test
+	public void testTheLongestNumberIsTakenAndSentBack() throws Exception {
+		property("Amount", PropertyKind.NUMBER, null, null);
+		String min = "-." + "1".repeat(28);
+		String max = "." + "1".repeat(29);
+		Body rule = rule(7, false, "all", null, null).with("conditions",
+				List.of(condition("p.amount").with("min", min).with("max", max)));
+		for (int time = 1; time <= 2; time++) {
+			ApiResponse changed = changeMine(rule);
+			assertEquals(changed.text(), 200, changed.status());
+			JsonNode condition = changed.json().path("rule").path("conditions").get(0);
+			assertEquals(min, condition.path("min").textValue());
+			assertEquals(max, condition.path("max").textValue());
+		}
+	}
+
 	// Who gets in
 
 	@Test
@@ -726,7 +969,34 @@ public class AdminWorkspaceResourceTest extends ApiTestCase {
 	 * Helpers
 	 */
 
-	private static Body rule(int days, boolean onlyMine, String kind, String docClass, String docSubclass) {
+	/** Asserts both routes refuse a rule of these conditions, naming each field after {@code rule.conditions} */
+	private void assertConditions(String[] fields, Body... conditions) throws Exception {
+		Body rule = rule(null, false, "all", null, null).with("conditions", List.of(conditions));
+		String[] expected = Arrays.stream(fields).map("rule.conditions"::concat).toArray(String[]::new);
+		assertFields(changeMine(rule), expected);
+		assertFields(createWith(rule), expected);
+	}
+
+	private static Body condition(String property) {
+		return new Body().with("property", property);
+	}
+
+	private ApiResponse changeMine(Body rule) throws Exception {
+		return patch("/api/v1/admin/search-folders/" + mine.getId()).webSession(web)
+				.json(new Body().with("rule", rule)).send();
+	}
+
+	private ApiResponse createWith(Body rule) throws Exception {
+		return post(FOLDERS + letters.getId() + "/search-folders").webSession(web)
+				.json(new Body().with("name", "Refused").with("rule", rule)).send();
+	}
+
+	private void property(String label, PropertyKind kind, List<String> choices, List<String> classes)
+			throws Exception {
+		CustomProperties.get().add(label, kind, choices, classes, boss);
+	}
+
+	private static Body rule(Integer days, boolean onlyMine, String kind, String docClass, String docSubclass) {
 		return new Body().with("days", days).with("onlyMine", onlyMine).with("kind", kind).with("docClass", docClass)
 				.with("docSubclass", docSubclass);
 	}

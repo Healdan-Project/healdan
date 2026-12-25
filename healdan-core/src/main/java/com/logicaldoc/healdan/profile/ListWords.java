@@ -6,6 +6,7 @@ package com.logicaldoc.healdan.profile;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
@@ -283,6 +284,16 @@ public class ListWords {
 	 */
 	public String followChoice(String attribute, String word) {
 		return follow(attribute, null, word);
+	}
+
+	/**
+	 * @param attribute a custom List property
+	 * @return the choices its list offers, read now, not from a cache
+	 */
+	public Set<String> choices(String attribute) {
+		return Set.copyOf(jdbc.queryForList(
+				"select ld_value from ld_extoption where ld_deleted = 0 and ld_attribute = ?", String.class,
+				attribute));
 	}
 
 	/**

@@ -127,11 +127,22 @@ public class PropertyScope {
 	 * @return a condition, never null in SQL, that holds where the property applies
 	 */
 	public String condition(List<String> classes, String docClass, MapSqlParameterSource params, String name) {
+		return condition(classes, docClass, params, name, BLANK_PARAM);
+	}
+
+	/**
+	 * As {@link #condition(List, String, MapSqlParameterSource, String)}, for a query whose parameters' names are all
+	 * the caller's.
+	 *
+	 * @param blankName the parameter {@link #BLANK} is bound as
+	 */
+	public String condition(List<String> classes, String docClass, MapSqlParameterSource params, String name,
+			String blankName) {
 		if (classes.isEmpty())
 			return "false";
-		params.addValue(BLANK_PARAM, BLANK).addValue(name, classes);
+		params.addValue(blankName, BLANK).addValue(name, classes);
 		return "case when %3$s then %2$s else %1$s in (:%4$s) end".formatted(docClass, covers(classes, null),
-				isBlank(docClass), name);
+				isBlank(docClass, blankName), name);
 	}
 
 	/**
@@ -142,7 +153,11 @@ public class PropertyScope {
 	 * @return a condition, never null in SQL, that holds where it's missing or blank
 	 */
 	public static String isBlank(String docClass) {
-		return "btrim(coalesce(%s, ''), :%s) = ''".formatted(docClass, BLANK_PARAM);
+		return isBlank(docClass, BLANK_PARAM);
+	}
+
+	private static String isBlank(String docClass, String blankName) {
+		return "btrim(coalesce(%s, ''), :%s) = ''".formatted(docClass, blankName);
 	}
 
 	/**

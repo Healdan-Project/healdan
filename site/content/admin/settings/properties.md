@@ -92,16 +92,19 @@ documents hold a value (**Documents With a Value**). The tab's name counts them.
   another property, even once this one is removed.
 - **Edit…** changes the name people see, where the property applies and a List's choices: renaming a choice changes it
   on every document and folder that holds it, as a rename of a Class does; a choice can be added, moved up or down, and
-  removed while nothing holds it (one that something holds says **In use**).
+  removed while nothing holds it (one that a document or folder holds says **In use**). A search folder's rule holds
+  choices too: see [Search Folders' Rules](#search-folders-rules).
 - **Remove Property…**, in **Edit…**, shows only while no document or folder holds a value of it, those in the Trash
-  included. A [hidden value](#hidden-values) counts too. Its choices go with it.
+  included. A [hidden value](#hidden-values) counts too. Its choices go with it. When only a search folder's rule names
+  the property, the button shows, but Healdan refuses the removal.
 - The order changes as the Classes' does, by a drag or by **Move Up** and **Move Down**.
 - **A custom property's change and a [Firm](../firm/) save of a new word for a matter take turns,** as both change the
   Healdan profile: the later waits for the earlier to finish.
 
 A custom property can be a column in every list of documents: see [Columns in Every List](#columns-in-every-list). It's a
 filter in a folder and in search results too: see [Filters in a Folder](#filters-in-a-folder) and
-[Filters in a Search](#filters-in-a-search). Search folders' rules choose only by Class and Subclass.
+[Filters in a Search](#filters-in-a-search). A search folder's rule can choose documents by it: see
+[Search Folders' Rules](#search-folders-rules).
 
 ### Columns in Every List
 
@@ -149,6 +152,35 @@ a folder, with the same limit of ten, and a hidden value never matches there eit
 - **A document with no Class stored** counts as one of the Default Class in the **Class** filter and its counts, in a
   folder and in a search. So ticking the Default Class finds it, with the values of that Class's properties it holds.
 
+### Search Folders' Rules
+
+An administrator can have a [search folder's rule](../../top-level-folders/#conditions-on-properties) choose documents
+by custom properties, such as the invoices with no Paid Date. A rule names the properties that apply to **Every Class**,
+and those of its own Class, but not the [few old properties](#list-columns) that can't be columns or filters. So that no
+search folder ever shows more than its rule says, Healdan refuses a change that would take away what a rule names:
+
+- **Removing the property.** **Remove Property…** can still show, as it goes only by the values documents and folders
+  hold. Healdan then refuses, and says which search folders name the property.
+- **Taking the property off the rule's Class,** by unticking the Class in [**Applies To**](#applies-to), or by changing
+  **Every Class** to **Only These Classes** without it. A rule with no Class needs its properties to stay on **Every
+  Class**.
+- **Removing a List's choice** a condition ticks. The choice can show its Remove button, and **Save** is then refused.
+
+The refusal names up to five of the search folders, each with its matter or workspace template, as in "Search folders
+whose rules name it: Unpaid (1001.1 – Charter Dispute)." Change their rules in
+[the Workspace Editor](../../top-level-folders/#a-search-folders-rule), then make your change again.
+
+- **Remove the conditions from a search folder's rule before you delete the search folder,** above all in a workspace
+  template. One in the Trash still counts, and so does one among the removed items, until Healdan destroys it, and its
+  rule can't be changed there.
+- **When the refusal says "in the Trash"** beside a search folder, restore it and change its rule. One deleted from a
+  template can't go back into its template; only a whole deleted template comes back, from [Deleted
+  Templates](../../workspace-templates/#deleted-templates). Remove such a search folder from the Trash and wait until
+  Healdan destroys it: until then it blocks these changes (see [The Trash and Removed
+  Items](../../the-trash-and-removed-items/)).
+- **A renamed choice is renamed in the rules too,** as a renamed Class or Subclass is, and a new name for the property
+  changes no rule. The search folders list the same documents as before.
+
 ### Applies To
 
 A property can be for every document and folder, or only for those of some Classes, such as an Invoice No on invoices
@@ -167,6 +199,7 @@ shows **Every Class** or the Classes' names.
 - **Renaming a Class** keeps it ticked, under its new name. **Removing a Class** takes it off every property. A property
   whose last Class was removed applies to **No Class**, which the column marks with a coloured dot: nobody sees it
   until you tick a Class, or **Every Class**, in **Edit…**.
+- **A Class a search folder's rule needs can't be unticked:** see [Search Folders' Rules](#search-folders-rules).
 - **The built-in properties** apply to every Class, and that can't be changed.
 
 ### Hidden Values

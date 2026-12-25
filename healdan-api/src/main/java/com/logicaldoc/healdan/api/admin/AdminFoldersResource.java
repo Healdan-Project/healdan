@@ -306,7 +306,8 @@ public class AdminFoldersResource {
 
 		User user = Caller.current().user();
 		long created = WorkspaceRequests.changes().withFolderLocks("Can't create a search folder in folder #" + id,
-				() -> WorkspaceAdmin.get().createSearchFolder(id, name, rule, user), id);
+				() -> WorkspaceRequests.saveRule(() -> WorkspaceAdmin.get().createSearchFolder(id, name, rule, user)),
+				id);
 		try {
 			String location = UriBuilder.fromPath(uri.getBaseUri().getRawPath()).path("v1/admin/search-folders/{id}")
 					.build(created).toString();

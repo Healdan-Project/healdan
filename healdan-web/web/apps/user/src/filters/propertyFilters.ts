@@ -1,64 +1,13 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import type { components } from '@healdan/api'
+import { filterKind, isFilterDay, isFilterNumber, isReversedNumbers, LONGEST_TEXT, MOST_PROPERTIES, type PropertyColumn, type PropertyFilterValue } from '@healdan/shell'
 
 // The filters by custom property of a folder and of a search (property filters spec §5 and §6.2, search's §6). The address holds the API's own parameters,
 // by column id: ?p.supplier=A&p.supplier=B&p.amount.min=500. What an address holds is read by its form alone, as only the
 // server's answer says which properties are offered and of what kind; `offeredFilters` then keeps what the API takes.
 
-/** A custom property the folder or the search offers, as the API describes it */
-export type PropertyColumn = components['schemas']['PropertyColumn']
-
-/** One property's filter; which members it has depends on the property's kind. One with none is no filter. */
-export type PropertyFilterValue = {
-  /** Ticked options' words, usernames, or `yes` and `no` */
-  values?: string[]
-  /** None is ticked: documents with no value */
-  none?: boolean
-  text?: string
-  /** Decimal numbers, as typed */
-  min?: string
-  max?: string
-  /** Days, as 2026-03-01 */
-  from?: string
-  to?: string
-}
-
-export type PropertyKindOfFilter = 'ticks' | 'text' | 'number' | 'date'
-
-/** The API refuses an eleventh property in one request */
-export const MOST_PROPERTIES = 10
-/** A text's filter, in characters */
-export const LONGEST_TEXT = 200
-const LONGEST_NUMBER = 30
-
 const propertyKey = /^(p\.[a-z0-9]+)(?:\.(none|min|max|from|to))?$/
-const day = /^\d{4}-\d{2}-\d{2}$/
-const number = /^-?(?:\d+(?:\.\d*)?|\.\d+)$/
-
-/** Whether it is a day that exists, as 2026-11-02 */
-export function isDay(value: unknown): value is string {
-  if (typeof value !== 'string' || !day.test(value)) return false
-  const made = new Date(`${value}T00:00:00Z`)
-  return !Number.isNaN(made.getTime()) && made.toISOString().startsWith(value)
-}
-
-/** How a property filters: with ticks (a List, a Person, Yes or No), a typed text, or a range */
-export function filterKind({ type, list }: PropertyColumn): PropertyKindOfFilter {
-  switch (type) {
-    case 'user':
-    case 'boolean':
-      return 'ticks'
-    case 'integer':
-    case 'decimal':
-      return 'number'
-    case 'date':
-      return 'date'
-    case 'string':
-      return list ? 'ticks' : 'text'
-  }
-}
 
 // Trimmed, as the API trims them. Out go repeats, blanks (the server's blanks include some control characters) and the
 // text Healdan can't keep (NUL and half an emoji), all of which it refuses.
@@ -86,28 +35,8 @@ export function readPropertyFilters(search: Record<string, unknown>): Record<str
   return filters
 }
 
-const goodNumber = (value: string | undefined) => (value !== undefined && value.length <= LONGEST_NUMBER && number.test(value) ? value : undefined)
-// The API takes the years 0001 to 9999
-const goodDay = (value: string | undefined) => (isDay(value) && !value.startsWith('0000') ? value : undefined)
-
-/** Whether it is a decimal number the API takes */
-export const isFilterNumber = (value: string): boolean => goodNumber(value.trim()) !== undefined
-
-/** A good number as a whole one, so that two compare exactly: 30 digits are more than a double holds */
-function scaled(value: string): bigint {
-  const [whole = '', part = ''] = value.replace('-', '').split('.')
-  const digits = BigInt(whole + part.padEnd(LONGEST_NUMBER, '0'))
-  return value.startsWith('-') ? -digits : digits
-}
-
-/**
- * Whether At Most is below At Least, which the API refuses; compared exactly. Either not being a number it takes is no
- * reversed range.
- */
-export function isReversedNumbers(min: string | undefined, max: string | undefined): boolean {
-  const [low, high] = [goodNumber(min?.trim()), goodNumber(max?.trim())]
-  return low !== undefined && high !== undefined && scaled(low) > scaled(high)
-}
+const goodNumber = (value: string | undefined) => (value !== undefined && isFilterNumber(value) ? value : undefined)
+const goodDay = (value: string | undefined) => (value !== undefined && isFilterDay(value) ? value : undefined)
 
 /** What of a filter a property of this kind takes and the API accepts; undefined when nothing is left */
 function accepted(raw: PropertyFilterValue, column: PropertyColumn): PropertyFilterValue | undefined {

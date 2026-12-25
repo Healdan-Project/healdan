@@ -6,7 +6,7 @@ import { ApiError, type adminComponents, type Api } from '@healdan/api'
 import { ASK_ON_RETURN, useApi } from '@healdan/shell'
 import { adminKey } from '../queries'
 import { settingsKeys } from '../settings/queries'
-import { plural, t } from '../strings'
+import { inWords, plural, t } from '../strings'
 import { workspaceKeys } from '../workspace/queries'
 
 type A = adminComponents['schemas']
@@ -47,7 +47,7 @@ export type PropertiesQuery = { class?: string; subclass?: string; name?: string
  * A change, made at once: sent, then the page it answers put where it's read, after any read on its way is cancelled,
  * so an older answer can't land over it. Firm Settings' Classes, which the Default Class is chosen from, are asked again,
  * as a rename or a removal changes them, and so are the Workspace Editor's folder properties (their values, Classes and
- * choices) and search folders' rules, which name the words too; a folder's access names none. A refusal of a Remove that met a holder the page didn't show, or any `409` or
+ * choices), its search folders' rules and the properties those can name, which name the words too; a folder's access names none. A refusal of a Remove that met a holder the page didn't show, or any `409` or
  * `404`, makes the page read again, as it no longer says what holds what. Gives back the page.
  */
 export async function changeProperties(
@@ -65,6 +65,7 @@ export async function changeProperties(
     void queryClient.invalidateQueries({ queryKey: settingsKeys.firm })
     void queryClient.invalidateQueries({ queryKey: workspaceKeys.folders, predicate: ({ queryKey }) => queryKey[3] === 'properties' })
     void queryClient.invalidateQueries({ queryKey: workspaceKeys.searchFolders })
+    void queryClient.invalidateQueries({ queryKey: workspaceKeys.propertyColumns })
     return page
   } catch (error) {
     if (error instanceof ApiError && (error.status === 409 || error.status === 404)) void queryClient.invalidateQueries({ queryKey: propertiesKeys.page })
@@ -78,6 +79,8 @@ interface Holders {
   folders?: unknown
   searchFolders?: unknown
   inTrash?: unknown
+  /** The first of the search folders, five at most; none for a Class or a Subclass */
+  searchFolderNames?: A['NamedSearchFolder'][]
 }
 
 const count = (value: unknown) => (typeof value === 'number' && value > 0 ? value : 0)
@@ -85,9 +88,11 @@ const count = (value: unknown) => (typeof value === 'number' && value > 0 ? valu
 /**
  * A Remove's refusal as the page says it: an `in-use` one, which a holder the page didn't show met, as a sentence that
  * names how many of each kind hold the word, the items in the Trash among them, which the list's counts leave out (spec
- * 7.7), given as a problem a check found (`{ code, message }`), which Refusal draws as it is; any other as it came.
+ * 7.7), and the search folders whose rules name it, up to the five the server names, given as a problem a check found
+ * (`{ code, message }`), which Refusal draws as it is; any other as it came. `change` is what was refused: a removal, or
+ * a change of the Classes a property applies to.
  */
-export function inUseOf(error: unknown, name: string): unknown {
+export function inUseOf(error: unknown, name: string, change: 'removal' | 'classes' = 'removal'): unknown {
   if (!(error instanceof ApiError) || error.code !== 'in-use') return error
   const holders = (error.body ?? {}) as Holders
   const parts = (
@@ -101,9 +106,23 @@ export function inUseOf(error: unknown, name: string): unknown {
     .filter(([, n]) => n > 0)
     .map(([key, n]) => plural(key, n))
   if (parts.length === 0) return error
-  // "1 folder and 2 items in the Trash", as the server's own sentence joins them
-  const holderList = parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)!}`
-  return { code: 'in-use', message: t('admin.settings.properties.inUse', { name, holders: holderList }) }
+  const message = t(change === 'classes' ? 'admin.settings.properties.property.classesInUse' : 'admin.settings.properties.inUse', { name, holders: inWords(parts) })
+  return { code: 'in-use', message: [message, ...namedBy(holders, change)].join(' ') }
+}
+
+/** The sentence that names the search folders, if any are named; how many there are in all is in the one before it */
+function namedBy({ searchFolderNames: named = [], searchFolders, inTrash }: Holders, change: 'removal' | 'classes'): string[] {
+  if (named.length === 0) return []
+  const names = named
+    .map((one) => {
+      const where = [one.in, one.trash ? t('admin.settings.properties.namedInTrash') : null].filter((part) => part !== null).join(', ')
+      return where === '' ? one.name : t('admin.settings.properties.named', { name: one.name, where })
+    })
+    .join(', ')
+  // A removal's count of the Trash takes in documents and folders, so only the search folders outside it, which are named
+  // first, are sure to be more than those named. A change of the Classes counts search folders alone.
+  const known = count(searchFolders) + (change === 'classes' ? count(inTrash) : 0)
+  return [known > named.length ? t('admin.settings.properties.namedByFirst', { n: named.length, names }) : t('admin.settings.properties.namedBy', { names })]
 }
 
 /** A custom property's kind, as the page names it */

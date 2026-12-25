@@ -99,7 +99,7 @@ public class FolderResource {
 	/** Deleting and moving folders, which take the renames' locks */
 	final FolderChanges changes = new FolderChanges(renames.parents);
 
-	/** The most documents a search folder shows */
+	/** The most documents a search folder lists, the newest */
 	static final int SEARCH_FOLDER_CAP = 1000;
 
 	/**
@@ -369,8 +369,8 @@ public class FolderResource {
 
 			if ("searchFolder".equals(view.kind())) {
 				if (filters.foldersOnly())
-					return new FolderChildPage(List.of(), paging.offset(), paging.limit(), 0L, 0, null);
-				return searchFolderChildren(id, caller, filters, paging);
+					return new FolderChildPage(List.of(), paging.offset(), paging.limit(), 0L, 0, null, null);
+				return searchFolderChildren(folder, caller, filters, paging);
 			}
 
 			List<PropertyColumn> offered = offered(filters, uri.getQueryParameters(), view);
@@ -384,7 +384,7 @@ public class FolderResource {
 				List<Object> items = new ArrayList<>();
 				for (Folder f : slice.items())
 					items.add(ApiViews.subfolder(f, view, caller, admin));
-				return new FolderChildPage(items, slice.offset(), slice.limit(), slice.total(), 0, null);
+				return new FolderChildPage(items, slice.offset(), slice.limit(), slice.total(), 0, null, null);
 			}
 
 			// The subfolders come first, then the documents, each page taking where the last left off
@@ -410,24 +410,25 @@ public class FolderResource {
 						propertyFacets(FolderListing.get().propertyCounts(folder, caller, query, properties.facets()),
 								properties.facets()));
 			return new FolderChildPage(items, paging.offset(), paging.limit(), subfolders.size() + listed.total(),
-					listed.total(), counts);
+					listed.total(), counts, null);
 		} catch (PersistenceException e) {
 			throw new IllegalStateException("Can't list folder #" + id, e);
 		}
 	}
 
 	/**
-	 * A search folder's documents, at most 1000, filtered and sorted among
-	 * themselves. They have any Class, so they sort by any property
+	 * A search folder's newest documents, at most 1000, filtered and sorted
+	 * among themselves, and whether its rule matches more, which the filters
+	 * don't change. They have any Class, so they sort by any property
 	 * ({@link Filters#sortedByAny}); property filters and counts are ignored.
 	 */
-	private static FolderChildPage searchFolderChildren(long id, User caller, Filters filters, Paging paging)
+	private static FolderChildPage searchFolderChildren(Folder folder, User caller, Filters filters, Paging paging)
 			throws PersistenceException {
-		List<Document> found = searchDocuments(id, caller);
+		SearchFolderService.Found found = SearchFolderService.get().newest(folder, caller, SEARCH_FOLDER_CAP);
 		Map<Long, Document> byId = new HashMap<>();
-		for (Document d : found)
+		for (Document d : found.documents())
 			byId.put(d.getId(), d);
-		List<Long> ids = found.stream().map(Document::getId).toList();
+		List<Long> ids = found.documents().stream().map(Document::getId).toList();
 		ListedPage listed = FolderListing.get().page(ids, filters.sortedByAny().page(paging.offset(), paging.limit()));
 
 		// A search folder's documents are anywhere, so each finds its own matter
@@ -439,7 +440,8 @@ public class FolderResource {
 			items.add(ApiViews.withProperties(ApiViews.document(d, caller, rows), d, values));
 		FacetsView counts = filters.facets().isEmpty() ? null
 				: facetsView(FolderListing.get().facets(ids, filters.query(), filters.facets()), caller);
-		return new FolderChildPage(items, paging.offset(), paging.limit(), listed.total(), listed.total(), counts);
+		return new FolderChildPage(items, paging.offset(), paging.limit(), listed.total(), listed.total(), counts,
+				found.more() ? Boolean.TRUE : null);
 	}
 
 	/**
@@ -577,29 +579,5 @@ public class FolderResource {
 				Map.of("ids", List.copyOf(new HashSet<>(userIds))), null, null))
 			names.put(user.getId(), user.getFullName());
 		return names;
-	}
-
-	/**
-	 * @return the documents the search folder lists, in its order: they are
-	 *         already filtered to what the viewer can read, so only publishing
-	 *         is checked; at most 1000, counted after that
-	 */
-	private static List<Document> searchDocuments(long folderId, User caller) throws PersistenceException {
-		List<Long> ids = SearchFolderService.get().evaluate(folderId, caller);
-		Map<Long, Document> byId = new HashMap<>();
-		for (int from = 0; from < ids.size(); from += 500)
-			for (Document d : DocumentDAO.get().findByWhere("_entity.id in (:ids)",
-					Map.of("ids", ids.subList(from, Math.min(from + 500, ids.size()))), null, null))
-				byId.put(d.getId(), d);
-
-		List<Document> documents = new ArrayList<>();
-		for (Long docId : ids) {
-			Document d = byId.get(docId);
-			if (d != null && d.getDeleted() == 0 && AccessChecks.visible(d, caller) && ApiViews.shows(d))
-				documents.add(d);
-			if (documents.size() == SEARCH_FOLDER_CAP)
-				break;
-		}
-		return documents;
 	}
 }

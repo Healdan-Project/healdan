@@ -77,7 +77,7 @@ public class AdminSearchFoldersResource {
 		if (!errors.isEmpty())
 			throw ApiProblem.validation(errors);
 		try {
-			WorkspaceAdmin.get().changeRule(id, rule, Caller.current().user());
+			WorkspaceRequests.saveRule(() -> WorkspaceAdmin.get().changeRule(id, rule, Caller.current().user()));
 		} catch (PersistenceException e) {
 			throw new IllegalStateException("Can't change search folder #" + id, e);
 		}

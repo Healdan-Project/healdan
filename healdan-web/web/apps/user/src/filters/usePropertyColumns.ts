@@ -3,9 +3,9 @@
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { components } from '@healdan/api'
+import type { PropertyColumn } from '@healdan/shell'
 import { keys } from '../queries'
 import { useApi } from '../services'
-import type { PropertyColumn } from './propertyFilters'
 
 type S = components['schemas']
 

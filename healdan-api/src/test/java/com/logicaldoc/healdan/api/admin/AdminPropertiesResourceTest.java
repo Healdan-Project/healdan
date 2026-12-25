@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -55,6 +56,9 @@ import com.logicaldoc.healdan.profile.ListWordsTestHooks;
 import com.logicaldoc.healdan.profile.LocalValueDAO;
 import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.profile.ProfileTemplateLockTestHooks;
+import com.logicaldoc.healdan.searchfolder.RuleCondition;
+import com.logicaldoc.healdan.searchfolder.SearchFolderRule;
+import com.logicaldoc.healdan.searchfolder.SearchFolderRuleDAO;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.util.spring.Context;
@@ -443,6 +447,54 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 		assertProblem(delete(CUSTOM + "?name=privilege").webSession(web).send(), 409, "in-use", null);
 
 		assertEquals(before, actions().size());
+	}
+
+	@Test
+	public void testInUseNamesTheSearchFolders() throws Exception {
+		ok(post(CUSTOM).webSession(web).json(property("Status", "LIST", "Open", "Late")).send());
+		Folder matter = FolderDAO.get().findById(documents.getParentId());
+		List<Folder> live = new ArrayList<>();
+		for (int i = 1; i <= 4; i++)
+			live.add(searchFolder(matter, "Late " + i));
+		List<Folder> trashed = List.of(searchFolder(matter, "Old 1"), searchFolder(matter, "Old 2"));
+		// As one in the Trash is
+		for (Folder folder : trashed)
+			jdbc().update("update ld_folder set ld_deleted = 1 where ld_id = ?", folder.getId());
+
+		for (ApiResponse refused : List.of(delete(CUSTOM + "?name=status").webSession(web).send(),
+				put(CUSTOM + "?name=status").webSession(web).json(new Body().with("label", "Status").with("choices",
+						List.of(choice("Open", "Open")))).send(),
+				put(CUSTOM + "?name=status").webSession(web).json(new Body().with("label", "Status").with("choices",
+						List.of(choice("Open", "Open"), choice("Late", "Late"))).with("classes", List.of("Letters")))
+						.send())) {
+			assertProblem(refused, 409, "in-use", null);
+			JsonNode problem = refused.json();
+			assertEquals(refused.toString(), 0, problem.path("documents").asLong());
+			assertEquals(4, problem.path("searchFolders").asLong());
+			assertEquals(2, problem.path("inTrash").asLong());
+			// Five at most, those in the Trash last
+			JsonNode names = problem.path("searchFolderNames");
+			assertEquals(5, names.size());
+			for (int i = 0; i < 4; i++)
+				assertEquals("{\"id\":%d,\"name\":\"Late %d\",\"in\":\"%s\",\"trash\":false}".formatted(
+						live.get(i).getId(), i + 1, matter.getName()), names.get(i).toString());
+			assertEquals(trashed.get(0).getId(), names.get(4).path("id").asLong());
+			assertTrue(names.get(4).path("trash").booleanValue());
+		}
+
+		// A Class's search folders are only counted
+		file("a.txt", "Pleadings", null);
+		ApiResponse pleadings = delete(CLASSES + "?class=Pleadings").webSession(web).send();
+		assertProblem(pleadings, 409, "in-use", null);
+		assertEquals("[]", pleadings.json().path("searchFolderNames").toString());
+	}
+
+	/** A search folder of the documents whose Status is Late */
+	private Folder searchFolder(Folder in, String name) throws Exception {
+		Folder folder = fx.searchFolder(in, name);
+		SearchFolderRuleDAO.get().save(new SearchFolderRule(folder.getId(), null, false, SearchFolderRule.Kind.ALL, null,
+				null, List.of(new RuleCondition("status", Set.of("Late"), false, null, null, null, null, null))));
+		return folder;
 	}
 
 	// Where a property applies

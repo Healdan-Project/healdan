@@ -476,6 +476,29 @@ export function folderProperties(folderId: number, over: { docclass?: Partial<A[
   }
 }
 
+/** The custom properties a search folder's rule can name: one of each kind for every Class, and two of some Classes' own */
+export const ruleColumns: S['PropertyColumn'][] = [
+  { id: 'p.status', label: 'Status', type: 'string', list: true },
+  { id: 'p.reference', label: 'Reference', type: 'string', list: false },
+  { id: 'p.amountdue', label: 'Amount Due', type: 'decimal', list: false },
+  { id: 'p.due', label: 'Due', type: 'date', list: false },
+  { id: 'p.paid', label: 'Paid', type: 'boolean', list: false },
+  { id: 'p.approver', label: 'Approver', type: 'user', list: false },
+  { id: 'p.exhibit', label: 'Exhibit No', type: 'string', list: false, classes: ['Evidence'] },
+  { id: 'p.court', label: 'Court', type: 'string', list: false, classes: ['Evidence', 'Pleadings'] },
+]
+
+/** What a rule's form reads of 1001.1, spread after workspaceRoutes(): those properties, and Status's options from the matter's own folder */
+export function ruleRoutes(): Routes {
+  const { folderId, properties } = folderProperties(110)
+  const options = ['Late', 'Open', 'Paid'].map((value) => ({ value, label: value, class: null }))
+  const status: A['FolderProperty'] = { name: 'status', label: 'Status', type: 'string', value: null, source: null, inheritedFrom: null, classes: null, options }
+  return {
+    'GET /v1/properties/columns': { columns: ruleColumns, limited: false } satisfies S['OfferedPropertyColumns'],
+    'GET /v1/admin/folders/110/properties': { folderId, properties: [...properties, status] } satisfies A['FolderProperties'],
+  }
+}
+
 /** The values each folder of 1001.1 sets: the install's default Class at the top, Correspondence's own, and Counsel's Advice's from Privileged */
 export const charterProperties: Record<number, A['FolderProperties']> = {
   110: folderProperties(110, { docclass: { value: 'Correspondence', source: 'default' } }),
@@ -488,9 +511,9 @@ export const charterProperties: Record<number, A['FolderProperties']> = {
 }
 
 export const searchFolders: Record<number, A['SearchFolder']> = {
-  118: { id: 118, name: 'Emails in This Matter', rule: { days: 30, onlyMine: false, kind: 'emails', docClass: null, docSubclass: null } },
-  119: { id: 119, name: 'My Recent Docs Here', rule: { days: 14, onlyMine: true, kind: 'all', docClass: null, docSubclass: null } },
-  2025: { id: 2025, name: 'My Recent Docs Here', rule: { days: 14, onlyMine: true, kind: 'all', docClass: null, docSubclass: null } },
+  118: { id: 118, name: 'Emails in This Matter', rule: { days: 30, onlyMine: false, kind: 'emails', docClass: null, docSubclass: null, conditions: [] } },
+  119: { id: 119, name: 'My Recent Docs Here', rule: { days: 14, onlyMine: true, kind: 'all', docClass: null, docSubclass: null, conditions: [] } },
+  2025: { id: 2025, name: 'My Recent Docs Here', rule: { days: 14, onlyMine: true, kind: 'all', docClass: null, docSubclass: null, conditions: [] } },
 }
 
 /** GET /v1/admin/templates: by name */
@@ -730,6 +753,8 @@ export function workspaceRoutes(): Routes {
       if (searchFolders[id]) return problem(409, 'refused', "A search folder sets no values.")
       return charterProperties[id] ?? folderProperties(id)
     },
+    // The firm has no custom property; ruleRoutes(), spread after these, has some
+    'GET /v1/properties/columns': { columns: [], limited: false } satisfies S['OfferedPropertyColumns'],
     'GET /v1/admin/search-folders/*': ({ params }: { params: string[] }) => searchFolders[Number(params[0])] ?? notFound(),
     'GET /v1/admin/groups': ({ query }: { query?: Record<string, unknown> }) => workspaceGroups(query?.q),
     'GET /v1/admin/templates': templateInfos,

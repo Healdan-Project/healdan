@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
+import { filterKind, type PropertyColumn } from '@healdan/shell'
 import type { useRightRegion } from '../frame/RightRegion'
-import { filterKind, type PropertyColumn } from './propertyFilters'
 import type { Filters } from './useFilters'
 import { useOpenRows } from './useOpenRows'
 

@@ -268,6 +268,8 @@ After that, admins adjust permissions with CE's Security tab as usual. (owner)
 
 ### 5.4 Search folders
 
+> Since 2026-12-24 a rule can hold conditions on custom properties and needs no window: see `2026-12-24-search-folder-property-rules-design.md`.
+
 **What it is.** A search folder is a folder inside a matter workspace or a template. Its list of documents comes from a rule, and it can't hold documents or subfolders. (owner)
 
 **Where search folders can go (call).**

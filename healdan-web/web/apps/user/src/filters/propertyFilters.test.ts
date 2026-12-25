@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { describe, expect, it } from 'vitest'
-import { parseSearch, stringifySearch } from '@healdan/shell'
-import { filterKind, offeredFilters, propertyParams, propertySearch, readPropertyFilters, type PropertyColumn } from './propertyFilters'
+import { parseSearch, stringifySearch, type PropertyColumn } from '@healdan/shell'
+import { offeredFilters, propertyParams, propertySearch, readPropertyFilters } from './propertyFilters'
 
 const column = (id: string, type: PropertyColumn['type'], list = false): PropertyColumn => ({ id, label: id, type, list })
 const SUPPLIER = column('p.supplier', 'string', true)
@@ -17,10 +17,6 @@ const every = [SUPPLIER, NOTES, APPROVER, PAID, AMOUNT, COPIES, DUE]
 
 /** What is sent for an address, in a folder that offers every one of them */
 const sent = (search: Record<string, unknown>, columns = every) => propertyParams(offeredFilters(readPropertyFilters(search), columns))
-
-it('filterKind says which control and parameters a property has', () => {
-  expect(every.map(filterKind)).toEqual(['ticks', 'text', 'ticks', 'ticks', 'number', 'number', 'date'])
-})
 
 describe('the round trip of an address', () => {
   it.each([

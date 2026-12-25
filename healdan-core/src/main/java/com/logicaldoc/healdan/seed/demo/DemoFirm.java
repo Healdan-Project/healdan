@@ -199,7 +199,7 @@ public final class DemoFirm {
 			SearchFolderRule.Kind kind = search.kind() == null ? SearchFolderRule.Kind.ALL
 					: SearchFolderRule.Kind.valueOf(search.kind());
 			SearchFolderService.get().create(template.getId(), search.name(), new SearchFolderRule(0, search.days(),
-					search.onlyMine(), kind, search.docClass(), search.subclass()), admin);
+					search.onlyMine(), kind, search.docClass(), search.subclass(), List.of()), admin);
 		}
 		templates.put(spec.name(), template);
 	}
