@@ -4,15 +4,23 @@
 package com.logicaldoc.healdan.search;
 
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.logicaldoc.core.PersistenceException;
+import com.logicaldoc.core.document.Document;
+import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.searchengine.FulltextSearch;
 import com.logicaldoc.core.searchengine.Hit;
 import com.logicaldoc.core.searchengine.SearchException;
 import com.logicaldoc.core.searchengine.SearchOptions;
+import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.core.security.user.UserDAO;
+import com.logicaldoc.healdan.security.AccessChecks;
 
 /**
  * CE's full-text search, keeping only the hits whose file extension a subclass
@@ -21,6 +29,10 @@ import com.logicaldoc.core.searchengine.SearchOptions;
  * maximum is asked for), and the filtered hits are then cut to the maximum
  * asked for. A caller that widens its own window, as the API's search does,
  * can {@link #setWidened turn that off}.
+ * <p>
+ * After the index's hits it adds the documents found by the words in their
+ * Comments or in a custom property's value, or by a Number property's number
+ * ({@link ValueMatch}), as the index can't find words in a property.
  * <p>
  * A window over 1,000 reaches the index as its number of rows, up to
  * {@link #ENGINE_ROWS}, through Healdan's edit in {@code FulltextSearch} (M6
@@ -45,6 +57,9 @@ public abstract class ExtensionFilteredSearch extends FulltextSearch implements 
 
 	/** The most rows FulltextSearch asks the index for, Healdan's cap in its edit */
 	static final int ENGINE_ROWS = 10000;
+
+	/** How many documents matched by a value ({@link ValueMatch}) are checked for access, at most */
+	static final int VALUES_WINDOW = 1000;
 
 	private boolean widened = true;
 
@@ -84,7 +99,7 @@ public abstract class ExtensionFilteredSearch extends FulltextSearch implements 
 	/**
 	 * @return true if a wider window could find more hits in the last run;
 	 *         false when the run is complete, or when only a cap of its own
-	 *         that no window changes (such as the Comments matches') left
+	 *         that no window changes (that of the documents matched by a value) left
 	 *         some out, so that widening would find the same hits again
 	 */
 	public boolean isWindowFull() {
@@ -172,21 +187,63 @@ public abstract class ExtensionFilteredSearch extends FulltextSearch implements 
 		hits.clear();
 		hits.addAll(cut ? kept.subList(0, maxHits) : kept);
 		estimatedHitsNumber = kept.size();
+
+		try {
+			addValueHits();
+		} catch (PersistenceException e) {
+			throw new SearchException(e);
+		}
 	}
 
-	/**
-	 * For a subclass that adds hits of its own after the index's: a cap of
-	 * its own, which no window changes, left some out
-	 */
-	protected void setIncomplete() {
+	private void addValueHits() throws PersistenceException {
+		int maxHits = options.getMaxHits();
+		if (StringUtils.isBlank(options.getExpression()))
+			return;
+		if (maxHits > 0 && hits.size() >= maxHits) {
+			// The values weren't looked at, so there may be more, which a wider window would look at
+			setWindowFull();
+			return;
+		}
+		User user = UserDAO.get().findById(options.getUserId(), true);
+		if (user == null)
+			return;
+
+		Set<Long> seen = new HashSet<>();
+		hits.forEach(hit -> seen.add(hit.getId()));
+		List<Long> matches = ValueMatch.documentIds(options.getExpression(), user.getTenantId(), VALUES_WINDOW,
+				options.getFolderId(), options.isSearchInSubPath());
+		// More documents may match than their window, whatever the search's: the total is a floor, but widening would
+		// find the same matches again
+		if (matches.size() >= VALUES_WINDOW)
+			setIncomplete();
+		for (Long id : matches) {
+			if (seen.contains(id))
+				continue;
+			Document document = AccessChecks.readableDocument(DocumentDAO.get().findById(id, true), user)
+					.orElse(null);
+			if (document == null || !accepts(StringUtils.lowerCase(document.getType())))
+				continue;
+			if (maxHits > 0 && hits.size() >= maxHits) {
+				moreHitsPresent = true;
+				setWindowFull();
+				break;
+			}
+			// A new hit with the document's values, so that nothing done to the hit reaches the document
+			Hit hit = new Hit();
+			hit.copyAttributes(document);
+			hit.setId(document.getId());
+			hits.add(hit);
+			estimatedHitsNumber++;
+		}
+	}
+
+	/** A cap of the search's own, which no window changes, left some hits out */
+	private void setIncomplete() {
 		this.complete = false;
 	}
 
-	/**
-	 * For a subclass that adds hits of its own after the index's: the window
-	 * was full before they were all added, so a wider one could find more
-	 */
-	protected void setWindowFull() {
+	/** The window was full before every hit was added, so a wider one could find more */
+	private void setWindowFull() {
 		this.windowFull = true;
 		this.complete = false;
 	}
