@@ -5,13 +5,19 @@ import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document.OutputSettings;
 import org.jsoup.safety.Safelist;
 
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.Encryption;
 
 public class UtilWorkbench {
 
 	public static void main(String[] args) throws Exception {
-		System.out.println(Encrypter.get().encodeSHA256("eIZlvHriTOjBJwaGNv.VP4"));
+	    String encrypted = Encryption.get().encrypt("marco");
+	    System.out.println("encrypted: "+encrypted);
+	    
+	    String decrypted = Encryption.get().decrypt(encrypted);
+        System.out.println("decrypted: "+decrypted);
 
+		
+		
 //		File file = new File("target/context.properties");
 //		ContextProperties context=new ContextProperties(file);
 //		context.setProperty("gui.welcome", "×ž×’×™×¢ ×œ×”×•×¤×¢×” ×‘×™×©×¨×�×œ ×•×�×ª×� × ×”× ×™×� ×ž×”×˜×‘×” ×™×™×—×•×“×™×ª");

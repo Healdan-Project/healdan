@@ -66,7 +66,7 @@ import com.logicaldoc.healdan.signin.SignInAdmin.Unlinked;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.token.ApiTokens;
 import com.logicaldoc.util.config.ContextProperties;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.plugin.PluginException;
 import com.logicaldoc.util.spring.Context;
 
@@ -227,7 +227,7 @@ public class SignInAdminTest extends AbstractHealdanTestCase {
 	 */
 	private void assertTemporary(String username, String password) throws Exception {
 		User user = UserDAO.get().findByUsername(username);
-		assertEquals(Encrypter.encodeSHA256(password), storedPassword(user));
+		assertTrue(PasswordEncoder.matches(password, storedPassword(user)));
 		assertTrue(reload(user).isPasswordExpired());
 		assertThrows(PasswordExpiredException.class, () -> SessionManager.get().newSession(username, password, client));
 	}

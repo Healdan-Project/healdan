@@ -4,7 +4,6 @@
 package com.logicaldoc.healdan.admin.people;
 
 import java.io.IOException;
-import java.security.NoSuchAlgorithmException;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -1517,12 +1516,8 @@ public class UserAdministration {
 	}
 
 	/** Sets a temporary password, which has to change at the next sign-in, as LogicalDOC's admin password does */
-	private static void setPassword(User user, String password) throws PersistenceException {
-		try {
-			user.setDecodedPassword(password);
-		} catch (NoSuchAlgorithmException e) {
-			throw new PersistenceException("Couldn't set a temporary password", e);
-		}
+	private static void setPassword(User user, String password) {
+		user.setDecodedPassword(password);
 		user.setPasswordChanged(new Date());
 		user.setRepass("");
 		user.setPasswordExpired(true);

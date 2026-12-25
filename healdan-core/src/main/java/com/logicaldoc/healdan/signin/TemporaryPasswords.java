@@ -3,7 +3,6 @@
 
 package com.logicaldoc.healdan.signin;
 
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -130,8 +129,6 @@ public final class TemporaryPasswords {
 				standIn.setDecodedPassword(password);
 				UserDAO.get().checkPasswordCompliance(standIn);
 				return password;
-			} catch (NoSuchAlgorithmException e) {
-				throw new PersistenceException("Couldn't make a temporary password", e);
 			} catch (PasswordWeakException e) {
 				// Its message quotes what the rules found, part of the password
 				if (tries == 2)

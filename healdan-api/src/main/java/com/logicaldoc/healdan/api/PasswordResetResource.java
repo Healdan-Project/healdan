@@ -129,7 +129,8 @@ public class PasswordResetResource {
 
 		// A refusal inside rolls the use back: the link stays usable for another try
 		Optional<User> done = PasswordResets.complete(token, user -> {
-			// Refused whatever the install's password history: CE's store would see no change and revoke no device token
+			// Refused whatever the install's password history: CE's store checks only that, and takes the same password as a
+			// new one
 			if (HealdanThrottle.isPassword(user.getUsername(), next))
 				throw ApiProblem.validation(
 						List.of(new FieldError(PasswordChanges.NEW, "used-before", OwnPasswordResource.SAME)));

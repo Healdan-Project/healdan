@@ -91,7 +91,7 @@ import com.logicaldoc.healdan.token.ApiToken;
 import com.logicaldoc.healdan.token.ApiTokens;
 import com.logicaldoc.healdan.token.DeviceHolds;
 import com.logicaldoc.util.config.ContextProperties;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.plugin.PluginException;
 import com.logicaldoc.util.spring.Context;
 
@@ -549,7 +549,7 @@ public class UserAdministrationTest extends AbstractHealdanTestCase {
 		assertEquals(UserSource.DEFAULT, stored.getSource());
 		assertTrue(stored.isPasswordExpired());
 		assertTrue(stored.isEnabled());
-		assertEquals(Encrypter.encodeSHA256(STRONG.get(0)), stored.getPassword());
+		assertTrue(PasswordEncoder.matches(STRONG.get(0), stored.getPassword()));
 		assertEquals(1, history(stored, UserEvent.CREATED));
 		// It has to change at the first sign-in
 		assertThrows(PasswordExpiredException.class,
@@ -1460,7 +1460,7 @@ public class UserAdministrationTest extends AbstractHealdanTestCase {
 		assertFalse(reset.emailed());
 		assertEquals(NotEmailed.NOT_ASKED, reset.notEmailed());
 		User stored = UserDAO.get().findById(carol.getId());
-		assertEquals(Encrypter.encodeSHA256(STRONG.get(0)), stored.getPassword());
+		assertTrue(PasswordEncoder.matches(STRONG.get(0), stored.getPassword()));
 		assertTrue(stored.isPasswordExpired());
 		assertEquals(1, history(stored, UserEvent.PASSWORDCHANGED));
 		assertFalse(SessionManager.get().isOpen(web.getSid()));

@@ -101,8 +101,8 @@ public class DownloadServletTest extends AbstractWPTestCase {
 
 		prepareSession("bob", PASSWORD);
 		MemoryResponse download = download();
-		assertEquals(500, download.getStatus());
-		assertEquals("You don't have the DOWNLOAD permission", download.error());
+		assertEquals(404, download.getStatus());
+		assertEquals("Cannot find the document", download.error());
 		assertEquals(0, download.bytes().length);
 	}
 

@@ -679,8 +679,8 @@ public class RuleConditionsTest extends AbstractRulesTestCase {
 	}
 
 	/**
-	 * Gives the document an ACL row of its own for the readers, Bob's group, with or without READ. Either grants print,
-	 * as LogicalDOC asks the folder about a document whose own rows grant nothing at all.
+	 * Gives the document an ACL row of its own for the readers, Bob's group, with or without READ. Either grants
+	 * print.
 	 */
 	private void ownAcl(long docId, boolean read) {
 		List<String> others = List.of("write", "security", "immutable", "delete", "customid", "rename", "sign",

@@ -118,8 +118,8 @@ public final class AccessChecks {
 	}
 
 	/**
-	 * For SQL that restates {@link #readableDocuments}' rule, as
-	 * {@code FolderListing} and {@code StoredRows} do.
+	 * For SQL that finds the rows that grant nothing, as
+	 * {@code DocumentRowsGrantingNothingSeed} does.
 	 *
 	 * @param alias the alias of {@code ld_document_acl} with its dot, such as
 	 *        {@code a.}, or empty for none
@@ -207,8 +207,9 @@ public final class AccessChecks {
 	 * query on the documents' own ACLs instead of several per document.
 	 * <p>
 	 * As CE decides ({@code getAllowedPermissions}): an administrator reads all;
-	 * a document whose own ACL rows for the user's groups grant anything is
-	 * read if they grant READ; any other document takes its folder's answer.
+	 * a document with own ACL rows for the user's groups is read if one grants
+	 * READ, so rows that grant nothing keep the user out; any other document
+	 * takes its folder's answer.
 	 * {@code FolderListing} restates this rule in SQL, to page a folder in the
 	 * database, and {@code StoredRows} does for the Trash's counts of folders
 	 * and documents, deleted or not: a change here changes both.
@@ -269,26 +270,23 @@ public final class AccessChecks {
 	}
 
 	/**
-	 * @return for each document with own ACL rows that grant the user's groups
-	 *         anything, whether they grant READ
+	 * @return for each document with own ACL rows for the user's groups, even
+	 *         ones that grant nothing, whether they grant READ
 	 */
 	private static Map<Long, Boolean> ownAclDecisions(List<Long> docIds, long userId) {
 		NamedParameterJdbcTemplate jdbc = new NamedParameterJdbcTemplate(Context.get(DataSource.class));
 		Map<Long, Boolean> decisions = new HashMap<>();
-		Set<Long> seen = new HashSet<>();
 		for (int from = 0; from < docIds.size(); from += CHUNK) {
 			List<Long> chunk = docIds.subList(from, Math.min(from + CHUNK, docIds.size()));
 			jdbc.query("""
-					select ld_docid, max(ld_read), max(%s)
+					select ld_docid, max(ld_read)
 					  from ld_document_acl
 					 where ld_docid in (:ids)
 					   and ld_groupid in (select ld_groupid from ld_usergroup where ld_userid = :user)
 					 group by ld_docid
-					""".formatted("(" + anyPermission("") + ")"),
-					Map.of("ids", chunk, "user", userId), rs -> {
-						// Rows that grant nothing at all send the document to its folder
-						if (rs.getInt(3) > 0 && seen.add(rs.getLong(1)))
-							decisions.put(rs.getLong(1), rs.getInt(2) > 0);
+					""", Map.of("ids", chunk, "user", userId),
+					rs -> {
+						decisions.put(rs.getLong(1), rs.getInt(2) > 0);
 					});
 		}
 		return decisions;

@@ -1,7 +1,6 @@
 package com.logicaldoc.core.security.user;
 
 import java.io.Serializable;
-import java.security.NoSuchAlgorithmException;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -15,7 +14,7 @@ import org.slf4j.LoggerFactory;
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.PersistentObject;
 import com.logicaldoc.util.LocaleUtil;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.spring.Context;
 
 import jakarta.persistence.Cacheable;
@@ -486,15 +485,14 @@ public class User extends PersistentObject implements Serializable {
      * Sets the password and encode it
      * 
      * @param pwd The password in readable format
-     * @throws NoSuchAlgorithmException Crypting error
      */
-    public void setDecodedPassword(String pwd) throws NoSuchAlgorithmException {
+    public void setDecodedPassword(String pwd) {
         if (StringUtils.isEmpty(pwd))
-            throw new NoSuchAlgorithmException("Password cannot be empty");
+            throw new IllegalArgumentException("Password cannot be empty");
         decodedPassword = pwd;
-        password = Encrypter.encodeSHA256(pwd);
+        password = PasswordEncoder.encode(pwd);
         if (StringUtils.isEmpty(password))
-            throw new NoSuchAlgorithmException("Password cannot be empty");
+            throw new IllegalArgumentException("Password cannot be empty");
     }
 
     public void setName(String name) {

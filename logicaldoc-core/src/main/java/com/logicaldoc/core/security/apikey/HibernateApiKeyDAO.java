@@ -10,7 +10,7 @@ import org.springframework.stereotype.Repository;
 
 import com.logicaldoc.core.HibernatePersistentObjectDAO;
 import com.logicaldoc.core.PersistenceException;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.core.security.HealdanKeys;
 import com.logicaldoc.util.html.HTMLSanitizer;
 
 import jakarta.transaction.Transactional;
@@ -52,8 +52,9 @@ public class HibernateApiKeyDAO extends HibernatePersistentObjectDAO<ApiKey> imp
     }
 
     @Override
-    public ApiKey findByKey(String key) throws PersistenceException, NoSuchAlgorithmException {
-        return findByWhere("_entity.key = :key", Map.of("key", Encrypter.encodeSHA256(key)), null, null).stream()
+    public ApiKey findByKey(String key) throws PersistenceException {
+        // Healdan edit: found by its hash, not by trying every key
+        return findByWhere("_entity.key = :key", Map.of("key", HealdanKeys.hash(key)), null, null).stream()
                 .findFirst().orElse(null);
     }
 

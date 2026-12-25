@@ -183,7 +183,8 @@ public class SessionResource {
 		if (!UserDAO.get().isPasswordExpired(user.getUsername()))
 			throw ApiProblem.conflict("refused", NEEDNT_CHANGE);
 
-		// Refused whatever the install's password history: CE's store would see no change and revoke no device token
+		// Refused whatever the install's password history: CE's store checks only that, and takes the same password as a
+		// new one
 		if (next.equals(current))
 			throw ApiProblem.validation(
 					List.of(new FieldError(PasswordChanges.NEW, "used-before", OwnPasswordResource.SAME)));

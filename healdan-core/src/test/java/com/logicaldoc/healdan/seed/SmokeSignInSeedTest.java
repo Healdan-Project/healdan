@@ -32,7 +32,7 @@ import com.logicaldoc.healdan.signin.SignInProvider;
 import com.logicaldoc.healdan.signin.SignInProviders;
 import com.logicaldoc.healdan.signin.SignInTestHooks;
 import com.logicaldoc.healdan.support.HealdanFixtures;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.spring.Context;
 
 public class SmokeSignInSeedTest extends AbstractHealdanTestCase {
@@ -97,7 +97,7 @@ public class SmokeSignInSeedTest extends AbstractHealdanTestCase {
 		assertEquals(UserSource.DEFAULT, user.getSource());
 		assertTrue(user.isEnabled());
 		// A local password the smoke test signs in with before the first sign-in links the account
-		assertEquals(Encrypter.encodeSHA256(SmokeSignInSeed.LOCAL_PASSWORD), user.getPassword());
+		assertTrue(PasswordEncoder.matches(SmokeSignInSeed.LOCAL_PASSWORD, user.getPassword()));
 		assertTrue(user.getGroups().stream().anyMatch(g -> g.getId() == sso.getId()));
 
 		assertEquals("0", HealdanSettings.get().get("signin.recheck.minutes"));

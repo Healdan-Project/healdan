@@ -477,7 +477,11 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   no id had none, and logged a signed-in session's folder, named by its whole id, at debug.
 - **`DownloadServletTest`**, in `logicaldoc-webapp` and in `UPSTREAM_TESTS`, checks LogicalDOC's `/download`, which
   still answers: a person whose only grant is on the document, not its folder, gets the file, and one without
-  Download is refused.
+  Download gets a `404`.
+- **`HealdanPasswordHashTest`**, in `logicaldoc-core` and in `UPSTREAM_TESTS`, checks Healdan's edits to LogicalDOC's
+  password hashing: a password hashed with SHA-256 signs in and keeps its hash, a new one is stored with PBKDF2, only as
+  many old passwords are refused as the setting says, LogicalDOC's fallback `admin` sign-in takes either hash, and a
+  key stays SHA-256.
 - **`LogFilesTest`** checks the Server Log over the test `log.xml` (below): the list's order and labels, sizes with the
   rolled-over files, the `_WEB` copies and the empty logs left out, and the main log with no file; a name only ever one
   of the logs'; the newest entries and those before; forward over more than 200, with a level and without, and a

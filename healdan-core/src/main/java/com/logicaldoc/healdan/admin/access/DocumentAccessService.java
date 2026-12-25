@@ -50,9 +50,9 @@ import com.logicaldoc.util.spring.Context;
 
 /**
  * A document's exceptions to its folder's permissions (User app gaps spec, section 9). In LogicalDOC a group's row on
- * a document that grants something is that group's access to it, whatever the folder says, and with no such row its
- * people get what the folder gives. So a row can lower a group, raise one, or let in someone the folder doesn't, but
- * can't keep out anyone the folder lets in.
+ * a document is that group's access to it, whatever the folder says, and with no row its people get what the folder
+ * gives. So a row can lower a group, raise one, or let in someone the folder doesn't. One without Read would keep its
+ * group out, which Healdan doesn't offer: see the last two rules.
  * <p>
  * Anyone with Security on the document changes them, administrators included, under these rules, the first two the
  * folder's ({@link AccessRules}), each checked before anything is written, so a refusal changes nothing:
@@ -61,8 +61,7 @@ import com.logicaldoc.util.spring.Context;
  * may stay;</li>
  * <li>{@code guest} and a read-only person's own group get Read Only at most, as on a folder, the cap binding only what
  * a row adds to what the document grants that group now;</li>
- * <li>a row that grants nothing is refused, with {@link PermissionsDocumentListener}'s words, as it would keep no one
- * out;</li>
+ * <li>a row that grants nothing is refused, with {@link PermissionsDocumentListener}'s words;</li>
  * <li>a new or changed row without Read is refused ({@link #NO_READ}), as LogicalDOC would keep its group out of a
  * document the folder lets them read; a row already stored that comes back as it is may stay, so one LogicalDOC or the
  * Classic Interface left doesn't block every other change;</li>

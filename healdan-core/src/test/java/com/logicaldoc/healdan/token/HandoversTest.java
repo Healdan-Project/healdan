@@ -30,6 +30,7 @@ import org.junit.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.logicaldoc.core.security.Client;
+import com.logicaldoc.core.security.HealdanKeys;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.user.User;
@@ -37,7 +38,6 @@ import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.security.user.UserSource;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.support.HealdanFixtures;
-import com.logicaldoc.util.crypt.Encrypter;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -96,8 +96,8 @@ public class HandoversTest extends AbstractHealdanTestCase {
 		assertTrue(key, key.startsWith(Handovers.PREFIX));
 		assertEquals(Handovers.PREFIX.length() + 43, key.length());
 		assertNotEquals(code, key);
-		assertNotEquals(Encrypter.encodeSHA256(code), session.getKey());
-		assertNotEquals(Encrypter.encodeSHA256(issued.token()), session.getKey());
+		assertNotEquals(HealdanKeys.hash(code), session.getKey());
+		assertNotEquals(HealdanKeys.hash(issued.token()), session.getKey());
 		// And the key stood for the redeem alone
 		assertThrows(TokenRefusedException.class, () -> SessionManager.get().newSession(key, client));
 

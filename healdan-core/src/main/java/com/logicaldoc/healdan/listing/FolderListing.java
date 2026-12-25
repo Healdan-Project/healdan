@@ -43,9 +43,9 @@ import com.logicaldoc.util.spring.Context;
  * (M6 spec sections 9.2 and 9.5), so a page reads only its own rows.
  * <p>
  * It shows what {@link AccessChecks#readableDocuments} would, restated in
- * SQL: the folder's READ asked once; a document whose own ACL rows for the
- * user's groups grant anything is read if they grant READ, any other takes
- * its folder's answer, and an administrator reads all; it must be published
+ * SQL: the folder's READ asked once; a document with own ACL rows for the
+ * user's groups is read if one grants READ, any other takes its folder's
+ * answer, and an administrator reads all; it must be published
  * now, unless the user {@link AccessChecks#seesUnpublished sees unpublished
  * documents}; deleted documents never show. Besides, as the API's lists
  * decide, a document shows only with a doc # of 1 to 18 digits
@@ -537,9 +537,8 @@ public class FolderListing {
 			if (!seesUnpublished)
 				published(select);
 			if (!admin) {
-				// The user's own ACL rows that grant anything decide, by READ; with none, the folder does
-				select.where.add(folderRead ? "(%s or not %s)".formatted(reading(), granting())
-						: "(%s and %s)".formatted(granting(), reading()));
+				// The document's own ACL rows for the user decide, by READ; with none, the folder does
+				select.where.add(folderRead ? "(%s or not %s)".formatted(reading(), ownRow()) : reading());
 				select.params.addValue("user", userId);
 			}
 		};
@@ -549,9 +548,9 @@ public class FolderListing {
 	 * Documents given by id, anywhere, that the user may read: the rule of
 	 * {@link #readable(Folder, User)}, with each document's folder's READ asked
 	 * once per folder. With {@code R} for "a row of the user's groups grants
-	 * READ" and {@code G} for "a row of theirs grants anything", R implies G,
-	 * so that rule, {@code R or not G} in a readable folder and {@code G and R}
-	 * in another, is {@code R or (the folder is readable and not G)}.
+	 * READ" and {@code G} for "the document has a row of theirs", that rule,
+	 * {@code R or not G} in a readable folder and {@code R} in another, is
+	 * {@code R or (the folder is readable and not G)}.
 	 */
 	private Scope readable(List<Long> docIds, FolderReads reads, int max) throws PersistenceException {
 		Scope listed = ids(docIds, max);
@@ -573,7 +572,7 @@ public class FolderListing {
 				published(select);
 			if (!admin) {
 				select.where.add(readFolders.isEmpty() ? reading()
-						: "(%s or (d.ld_folderid in (:readfolders) and not %s))".formatted(reading(), granting()));
+						: "(%s or (d.ld_folderid in (:readfolders) and not %s))".formatted(reading(), ownRow()));
 				if (!readFolders.isEmpty())
 					select.params.addValue("readfolders", readFolders);
 				select.params.addValue("user", userId);
@@ -590,10 +589,9 @@ public class FolderListing {
 		select.params.addValue("now", new Timestamp(System.currentTimeMillis()));
 	}
 
-	/** Some own ACL row of the user's groups grants anything */
-	private static String granting() {
-		return "exists (select 1 from ld_document_acl a where a.ld_docid = d.ld_id and %s and (%s) > 0)"
-				.formatted(USER_GROUPS, AccessChecks.anyPermission("a."));
+	/** The document has an own ACL row for one of the user's groups, even one that grants nothing */
+	private static String ownRow() {
+		return "exists (select 1 from ld_document_acl a where a.ld_docid = d.ld_id and %s)".formatted(USER_GROUPS);
 	}
 
 	/** Some own ACL row of the user's groups grants READ */
