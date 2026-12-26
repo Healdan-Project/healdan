@@ -28,10 +28,11 @@ import com.logicaldoc.healdan.rules.Vetoes;
 /**
  * Refuses a save of a document's permissions in which a row grants nothing
  * (spec 2026-11-13-document-rows-that-grant-nothing). CE's
- * {@code getAllowedPermissions} reads such a row as no row and gives its group
- * the folder's permissions, so it keeps no one out, while CE's folder list and
- * searches hide the document from that group: a row with nothing ticked looks
- * like a denial and isn't one.
+ * {@code getAllowedPermissions} read such a row as no row until the sync of
+ * 2026-12-25, and gave its group the folder's permissions. It now keeps the
+ * group out of the document, unless another row lets the person in. Healdan
+ * still saves none: its screens don't offer a denial, and a row with nothing
+ * ticked is more likely a mistake than one.
  * <p>
  * Only stores with the event {@code PERMISSION} are checked: the Classic
  * Security tab's and REST's {@code setAccessControlList}. The Classic bulk
@@ -50,9 +51,8 @@ public class PermissionsDocumentListener implements DocumentListener {
 	static final String NOTHING_A_GUEST_CAN_HAVE = "Nothing is ticked for %s that a read-only account can have: "
 			+ "Write, Delete, Move and the other changes don't count for one.";
 
-	static final String KEEPS_NO_ONE_OUT = "A row that grants nothing keeps no one out: they'd still have the "
-			+ "folder's access. Tick what they may do, or remove the row. To keep someone out of a document, move it "
-			+ "to a folder they can't read.";
+	static final String NOT_SAVED = "Healdan doesn't save a row that grants nothing. Tick what they "
+			+ "may do, or remove the row. To keep someone out of a document, move it to a folder they can't read.";
 
 	/**
 	 * What CE takes off a guest's row before it stores it
@@ -124,7 +124,7 @@ public class PermissionsDocumentListener implements DocumentListener {
 			sentences.add(NOTHING_TICKED.formatted(join(nothing)));
 		if (!guests.isEmpty())
 			sentences.add(NOTHING_A_GUEST_CAN_HAVE.formatted(join(guests)));
-		sentences.add(KEEPS_NO_ONE_OUT);
+		sentences.add(NOT_SAVED);
 		return String.join(" ", sentences);
 	}
 

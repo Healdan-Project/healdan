@@ -255,9 +255,9 @@ public class DocumentAccessServiceTest extends AbstractHealdanTestCase {
 	public void aRowThatGrantsNothingIsRefused() throws Exception {
 		DbSnapshot db = fx.snapshot();
 
-		assertRefused("Nothing is ticked for Property. A row that grants nothing keeps no one out: they'd still have "
-				+ "the folder's access. Tick what they may do, or remove the row. To keep someone out of a document, "
-				+ "move it to a folder they can't read.",
+		assertRefused("Nothing is ticked for Property. Healdan doesn't save a row that grants nothing. Tick what "
+				+ "they may do, or remove the row. To keep someone out of a document, move it to a folder they can't "
+				+ "read.",
 				() -> service.save(document, List.of(group(readers, RO), group(property, Set.of())), owner));
 
 		db.assertUnchanged();
@@ -466,9 +466,9 @@ public class DocumentAccessServiceTest extends AbstractHealdanTestCase {
 		fx.documentRow(document.getId(), visitorsGroup, Permission.WRITE);
 		DbSnapshot db = fx.snapshot();
 		assertRefused("Nothing is ticked for " + name(visitor) + " that a read-only account can have: Write, Delete, "
-				+ "Move and the other changes don't count for one. A row that grants nothing keeps no one out: they'd "
-				+ "still have the folder's access. Tick what they may do, or remove the row. To keep someone out of a "
-				+ "document, move it to a folder they can't read.",
+				+ "Move and the other changes don't count for one. Healdan doesn't save a row that grants "
+				+ "nothing. Tick what they may do, or remove the row. To keep someone out of a document, move it to a "
+				+ "folder they can't read.",
 				() -> service.save(document, List.of(person(visitor, EnumSet.of(Permission.WRITE)),
 						person(viewer, EnumSet.of(Permission.READ, Permission.DOWNLOAD)), group(property, RO)),
 						owner));

@@ -57,7 +57,6 @@ import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.security.user.UserEvent;
 import com.logicaldoc.core.security.user.UserHistory;
 import com.logicaldoc.util.config.ContextProperties;
-import com.logicaldoc.util.crypt.Encrypter;
 import com.logicaldoc.util.plugin.PluginException;
 import com.logicaldoc.util.spring.Context;
 
@@ -122,7 +121,7 @@ public class SessionManagerThrottleTest extends AbstractCoreTestCase {
 
 		try (Connection con = getConnection(); Statement st = con.createStatement()) {
 			st.executeUpdate("update ld_user set ld_password = '%s' where ld_id = 4"
-					.formatted(Encrypter.encodeSHA256(PASSWORD)));
+					.formatted(HealdanKeys.hash(PASSWORD)));
 		} catch (Exception e) {
 			throw new IllegalStateException(e);
 		}
@@ -397,7 +396,7 @@ public class SessionManagerThrottleTest extends AbstractCoreTestCase {
 
 		assertEquals(-1L, count(LoginThrottle.LOGINFAIL_IP + outside.getAddress()));
 		assertEquals(-1L, count(LoginThrottle.LOGINFAIL_USERNAME + "author"));
-		assertEquals(-1L, count(LoginThrottle.LOGINFAIL_APIKEY + Encrypter.encodeSHA256(made)));
+		assertEquals(-1L, count(LoginThrottle.LOGINFAIL_APIKEY + HealdanKeys.hash(made)));
 		assertEquals(0, SessionManager.get().countOpened("author"));
 		// The address isn't blocked, and the password signs in as before
 		assertNotNull(signIn("author", PASSWORD, outside));
@@ -432,7 +431,7 @@ public class SessionManagerThrottleTest extends AbstractCoreTestCase {
 		assertNull(SecurityContextHolder.getContext().getAuthentication());
 		assertEquals(0, SessionManager.get().countOpened("author"));
 		assertEquals(failedBefore, failedSignIns());
-		assertEquals(-1L, count(LoginThrottle.LOGINFAIL_APIKEY + Encrypter.encodeSHA256(key.getDecodedKey())));
+		assertEquals(-1L, count(LoginThrottle.LOGINFAIL_APIKEY + HealdanKeys.hash(key.getDecodedKey())));
 	}
 
 	// Every failed sign-in recorded, whoever's
@@ -575,7 +574,7 @@ public class SessionManagerThrottleTest extends AbstractCoreTestCase {
 				() -> SessionManager.get().newSession("author", "wrong", key, outside));
 
 		assertEquals(-1L, count(LoginThrottle.LOGINFAIL_APIKEY + key));
-		assertEquals(1L, count(LoginThrottle.LOGINFAIL_APIKEY + Encrypter.encodeSHA256(key)));
+		assertEquals(1L, count(LoginThrottle.LOGINFAIL_APIKEY + HealdanKeys.hash(key)));
 	}
 
 	@Test

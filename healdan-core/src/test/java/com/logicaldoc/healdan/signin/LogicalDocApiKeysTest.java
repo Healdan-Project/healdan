@@ -34,6 +34,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import com.logicaldoc.core.security.Client;
+import com.logicaldoc.core.security.HealdanKeys;
 import com.logicaldoc.core.security.LoginThrottle;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
@@ -54,7 +55,6 @@ import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.signin.SignInAccounts.Allowed;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.support.LogCapture;
-import com.logicaldoc.util.crypt.Encrypter;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -245,7 +245,7 @@ public class LogicalDocApiKeysTest extends AbstractHealdanTestCase {
 		Session bobsSession = SessionManager.get().newSession("bob", HealdanFixtures.PASSWORD, client);
 
 		// A local account with a password again behind Healdan's back, as a restore could leave it
-		String hash = Encrypter.encodeSHA256(HealdanFixtures.PASSWORD);
+		String hash = HealdanKeys.hash(HealdanFixtures.PASSWORD);
 		jdbc().update("update ld_user set ld_source = ?, ld_password = ? where ld_id = ?",
 				UserSource.DEFAULT.ordinal(), hash, jane.getId());
 		UserDAO.get().evict(jane.getId());

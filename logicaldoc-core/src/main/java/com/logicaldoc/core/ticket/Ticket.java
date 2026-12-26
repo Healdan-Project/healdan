@@ -5,12 +5,10 @@ import java.util.Date;
 import java.util.UUID;
 
 import org.hsqldb.lib.StringUtil;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import com.logicaldoc.core.PersistentObject;
 import com.logicaldoc.core.security.user.User;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 
 import jakarta.persistence.Cacheable;
 import jakarta.persistence.Column;
@@ -30,8 +28,6 @@ import jakarta.persistence.Transient;
 public class Ticket extends PersistentObject {
 
     private static final long serialVersionUID = 1L;
-
-    private static Logger log = LoggerFactory.getLogger(Ticket.class);
 
     public static final int DOWNLOAD = 0;
 
@@ -183,12 +179,7 @@ public class Ticket extends PersistentObject {
     }
 
     public boolean checkPassword(String password) {
-        try {
-            return Encrypter.encodeSHA256(password).equals(getPassword());
-        } catch (NoSuchAlgorithmException e) {
-            log.error(e.getMessage(), e);
-            return false;
-        }
+        return PasswordEncoder.matches(password, getPassword());
     }
 
     public String getSuffix() {
@@ -306,7 +297,7 @@ public class Ticket extends PersistentObject {
         if (StringUtil.isEmpty(pwd)) {
             password = null;
         } else {
-            password = Encrypter.encodeSHA256(pwd);
+            password = PasswordEncoder.encode(pwd);
         }
     }
 

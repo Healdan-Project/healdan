@@ -14,6 +14,7 @@ import org.junit.Test;
 
 import com.logicaldoc.core.security.Client;
 import com.logicaldoc.core.security.SessionManager;
+import com.logicaldoc.core.security.authentication.PasswordAlreadyUsedException;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.security.user.UserHistory;
@@ -97,10 +98,10 @@ public class TokenUserListenerTest extends AbstractHealdanTestCase {
 
 		SessionManager.get().newSession("clerk", HealdanFixtures.PASSWORD, (Client) null);
 
-		// Re-setting the same password is not a change
+		// Setting the same password again is refused, though its hash is a new one
 		User loaded = UserDAO.get().findById(clerk.getId(), true);
 		loaded.setDecodedPassword(HealdanFixtures.PASSWORD);
-		store(loaded);
+		assertThrows(PasswordAlreadyUsedException.class, () -> store(loaded));
 
 		assertEquals(2, ApiTokens.get().list(clerk.getId()).size());
 	}

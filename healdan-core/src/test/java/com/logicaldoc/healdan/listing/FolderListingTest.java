@@ -576,8 +576,8 @@ public class FolderListingTest extends AbstractHealdanTestCase {
 		ruleLayout();
 
 		ListedPage page = FolderListing.get().page(open, alice, all());
-		assertEquals(set(a, b, d, h), new HashSet<>(page.docIds()));
-		assertEquals(4, page.total());
+		assertEquals(set(a, b, d), new HashSet<>(page.docIds()));
+		assertEquals(3, page.total());
 
 		// A folder Alice can't read shows only what her own grants open
 		ListedPage shut = FolderListing.get().page(closed, alice, all());
@@ -646,9 +646,9 @@ public class FolderListingTest extends AbstractHealdanTestCase {
 		ruleLayout();
 		Facets facets = FolderListing.get().facets(open, alice, all(), Set.of("type", "author"));
 
-		// A and B are PDFs, D and H Word: C, E, F and the G's are PDFs too, and never counted
-		assertEquals(Map.of("pdf", 2L, "word", 2L), facets.counts().get("type"));
-		assertEquals(Map.of("admin", 4L), facets.counts().get("author"));
+		// A and B are PDFs, D is Word: C, E, F and the G's are PDFs too, and H Word, and never counted
+		assertEquals(Map.of("pdf", 2L, "word", 1L), facets.counts().get("type"));
+		assertEquals(Map.of("admin", 3L), facets.counts().get("author"));
 		assertEquals(Set.of("type", "author"), facets.counts().keySet());
 
 		assertEquals(Map.of("pdf", 1L),

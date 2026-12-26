@@ -21,6 +21,7 @@ import org.junit.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.logicaldoc.core.security.Client;
+import com.logicaldoc.core.security.HealdanKeys;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.Tenant;
@@ -38,7 +39,6 @@ import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.token.ApiTokens;
 import com.logicaldoc.healdan.token.HealdanTokenAuthenticator;
 import com.logicaldoc.healdan.token.TokenRefusedException;
-import com.logicaldoc.util.crypt.Encrypter;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -107,7 +107,7 @@ public class SignInsTest extends AbstractHealdanTestCase {
 		assertTrue(key, key.matches("[0-9A-F]{64}"));
 		for (String known : new String[] { "jane", String.valueOf(jane.getId()), "jane@firm.example", "sub-jane" }) {
 			assertNotEquals(known, key);
-			assertNotEquals(Encrypter.encodeSHA256(known), key);
+			assertNotEquals(HealdanKeys.hash(known), key);
 		}
 		// CE's label keeps the key's first 7 characters and its last 4
 		assertTrue(session.getKeyLabel(), session.getKeyLabel().startsWith("hd_sign..."));
@@ -117,7 +117,7 @@ public class SignInsTest extends AbstractHealdanTestCase {
 		String oneTime = session.getDecodedKey();
 		assertTrue(oneTime, oneTime.startsWith(SignIns.PREFIX));
 		assertEquals(SignIns.PREFIX.length() + 43, oneTime.length());
-		assertEquals(key, Encrypter.encodeSHA256(oneTime));
+		assertEquals(key, HealdanKeys.hash(oneTime));
 		assertNotEquals(session.getSid(), oneTime);
 
 		// And the key stood for the sign-in alone: no one can open another session with it

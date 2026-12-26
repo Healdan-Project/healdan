@@ -169,13 +169,13 @@ public class ReadableDocumentsTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void testRules() throws Exception {
-		// No own rows for his group, other groups' rows, or rows that grant nothing: the folder decides
+		// No own rows for his group, or only other groups' rows: the folder decides
 		Set<Long> bobs = listed(bob);
 		assertTrue(bobs.contains(plain.getId()));
 		assertTrue(bobs.contains(otherGroups.getId()));
-		assertTrue(bobs.contains(emptyRows.getId()));
-		// Rows that grant something but not READ close the document
+		// Rows of his that don't grant READ close the document, even ones that grant nothing
 		assertFalse(bobs.contains(ownNoRead.getId()));
+		assertFalse(bobs.contains(emptyRows.getId()));
 		// Not published to a user outside admin and publisher
 		assertFalse(bobs.contains(unpublished.getId()));
 		// Alice's rows on a document say nothing about Bob
@@ -184,6 +184,7 @@ public class ReadableDocumentsTest extends AbstractHealdanTestCase {
 		Set<Long> alices = listed(alice);
 		assertTrue(alices.contains(ownRead.getId()));
 		assertTrue(alices.contains(ownNoRead.getId()));
+		assertTrue(alices.contains(emptyRows.getId()));
 
 		assertEquals(6, listed(admin).size());
 		Set<Long> carols = listed(carol);

@@ -477,7 +477,19 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   no id had none, and logged a signed-in session's folder, named by its whole id, at debug.
 - **`DownloadServletTest`**, in `logicaldoc-webapp` and in `UPSTREAM_TESTS`, checks LogicalDOC's `/download`, which
   still answers: a person whose only grant is on the document, not its folder, gets the file, and one without
-  Download is refused.
+  Download gets a `404`.
+- **`HealdanPasswordHashTest`**, in `logicaldoc-core` and in `UPSTREAM_TESTS`, checks Healdan's edits to LogicalDOC's
+  password hashing: a password hashed with SHA-256 signs in and keeps its hash, a new one is stored with PBKDF2, only as
+  many old passwords are refused as the setting says, LogicalDOC's fallback `admin` sign-in takes either hash, and a
+  key stays SHA-256. It also checks that a password the rules no longer accept signs in while LogicalDOC's check at
+  sign-in (`password.checklogin`) is off, and is refused and marked expired while it's on; that a sign-in still waiting
+  for the session manager's lock when the password changes is refused, that no sign-in leaves anything on its thread,
+  and that what it keeps there while it runs shows neither the password nor its hash as text; and that a document with
+  no password isn't kept as unlocked for the session.
+- **`RefusalCostTest`**, in `healdan-api`, checks that refusing a password costs one slow hash on each route that checks
+  one, whether the username is unknown, or its account has no password, an old hash, an expired password or is
+  disabled, and that no sign-in makes one while it holds the session manager's lock. It counts the hashes
+  (`SlowHashes`, in `healdan-core`'s test-jar, stands in front of the JDK's PBKDF2), as times vary with the machine.
 - **`LogFilesTest`** checks the Server Log over the test `log.xml` (below): the list's order and labels, sizes with the
   rolled-over files, the `_WEB` copies and the empty logs left out, and the main log with no file; a name only ever one
   of the logs'; the newest entries and those before; forward over more than 200, with a level and without, and a

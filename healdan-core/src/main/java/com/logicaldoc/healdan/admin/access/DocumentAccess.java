@@ -16,8 +16,8 @@ import java.util.List;
  * @param folderRows what the folder grants, its own rows or those of the folder it follows, as
  *        {@link FolderAccessService#read} lists them, the matter's owner's row marked
  * @param exceptions the document's own rows, groups first, then people, each by name, each with its level by
- *        {@link AccessLevel#ofDocument}; rows that grant nothing, and rows of groups deleted with no one left in them,
- *        left out, as LogicalDOC reads neither
+ *        {@link AccessLevel#ofDocument}; rows that grant nothing, which Healdan never saves, and rows of groups deleted
+ *        with no one left in them, left out
  * @param canChange whether the person asking may change the exceptions: they hold Security on the document
  */
 public record DocumentAccess(long docId, long folderId, String folderName, List<AccessRow> folderRows,

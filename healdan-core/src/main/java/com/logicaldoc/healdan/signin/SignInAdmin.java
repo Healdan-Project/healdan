@@ -3,7 +3,6 @@
 
 package com.logicaldoc.healdan.signin;
 
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -225,11 +224,7 @@ public class SignInAdmin {
 
 		// As CE's admin Change Password leaves an account, in one store: CE refuses a DEFAULT account with no password
 		user.setSource(UserSource.DEFAULT);
-		try {
-			user.setDecodedPassword(password);
-		} catch (NoSuchAlgorithmException e) {
-			throw new PersistenceException("Couldn't make a temporary password", e);
-		}
+		user.setDecodedPassword(password);
 		user.setPasswordChanged(new Date());
 		user.setRepass("");
 		user.setPasswordExpired(true);

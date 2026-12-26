@@ -2,7 +2,6 @@ package com.logicaldoc.core.document;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.security.NoSuchAlgorithmException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -20,6 +19,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -667,7 +667,7 @@ public class HibernateDocumentDAO extends HibernatePersistentObjectDAO<Document>
         StringBuilder query = new StringBuilder("SELECT ld_count, ld_tag from ld_uniquetag where 1 = 1 ");
         if (StringUtils.isNotEmpty(firstLetter)) {
             query.append(" and lower(ld_tag) like :tagLike ");
-            params.put("tagLike", "%s%%".formatted(firstLetter.substring(0,1).toLowerCase()));
+            params.put("tagLike", "%s%%".formatted(firstLetter.substring(0, 1).toLowerCase()));
         }
 
         if (tenantId != null)
@@ -1439,11 +1439,7 @@ public class HibernateDocumentDAO extends HibernatePersistentObjectDAO<Document>
             if (StringUtils.isNotEmpty(doc.getPassword()))
                 throw new PersistenceException("The document already has a password, unset it first");
 
-            try {
-                doc.setDecodedPassword(password);
-            } catch (NoSuchAlgorithmException e) {
-                throw new PersistenceException("Cannot cript the password", e);
-            }
+            doc.setDecodedPassword(password);
             store(doc, transaction);
 
             List<Version> versions = versionDAO.findByDocId(docId);
@@ -1594,6 +1590,10 @@ public class HibernateDocumentDAO extends HibernatePersistentObjectDAO<Document>
         permissionColumn.put("LDCUSTOMID", Permission.CUSTOMID);
         permissionColumn.put("LDREVISION", Permission.REVISION);
 
+        // Tells if the document specifies a policy for the user's groups, even one
+        // that grants nothing
+        final AtomicBoolean documentPolicyFound = new AtomicBoolean(false);
+
         queryForResultSet(
                 """
                   select ld_read as LDREAD, ld_write as LDWRITE, ld_security as LDSECURITY, ld_immutable as LDIMMUTABLE,
@@ -1611,6 +1611,7 @@ public class HibernateDocumentDAO extends HibernatePersistentObjectDAO<Document>
                         docId, userId),
                 null, null, rows -> {
                     while (rows.next()) {
+                        documentPolicyFound.set(true);
                         for (Entry<String, Permission> entry : permissionColumn.entrySet()) {
                             String column = entry.getKey();
                             Permission permission = entry.getValue();
@@ -1620,7 +1621,7 @@ public class HibernateDocumentDAO extends HibernatePersistentObjectDAO<Document>
                     }
                 });
 
-        if (permissions.isEmpty()) {
+        if (!documentPolicyFound.get()) {
             // The document does not specify its own permissions so use the
             // folder's ones
             long folderId = queryForLong("select ld_folderid from ld_document where ld_id = %d".formatted(docId));

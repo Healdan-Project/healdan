@@ -37,6 +37,7 @@ import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.store.FSStore;
 import com.logicaldoc.core.store.Store;
 import com.logicaldoc.core.threading.ThreadPools;
@@ -611,6 +612,22 @@ public class ValueSearchTest extends AbstractHealdanTestCase {
 		jdbc.update("update ld_document set ld_published = 0 where ld_id = ?", commented.getId());
 		new BulkHits().evict(List.of(commented.getId()));
 		assertEquals(List.of(), search("overdue", carol, null, false));
+		assertEquals(List.of(invoice, commented.getId()), search("overdue"));
+	}
+
+	@Test
+	public void testARowThatGrantsNothingKeepsAReaderOut() throws Exception {
+		User carol = fx.user("carol", readers.getName());
+		fx.grant(FolderDAO.get().findById(documents.getParentId()), readers, Permission.READ);
+		text(invoice, status, "Long overdue");
+		text(commented.getId(), status, "Long overdue");
+
+		// The document's own row decides, though her folder reads
+		fx.documentRow(invoice, readers.getId());
+		assertEquals(List.of(commented.getId()), search("overdue", carol, null, false));
+		// The query itself leaves it out, so it doesn't count toward the cap
+		assertEquals(List.of(commented.getId()), ValueMatch.documentIds("overdue", Tenant.DEFAULT_ID, 0,
+				ValueMatch.Kind.ALL, UserDAO.get().findById(carol.getId()), null, false));
 		assertEquals(List.of(invoice, commented.getId()), search("overdue"));
 	}
 

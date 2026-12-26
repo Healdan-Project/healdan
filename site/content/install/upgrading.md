@@ -423,6 +423,11 @@ nothing, removed:`. A person's own group is named `_user_` and the person's user
 doesn't change. A document those rows hid shows in folder lists and in searches to the people who could already open
 it. If one of them should be kept from someone, move it to a folder they can't read.
 
+Since the upgrade that brings LogicalDOC's changes of December 25, 2026, such a row does keep its person or group out
+of the document. Healdan still refuses to save one. An install that has run any version since November 2026 has none
+left, but for a row that lost everything it granted when its user was made read-only: that user can't open that
+document until its exceptions are next changed, which takes the row off.
+
 ## What Was Already in the Trash
 
 The upgrade that brings the Trash's three places (In the Trash, Removed and destroyed) makes an item of everything
@@ -480,3 +485,14 @@ Trash included.
   protects documents with a password". The Admin app's [Audit Trail](../../admin/monitoring/audit-trail/) shows it,
   under the document's doc #.
 - **It runs once.** With no protected document, it changes nothing.
+
+## Passwords Are Hashed More Strongly
+
+Since the upgrade that brings LogicalDOC's changes of December 25, 2026, a new password is stored as a salted
+PBKDF2 hash, which is far slower to guess from a stolen copy of the database than the SHA-256 one before it.
+
+- **Nobody has to do anything.** Everyone signs in with the password they have.
+- **A password set before the upgrade keeps its old hash** until it's next changed. To have an account's replaced
+  sooner, have its password changed.
+- **An earlier version can't check a new hash.** If you go back to one, restore the database from before the upgrade
+  too, or anyone whose password changed since can't sign in.

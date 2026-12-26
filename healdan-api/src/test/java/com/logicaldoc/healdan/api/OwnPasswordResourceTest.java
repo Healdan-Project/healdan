@@ -200,7 +200,7 @@ public class OwnPasswordResourceTest extends ApiTestCase {
 		assertTrue(HealdanThrottle.isPassword("clerk", HealdanFixtures.PASSWORD));
 	}
 
-	// Whatever the install's password history: CE's store would see no change and revoke no device token
+	// Whatever the install's password history: CE's store checks only that, and takes the same password as a new one
 	@Test
 	public void testTheCurrentPasswordIsNoNewOne() {
 		MockHttpSession web = signInWeb(clerk);

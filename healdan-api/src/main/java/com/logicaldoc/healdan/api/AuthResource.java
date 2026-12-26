@@ -401,7 +401,7 @@ public class AuthResource {
 		if (throttled != null)
 			return throttled;
 		// CE's chain reports an expired password whatever the password given, so only the right one hears it
-		if (e instanceof PasswordExpiredException && HealdanThrottle.isPassword(username, password))
+		if (e instanceof PasswordExpiredException && HealdanThrottle.wasPassword(e, username, password))
 			return new ApiProblem(401, "password-expired", PASSWORD_EXPIRED);
 		return signInFailed();
 	}

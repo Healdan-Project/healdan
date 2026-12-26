@@ -12,6 +12,10 @@ public class AuthenticationException extends RuntimeException {
 
     private final transient Authenticator authenticator;
 
+    // Healdan edit: what the refused sign-in found about its password, for
+    // HealdanThrottle.wasPassword; null when it wasn't checked
+    private Boolean passwordRight;
+
     public AuthenticationException() {
         super();
         authenticator = null;
@@ -41,6 +45,14 @@ public class AuthenticationException extends RuntimeException {
 
     public Authenticator getAuthenticator() {
         return authenticator;
+    }
+
+    public Boolean getPasswordRight() {
+        return passwordRight;
+    }
+
+    public void setPasswordRight(Boolean passwordRight) {
+        this.passwordRight = passwordRight;
     }
 
     public boolean mustRecordFailure() {

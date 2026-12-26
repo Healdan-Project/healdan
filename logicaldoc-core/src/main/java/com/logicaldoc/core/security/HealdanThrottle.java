@@ -3,7 +3,6 @@
 
 package com.logicaldoc.core.security;
 
-import java.security.NoSuchAlgorithmException;
 import java.util.Date;
 import java.util.Locale;
 
@@ -19,12 +18,10 @@ import com.logicaldoc.core.security.authentication.AuthenticationException;
 import com.logicaldoc.core.security.authentication.PasswordExpiredException;
 import com.logicaldoc.core.security.authentication.UnconfirmedLegalsException;
 import com.logicaldoc.core.security.user.HibernateUserDAO;
-import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.sequence.Sequence;
 import com.logicaldoc.core.sequence.SequenceDAO;
 import com.logicaldoc.util.config.ContextProperties;
-import com.logicaldoc.util.crypt.Encrypter;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -37,7 +34,8 @@ import com.logicaldoc.util.spring.Context;
  * <p>
  * Healdan addition: lives in its own file so upstream merges don't touch it.
  * It's public for {@link #account(String)}, {@link #passwordSet(String)},
- * {@link #isPassword(String, String)} and {@link #isApiKey(String)} only.
+ * {@link #isPassword(String, String)}, {@link #wasPassword} and
+ * {@link #isApiKey(String)} only.
  */
 public final class HealdanThrottle {
 
@@ -178,7 +176,9 @@ public final class HealdanThrottle {
      * @param refusal why the chain refused the sign-in
      */
     static void failed(String account, String password, String key, Client client, AuthenticationException refusal) {
-        if (finishable(refusal) && StringUtils.isEmpty(key) && isPassword(account, password)) {
+        // The refusal outlives the sign-in, so it carries the answer to the API's own question
+        refusal.setPasswordRight(HealdanPasswords.found(password));
+        if (finishable(refusal) && StringUtils.isEmpty(key) && wasPassword(refusal, account, password)) {
             LoginThrottle.recordFailedLogin(account, client, refusal.getMessage());
             succeeded(account, key, client);
             return;
@@ -214,9 +214,9 @@ public final class HealdanThrottle {
     /**
      * Whether the password is the account's, checked as
      * {@code DefaultAuthenticator} checks it. An account with no password,
-     * such as one that signs in through a provider, never matches. The API's
-     * sign-in asks it too, so that its {@code password-expired} answer and
-     * the throttle agree.
+     * such as one that signs in through a provider, never matches. It costs
+     * one slow hash, whether the account exists or not
+     * ({@link HealdanPasswords#matches}).
      *
      * @param username the username as given, which names its account as
      *        {@link #account(String)} does
@@ -229,14 +229,30 @@ public final class HealdanThrottle {
         if (StringUtils.isEmpty(account) || StringUtils.isEmpty(password))
             return false;
         try {
-            User user = UserDAO.get().getUser(account);
-            return user != null && user.getPassword() != null
-                    && user.getPassword().equals(Encrypter.encodeSHA256(password));
-        } catch (PersistenceException | NoSuchAlgorithmException e) {
+            return HealdanPasswords.matches(UserDAO.get().getUser(account), password);
+        } catch (PersistenceException e) {
             // Counted, rather than let a sign-in off unchecked
             log.warn("{}", e.getMessage(), e);
             return false;
         }
+    }
+
+    /**
+     * Whether the password a sign-in was just refused with is the account's,
+     * as {@link #isPassword} says, but from what that sign-in found, without a
+     * slow hash of its own: one more for some refusals only would tell them
+     * from the others by their time. The API's sign-ins ask it too, so that
+     * what they answer and the throttle agree.
+     *
+     * @param refusal the sign-in's refusal, which carries what it found
+     * @param username the username as given to the sign-in
+     * @param password the password given to it
+     *
+     * @return true when the password is the account's
+     */
+    public static boolean wasPassword(AuthenticationException refusal, String username, String password) {
+        Boolean found = refusal.getPasswordRight();
+        return found != null ? found : isPassword(username, password);
     }
 
     /**
@@ -249,11 +265,7 @@ public final class HealdanThrottle {
      * @return the counter's name
      */
     static String keyCounter(String key) {
-        try {
-            return LoginThrottle.LOGINFAIL_APIKEY + Encrypter.encodeSHA256(key);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+        return LoginThrottle.LOGINFAIL_APIKEY + HealdanKeys.hash(key);
     }
 
     /**
@@ -269,7 +281,7 @@ public final class HealdanThrottle {
             ApiKey apiKey = ApiKeyDAO.get().findByKey(key);
             if (apiKey != null)
                 return apiKey.getLabel();
-        } catch (PersistenceException | NoSuchAlgorithmException e) {
+        } catch (PersistenceException e) {
             log.warn("{}", e.getMessage(), e);
         }
         return "unknown";

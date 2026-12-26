@@ -22,7 +22,7 @@ import com.logicaldoc.core.security.user.UserSource;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.support.HealdanFixtures;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.spring.Context;
 
 public class SmokeWebUserSeedTest extends AbstractHealdanTestCase {
@@ -55,7 +55,7 @@ public class SmokeWebUserSeedTest extends AbstractHealdanTestCase {
 		assertTrue(user.isEnabled());
 		assertEquals(User.Type.DEFAULT, user.getType());
 		assertEquals(UserSource.DEFAULT, user.getSource());
-		assertEquals(Encrypter.encodeSHA256(SmokeWebUserSeed.PASSWORD), user.getPassword());
+		assertTrue(PasswordEncoder.matches(SmokeWebUserSeed.PASSWORD, user.getPassword()));
 		assertFalse(user.isAdmin());
 		assertTrue(UserHistoryDAO.get().findByUserId(user.getId()).stream()
 				.anyMatch(h -> UserEvent.CREATED.toString().equals(h.getEvent())));
@@ -81,7 +81,7 @@ public class SmokeWebUserSeedTest extends AbstractHealdanTestCase {
 		User after = UserDAO.get().findByUsername("webuser", true);
 		assertEquals(id, after.getId());
 		assertEquals(password, after.getPassword());
-		assertFalse(Encrypter.encodeSHA256(SmokeWebUserSeed.PASSWORD).equals(after.getPassword()));
+		assertFalse(PasswordEncoder.matches(SmokeWebUserSeed.PASSWORD, after.getPassword()));
 	}
 
 	/** The password is published, so a stack with people never gets the user, whoever set the variable */

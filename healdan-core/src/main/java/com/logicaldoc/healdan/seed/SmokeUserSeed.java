@@ -15,7 +15,7 @@ import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.security.user.UserSource;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 
 /**
  * A smoke-test user that one of {@code docker/tests}' scripts signs in as, for
@@ -79,7 +79,7 @@ abstract class SmokeUserSeed implements SeedStep {
 	public void run() throws Exception {
 		User existing = UserDAO.get().findByUsername(username);
 		if (existing != null) {
-			if (existing.isEnabled() && Encrypter.encodeSHA256(password).equals(existing.getPassword()))
+			if (existing.isEnabled() && PasswordEncoder.matches(password, existing.getPassword()))
 				log.info("The user {} already exists and is left as it is", username);
 			else
 				log.warn("The user {} already exists, {}, and is left as it is, so {} can't sign in as it", username,

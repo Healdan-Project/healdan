@@ -19,6 +19,7 @@ import com.logicaldoc.core.security.LoginThrottle;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.authentication.AuthenticationException;
+import com.logicaldoc.core.security.authentication.PasswordAlreadyUsedException;
 import com.logicaldoc.core.security.authentication.PasswordExpiredException;
 import com.logicaldoc.core.security.authentication.UsernameBlockedException;
 import com.logicaldoc.core.security.user.User;
@@ -107,10 +108,10 @@ public class ThrottleUserListenerTest extends AbstractHealdanTestCase {
 		User user = UserDAO.get().findByUsername("clerk", true);
 		user.setEmail("new.address@example.com");
 		UserDAO.get().store(user);
-		// Setting the same password again isn't a new one
-		user = UserDAO.get().findByUsername("clerk", true);
-		user.setDecodedPassword(HealdanFixtures.PASSWORD);
-		UserDAO.get().store(user);
+		// Setting the same password again is refused, though its hash is a new one
+		User again = UserDAO.get().findByUsername("clerk", true);
+		again.setDecodedPassword(HealdanFixtures.PASSWORD);
+		assertThrows(PasswordAlreadyUsedException.class, () -> UserDAO.get().store(again));
 
 		assertEquals(3L, count(LoginThrottle.LOGINFAIL_USERNAME + "clerk"));
 	}

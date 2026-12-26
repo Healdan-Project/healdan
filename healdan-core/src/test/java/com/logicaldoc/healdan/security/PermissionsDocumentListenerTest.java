@@ -41,15 +41,13 @@ import com.logicaldoc.util.spring.Context;
 
 /**
  * A row of a document's own ACL that grants nothing is refused when the
- * document's permissions are saved: CE's {@code getAllowedPermissions} reads
- * such a row as no row, so it would keep no one out (spec
+ * document's permissions are saved (spec
  * 2026-11-13-document-rows-that-grant-nothing).
  */
 public class PermissionsDocumentListenerTest extends AbstractHealdanTestCase {
 
-	private static final String KEEPS_NO_ONE_OUT = " A row that grants nothing keeps no one out: they'd still have the "
-			+ "folder's access. Tick what they may do, or remove the row. To keep someone out of a document, move it "
-			+ "to a folder they can't read.";
+	private static final String NOT_SAVED = " Healdan doesn't save a row that grants nothing. Tick what "
+			+ "they may do, or remove the row. To keep someone out of a document, move it to a folder they can't read.";
 
 	private final HealdanFixtures fx = new HealdanFixtures();
 
@@ -95,7 +93,7 @@ public class PermissionsDocumentListenerTest extends AbstractHealdanTestCase {
 			savePermissions(row(demo.getUserGroup()));
 			fail("A row that grants nothing was saved");
 		} catch (HealdanRuleException e) {
-			assertEquals("Nothing is ticked for " + demo.getFullName() + "." + KEEPS_NO_ONE_OUT, e.getMessage());
+			assertEquals("Nothing is ticked for " + demo.getFullName() + "." + NOT_SAVED, e.getMessage());
 		}
 		// The refused save left the rows as they were
 		assertEquals(1, rows());
@@ -109,7 +107,7 @@ public class PermissionsDocumentListenerTest extends AbstractHealdanTestCase {
 			savePermissions(row(litigation), row(demo.getUserGroup()), row(admin.getUserGroup(), Permission.READ));
 			fail("Rows that grant nothing were saved");
 		} catch (HealdanRuleException e) {
-			assertEquals("Nothing is ticked for " + demo.getFullName() + " and Litigation." + KEEPS_NO_ONE_OUT,
+			assertEquals("Nothing is ticked for " + demo.getFullName() + " and Litigation." + NOT_SAVED,
 					e.getMessage());
 		}
 		assertEquals(1, rows());
@@ -128,7 +126,7 @@ public class PermissionsDocumentListenerTest extends AbstractHealdanTestCase {
 			fail("A read-only account's row that grants nothing it can have was saved");
 		} catch (HealdanRuleException e) {
 			assertEquals("Nothing is ticked for " + reader.getFullName() + " that a read-only account can have: "
-					+ "Write, Delete, Move and the other changes don't count for one." + KEEPS_NO_ONE_OUT,
+					+ "Write, Delete, Move and the other changes don't count for one." + NOT_SAVED,
 					e.getMessage());
 		}
 		assertEquals(0, rows());
@@ -181,7 +179,7 @@ public class PermissionsDocumentListenerTest extends AbstractHealdanTestCase {
 						row(demo.getUserGroup()), row(reader.getUserGroup(), Permission.WRITE, Permission.MOVE))));
 		assertEquals("Nothing is ticked for " + demo.getFullName() + ". Nothing is ticked for " + reader.getFullName()
 				+ " that a read-only account can have: Write, Delete, Move and the other changes don't count for one."
-				+ KEEPS_NO_ONE_OUT, e.getMessage());
+				+ NOT_SAVED, e.getMessage());
 
 		PermissionsDocumentListener.check(
 				List.of(row(litigation, Permission.READ), row(reader.getUserGroup(), Permission.READ, Permission.WRITE)));

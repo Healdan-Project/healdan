@@ -183,7 +183,8 @@ public class SessionResource {
 		if (!UserDAO.get().isPasswordExpired(user.getUsername()))
 			throw ApiProblem.conflict("refused", NEEDNT_CHANGE);
 
-		// Refused whatever the install's password history: CE's store would see no change and revoke no device token
+		// Refused whatever the install's password history: CE's store checks only that, and takes the same password as a
+		// new one
 		if (next.equals(current))
 			throw ApiProblem.validation(
 					List.of(new FieldError(PasswordChanges.NEW, "used-before", OwnPasswordResource.SAME)));
@@ -211,7 +212,7 @@ public class SessionResource {
 		if (e instanceof AccountNotFoundException)
 			return new ApiProblem(401, "sign-in-failed", SIGN_IN_FAILED);
 		// CE's chain reports these whatever the password given, so only the right one hears them
-		if (HealdanThrottle.isPassword(username, password)) {
+		if (HealdanThrottle.wasPassword(e, username, password)) {
 			// Not while acting as another account (a>b): POST /v1/session/password refuses that form, so the password
 			// is changed by signing in as the account itself
 			if ((e instanceof PasswordExpiredException || e instanceof PasswordWeakException) && !username.contains(">"))

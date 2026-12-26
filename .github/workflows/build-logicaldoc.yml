@@ -112,7 +112,7 @@ jobs:
             TransactionProxyTemplateTest
             ServletUtilTest#testDownloadDocument
             DownloadServletTest
-            EncrypterTest
+            EncryptionTest
             CacheControlFilterTest
             ApplicationListenerTest
             NotesDataServletTest
@@ -139,6 +139,8 @@ jobs:
             SystemLoadMonitorTest
             NormalEventsInfoTest
             HealdanTemplateLanguagesTest
+            HealdanPasswordHashTest
+            HibernateDocumentDAOTest#testDocumentPolicyWithoutPermissionsOverridesFolder
         run: python3 .github/scripts/test-shards.py plan --times test-times.txt --minutes 5 --max-shards 12 "$UPSTREAM_TESTS"
 
   tests:

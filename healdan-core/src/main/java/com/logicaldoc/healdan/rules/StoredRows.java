@@ -166,14 +166,14 @@ public class StoredRows implements PreUpdateEventListener {
 	/**
 	 * The document {@code d}, deleted or not, in the folder {@code f}, is
 	 * readable, as {@link #mayReadDocument} decides: by its own entries for the
-	 * user's groups when they grant anything, else by its folder's. It restates
+	 * user's groups when it has any, else by its folder's. It restates
 	 * {@link AccessChecks#readableDocuments}' rule, which names it.
 	 */
 	private static final String DOCUMENT_READ = """
 			(exists (select 1 from ld_document_acl a where a.ld_docid = d.ld_id and a.ld_read = 1
 			   and a.ld_groupid in (%1$s))
-			 or (not exists (select 1 from ld_document_acl a where a.ld_docid = d.ld_id and a.ld_groupid in (%1$s)
-			   and (%2$s) > 0) and %3$s))""".formatted(USER_GROUPS, AccessChecks.anyPermission("a."), FOLDER_READ);
+			 or (not exists (select 1 from ld_document_acl a where a.ld_docid = d.ld_id and a.ld_groupid in (%1$s))
+			   and %2$s))""".formatted(USER_GROUPS, FOLDER_READ);
 
 	/** The document {@code d} is published at {@code :now}, as {@code Document.isPublishing} decides */
 	private static final String PUBLISHED = """
@@ -573,15 +573,10 @@ public class StoredRows implements PreUpdateEventListener {
 	 *        {@code ld_folder_acl}
 	 */
 	private boolean documentAllows(long documentId, long userId, String permission) {
-		// The entries that grant something, on the permission columns CE reads
+		// Its own entries decide, even ones that grant nothing, as CE's getAllowedPermissions has it
 		List<Integer> entries = jdbc.queryForList("""
 				select %s from ld_document_acl
 				 where ld_docid = ? and ld_groupid in (select ld_groupid from ld_usergroup where ld_userid = ?)
-				   and (ld_read = 1 or ld_write = 1 or ld_security = 1 or ld_immutable = 1 or ld_delete = 1
-				        or ld_rename = 1 or ld_sign = 1 or ld_archive = 1 or ld_workflow = 1 or ld_download = 1
-				        or ld_calendar = 1 or ld_subscription = 1 or ld_print = 1 or ld_password = 1 or ld_move = 1
-				        or ld_email = 1 or ld_automation = 1 or ld_readingreq = 1 or ld_preview = 1
-				        or ld_customid = 1 or ld_revision = 1)
 				""".formatted(permission), Integer.class, documentId, userId);
 		if (!entries.isEmpty())
 			return entries.contains(1);

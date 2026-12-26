@@ -302,7 +302,7 @@ public final class HealdanTreeChecks {
      * document whose own ACL has no entry for the user's groups has its
      * folder's permissions, so its folder is checked once. A document whose
      * entries grant the permission has it; any other is checked by itself,
-     * since entries that grant nothing at all leave it its folder's.
+     * which refuses it, as its entries decide even when they grant nothing.
      * <p>
      * The permission must be one a document's ACL has a column for. The
      * folders go in lists of at most 1000, as Oracle takes no more.

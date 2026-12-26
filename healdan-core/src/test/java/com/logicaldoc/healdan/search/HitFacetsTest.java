@@ -240,7 +240,7 @@ public class HitFacetsTest extends AbstractHealdanTestCase {
 			}
 			AccessChecks.readableDocuments(folder, inFolder, alice).forEach(d -> javaReadable.add(d.getId()));
 		}
-		assertEquals(Set.of(otherGroup, nothing, granted), Set.copyOf(javaReadable));
+		assertEquals(Set.of(otherGroup, granted), Set.copyOf(javaReadable));
 		// The same answers for documents of any folders, each folder's READ asked once
 		List<Document> mixed = new ArrayList<>();
 		for (long id : cases)
@@ -249,7 +249,7 @@ public class HitFacetsTest extends AbstractHealdanTestCase {
 				.readableDocuments(mixed, new FolderReads(alice)).stream().map(Document::getId).toList()));
 
 		ListingQuery none = ListingQuery.of(null, false, 0, 0);
-		assertEquals(Map.of("pdf", 3L), HitFacets.count(cases, alice, none, Set.of(Facets.TYPE)).counts()
+		assertEquals(Map.of("pdf", 2L), HitFacets.count(cases, alice, none, Set.of(Facets.TYPE)).counts()
 				.get(Facets.TYPE));
 		for (long id : cases)
 			assertEquals(Long.toString(id), javaReadable.contains(id) ? Map.of("pdf", 1L) : Map.of(),

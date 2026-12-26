@@ -6,6 +6,7 @@ package com.logicaldoc.healdan.signin;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.util.Date;
 
@@ -32,7 +33,7 @@ import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.security.user.UserSource;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.support.HealdanFixtures;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -104,10 +105,6 @@ public class ProviderPasswordListenerTest extends AbstractHealdanTestCase {
 		return UserDAO.get().findById(user.getId(), true);
 	}
 
-	private static String hash(String password) throws Exception {
-		return Encrypter.encodeSHA256(password);
-	}
-
 	@Test
 	public void testStoreWithPasswordRefused() throws Exception {
 		User loaded = load(jane);
@@ -170,7 +167,7 @@ public class ProviderPasswordListenerTest extends AbstractHealdanTestCase {
 
 		assertEquals(UserSource.DEFAULT.ordinal(), storedSource(jane.getId()));
 		assertEquals(password, storedPassword(jane.getId()));
-		assertEquals(hash(NEW_PASSWORD), password);
+		assertTrue(PasswordEncoder.matches(NEW_PASSWORD, password));
 	}
 
 	@Test
@@ -229,7 +226,7 @@ public class ProviderPasswordListenerTest extends AbstractHealdanTestCase {
 		assertNull(storedPassword(pat.getId()));
 		assertEquals(UserSource.OIDC.ordinal(), storedSource(pat.getId()));
 		assertEquals(UserSource.DEFAULT.ordinal(), storedSource(jane.getId()));
-		assertEquals(hash(NEW_PASSWORD), storedPassword(jane.getId()));
+		assertTrue(PasswordEncoder.matches(NEW_PASSWORD, storedPassword(jane.getId())));
 	}
 
 	/* A provider account with no password, as linking leaves one */
@@ -247,7 +244,7 @@ public class ProviderPasswordListenerTest extends AbstractHealdanTestCase {
 		loaded.setDecodedPassword(NEW_PASSWORD);
 		loaded.setPasswordChanged(new Date());
 		UserDAO.get().store(loaded);
-		assertEquals(hash(NEW_PASSWORD), storedPassword(bob.getId()));
+		assertTrue(PasswordEncoder.matches(NEW_PASSWORD, storedPassword(bob.getId())));
 
 		// and become provider accounts only without a password
 		User provider = load(bob);
