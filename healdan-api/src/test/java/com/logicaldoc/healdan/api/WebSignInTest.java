@@ -20,6 +20,8 @@ import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.support.HealdanFixtures;
+import com.logicaldoc.util.config.ContextProperties;
+import com.logicaldoc.util.spring.Context;
 
 /**
  * {@code POST /v1/session}: the sign-in page signs a person in with a
@@ -41,6 +43,17 @@ public class WebSignInTest extends ApiTestCase {
 		assertEquals(response.toString(), status, response.status());
 		assertEquals(response.toString(), code, response.code());
 		assertEquals(detail, response.json().path("detail").textValue());
+	}
+
+	private static ContextProperties config() {
+		return Context.get().getConfig();
+	}
+
+	private static void restore(String key, String value) {
+		if (value == null)
+			config().remove(key);
+		else
+			config().setProperty(key, value);
 	}
 
 	@Test
@@ -127,6 +140,39 @@ public class WebSignInTest extends ApiTestCase {
 		UserDAO.get().evict(User.class, clerk.getId());
 		assertProblem(signIn(http, "clerk", HealdanFixtures.PASSWORD), 401, "password-must-change", detail);
 		assertNull(sid(http));
+	}
+
+	@Test
+	public void testAPasswordTheRulesNoLongerAcceptMustChangeWhileSignInChecksIt() throws Exception {
+		User clerk = fx.user("clerk");
+		String detail = "Your password has to change before you can sign in.";
+		String size = config().getProperty("default.password.size");
+		String check = config().getProperty("default.password.checklogin");
+		try {
+			// Longer than the account's password, which the rules took when it was set
+			config().setProperty("default.password.size", "" + (HealdanFixtures.PASSWORD.length() + 1));
+			config().setProperty("default.password.checklogin", "false");
+			assertEquals(200, signIn(new MockHttpSession(), "clerk", HealdanFixtures.PASSWORD).status());
+
+			config().setProperty("default.password.checklogin", "true");
+			MockHttpSession http = new MockHttpSession();
+			assertProblem(signIn(http, "clerk", "Not-the-password-1"), 401, "sign-in-failed", WRONG);
+			// More often than the throttle allows a wrong password
+			for (int i = 0; i < 6; i++)
+				assertProblem(signIn(http, "clerk", HealdanFixtures.PASSWORD), 401, "password-must-change", detail);
+			assertNull(sid(http));
+
+			String next = "Quiet-Harbour-Lamp-27";
+			ApiResponse changed = post(SESSION + "/password").webSession(http).json(Map.of("username", "clerk",
+					"currentPassword", HealdanFixtures.PASSWORD, "newPassword", next)).send();
+			assertEquals(changed.toString(), 200, changed.status());
+			assertEquals(200, signIn(new MockHttpSession(), "clerk", next).status());
+			assertEquals(0, jdbc().queryForObject("select ld_passwordexpired from ld_user where ld_id = ?",
+					Integer.class, clerk.getId()).intValue());
+		} finally {
+			restore("default.password.size", size);
+			restore("default.password.checklogin", check);
+		}
 	}
 
 	@Test

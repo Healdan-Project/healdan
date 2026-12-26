@@ -109,7 +109,7 @@ public class SessionManager extends ConcurrentHashMap<String, Session> {
      *
      * @throws AuthenticationException raised in case of failed login
      */
-    public synchronized Session newSession(String username, String password, String key, HttpServletRequest request)
+    public Session newSession(String username, String password, String key, HttpServletRequest request)
             throws AuthenticationException {
         return newSession(username, password, key, buildClient(request));
     }
@@ -126,7 +126,7 @@ public class SessionManager extends ConcurrentHashMap<String, Session> {
      *
      * @throws AuthenticationException raised in case of failed login
      */
-    public synchronized Session newSession(String username, String password, HttpServletRequest request)
+    public Session newSession(String username, String password, HttpServletRequest request)
             throws AuthenticationException {
         return newSession(username, password, buildClient(request));
     }
@@ -143,7 +143,7 @@ public class SessionManager extends ConcurrentHashMap<String, Session> {
      *
      * @throws AuthenticationException raised in case of failed login
      */
-    public synchronized Session newSession(String username, String password, Client client)
+    public Session newSession(String username, String password, Client client)
             throws AuthenticationException {
         return newSession(username, password, null, client);
     }
@@ -161,7 +161,17 @@ public class SessionManager extends ConcurrentHashMap<String, Session> {
      *
      * @throws AuthenticationException raised in case of failed login
      */
-    public synchronized Session newSession(String username, String password, String key, Client client)
+    public Session newSession(String username, String password, String key, Client client)
+            throws AuthenticationException {
+        // Healdan edit: the slow hash is made before the lock, once the throttle lets the sign-in through. The rest
+        // stays under it: the throttle counts one sign-in at a time, and healdan-core's PersonSessions takes the
+        // lock to close the sessions of an account just changed, so the account must be read under it
+        HealdanThrottle.check(HealdanThrottle.account(username), key, client);
+        HealdanPasswords.checkAhead(username, password);
+        return signIn(username, password, key, client);
+    }
+
+    private synchronized Session signIn(String username, String password, String key, Client client)
             throws AuthenticationException {
         // Before the try, so a blocked attempt is not counted as a failure
         String account = HealdanThrottle.account(username);

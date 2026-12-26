@@ -1886,6 +1886,10 @@ public class DocumentManager {
             return session.getUnprotectedDocs().get(docId).equals(password);
         try {
             Document doc = documentDAO.findDocument(docId);
+            // Healdan edit: upstream's guard, which 9.3.2 dropped, or what was typed is kept as the document's password
+            if (!doc.isPasswordProtected())
+                return true;
+
             boolean granted = doc.isGranted(password);
             if (granted) {
                 session.getUnprotectedDocs().put(docId, password);

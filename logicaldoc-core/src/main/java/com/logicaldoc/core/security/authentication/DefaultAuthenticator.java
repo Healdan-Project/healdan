@@ -10,12 +10,12 @@ import org.springframework.stereotype.Component;
 
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.security.Client;
+import com.logicaldoc.core.security.HealdanPasswords;
 import com.logicaldoc.core.security.TenantDAO;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.User.Type;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.security.user.UserSource;
-import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.spring.Context;
 
 import jakarta.annotation.Resource;
@@ -50,15 +50,17 @@ public class DefaultAuthenticator extends AbstractAuthenticator {
             throw new AuthenticationException(this, "dataerror", e);
         }
 
+        // Healdan edit: checked before the account is known to exist, as each
+        // refusal costs the same slow hash
+        boolean passwordMatches = HealdanPasswords.check(user, password);
+
         if (user == null)
             throw new AccountNotFoundException();
 
-        // Check the password match with one of the current or legacy algorithm
-        String storedHash = user.getPassword();
-        if (!PasswordEncoder.matches(password, storedHash))
+        if (!passwordMatches)
             throw new WrongPasswordException(this);
 
-        validateUser(user);
+        validateUser(user, password);
 
         // Healdan edit: an old hash stays. Upstream gave the user a new one here
         // that nothing saved, and a user whose hash isn't the stored one looks
@@ -81,6 +83,12 @@ public class DefaultAuthenticator extends AbstractAuthenticator {
      * @throws AuthenticationException I something did not pass
      */
     public void validateUser(User user) throws AuthenticationException {
+        validateUser(user, null);
+    }
+
+    // Healdan edit: the typed password, or null, comes apart from the user, as
+    // initialize gives another instance, without it
+    private void validateUser(User user, String password) throws AuthenticationException {
         if (user == null)
             throw new AccountNotFoundException(this);
 
@@ -113,7 +121,7 @@ public class DefaultAuthenticator extends AbstractAuthenticator {
         if (user.isEnforceWorkingTime() && !user.isInWorkingTime())
             throw new OutsideWorkingTimeException(this);
 
-        validatePasswordStrongness(user);
+        validatePasswordStrongness(user, password);
 
         validateLegals(user);
     }
@@ -122,16 +130,32 @@ public class DefaultAuthenticator extends AbstractAuthenticator {
      * Checks if the password is strong enough
      * 
      * @param user The user to validate
+     * @param password The password typed, null if there is none to check
      * 
      * @throws PasswordWeakException If the password is too weak
      */
-    private void validatePasswordStrongness(User user) throws PasswordWeakException {
+    private void validatePasswordStrongness(User user, String password) throws PasswordWeakException {
         // Check if the password is too weak
-        if (user.getSource().equals(UserSource.DEFAULT))
+        if (password != null && user.getSource().equals(UserSource.DEFAULT))
             try {
                 String tenantName = TenantDAO.get().getTenantName(user.getTenantId());
-                if (Context.get().getConfig().getTenantBoolean(tenantName, "password.checklogin", false))
-                    UserDAO.get().checkPasswordCompliance(user);
+                if (Context.get().getConfig().getTenantBoolean(tenantName, "password.checklogin", false)) {
+                    // Healdan edit: checked on a stand-in, as setting it on the
+                    // user would give them a hash that isn't the stored one, and
+                    // make a slow one under SessionManager's lock
+                    User standIn = new User() {
+                        private static final long serialVersionUID = 1L;
+
+                        @Override
+                        public String getDecodedPassword() {
+                            return password;
+                        }
+                    };
+                    standIn.setId(user.getId());
+                    standIn.setTenantId(user.getTenantId());
+                    standIn.setLocale(user.getLocale());
+                    userDAO.checkPasswordCompliance(standIn);
+                }
             } catch (PasswordWeakException pwe) {
                 // In case of password too week, mark it as expired in the DB
                 markPasswordExpired(user);
