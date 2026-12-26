@@ -531,7 +531,7 @@ next `select`).
   2026-11-07: `ERROR 1064`). Sorting on `case when x is null then 1 else 0 end` first does it in standard SQL, as
   `ListingSql.nullsLast` (`:79`) now does, and HQL's `nulls last` ran on both databases through Hibernate (*run*).
 - **`lower()` and sorting follow the database's locale** (§2.3). `lower()` serves the case-insensitive searches in
-  `MatterSearch.java:136`, `ClientSearch.java:23`, `CommentsMatch.java:77`, `SearchFolderService.java:315-316`,
+  `MatterSearch.java:136`, `ClientSearch.java:23`, `CommentsMatch.java:77` (now `ValueMatch.java`), `SearchFolderService.java:315-316`,
   `SignInAccounts.java:246`, `:721`, `UserResource.java:51-53`, `FolderListing.java:476`, `:480`,
   `RecentDocuments.java:65`, `EmailIndexWorker.java:112` and the seeds. Text sorts in `HealdanSettings.java:124`,
   `HibernateSignInIdentityDAO.java:49`, `HibernateSignInGroupDAO.java:32`, `UserResource.java:58`, and now in lists
@@ -597,7 +597,8 @@ is `55P03` (question Q14).
 
 PostgreSQL's text types can't hold NUL even as a bound parameter: a value with one fails with `22021: invalid byte
 sequence for encoding "UTF8": 0x00`, where MariaDB finds no rows or stores it (*run*, through `FolderListing`'s
-filters, `MatterSearch`, `CommentsMatch`, `LegacyDocNumbers`, `HealdanSettings.get`, `StoredRows.liveChild` and
+filters, `MatterSearch`, `CommentsMatch` (now
+`ValueMatch`), `LegacyDocNumbers`, `HealdanSettings.get`, `StoredRows.liveChild` and
 `PreviewJobs.failed`'s `hd_lasterror`). A query parameter such as `?author=%00` reaches it (`FolderResource.java:262`,
 `SearchResource.java:106`), so it would be a 500 (read from the code). Those reads run outside a transaction, so
 nothing is lost. The email code already replaces NUL (`MessageIds.java:44`, `EmailFields.java:243`) (question Q15).

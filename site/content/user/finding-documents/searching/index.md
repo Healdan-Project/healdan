@@ -11,9 +11,9 @@ is open, and the cursor jumps to the box.
 
 | Scope | Type | Finds |
 |---|---|---|
-| Documents | words | documents containing them, or whose Comments contain them all, without emails |
-| Emails | words | emails containing them |
-| Docs & Emails | words | documents and emails containing them |
+| Documents | words, or a number | documents containing them, or with a [value](#values) that matches, without emails |
+| Emails | words, or a number | emails containing them, or with a [value](#values) that matches |
+| Docs & Emails | words, or a number | documents and emails containing them, or with a [value](#values) that matches |
 | Folders | words | folders, inside matters, whose names contain them |
 | Matters | a matter number such as `998.1`, or words | the matter with that number, opened straight away; or the matters whose name or description contains the words |
 | Clients | a client number or words | the matters of every client whose number or name matches |
@@ -25,6 +25,33 @@ Opening an entry under **Recent** in the left pane sets the picker to that scope
 the address of a search. A choice you make in the picker stands until one of those changes it. Nothing about your
 searches is kept: the box starts empty each time you open the page, except that the address of a search puts its
 words in the box.
+
+## Values {#values}
+
+In the **Documents**, **Emails** and **Docs & Emails** scopes, the box also finds what someone typed into a document's
+properties, such as an invoice's number that isn't in its file:
+
+- **Comments, and your firm's Text and List properties.** One value must contain every word you type, in any case and
+  any order, and part of a word counts: `inv-204` finds INV-2041. With one word in Comments and the other in Invoice No,
+  neither value matches.
+- **A word after `-` or `NOT`** must not be in the value: `acme -draft` and `acme NOT draft` find Acme Final and not
+  Acme Draft. A phrase in quotes or a group in brackets is left out whole: `acme -(draft OR final)` finds neither Acme
+  Draft nor Acme Final. Type another word too, as an excluded word alone finds no value.
+- **Inside quotes, `-` and `NOT` are plain text:** `"DO NOT PAY"` finds a document whose Comments say so.
+- **Your firm's Number properties.** Type the number alone: `4500`, `4500.00` and `4,500` each find 4,500.00. With other
+  words beside it, it isn't compared as a number. A minus in front of it is part of the number: `-12.5` finds -12.50.
+- **Dates, people and Yes or No** aren't searched. Use [Filters](#filtering-by-your-firms-properties).
+- **A property counts only on the Classes it applies to.** A value Healdan keeps out of sight, because the property
+  doesn't apply to the document's Class, never finds it.
+
+A value is found as soon as it's saved. Documents found this way come after those whose text matches, newest first.
+
+**An older document can be missing** when a great many match. The search looks at the newest 1,000 matching documents or
+emails that you can read, of the kinds the scope searches, and only then leaves out those your filters don't allow. When there are 1,000 or more, the count reads "More than … documents". For Comments, Text and List values, type
+more of the value, or more words from it, so that fewer match. For a number, which is found only when it's all you type,
+open a folder and [filter its list](#filtering-by-your-firms-properties) by the property instead. When the words are in
+the names, text and tags of so many files of the kinds the scope searches that those alone fill the 10,000 hits the
+server reads, it doesn't look at values at all, whichever column you sort by.
 
 ## Suggestions
 
@@ -69,7 +96,8 @@ In the **Matters** scope:
 Enter on words opens the results at `/app/search`, with your words and the scope under the heading, such as `"charter"`
 *in Documents, by relevance*.
 
-- **Documents come by relevance,** best first, until you click a column header. A header sorts the results by that
+- **Documents come by relevance,** best first, with those found only by a [value](#values) after them, newest first,
+  until you click a column header. A header sorts the results by that
   column, the server doing the sorting, and a second click reverses it. Every column sorts; no header is marked while
   the order is relevance. **Sort by Relevance**, in a header's menu, puts a sorted search back in that order.
 - **Your firm's properties can be columns** in the Documents, Emails and Docs & Emails scopes: see
@@ -112,8 +140,8 @@ button at the end of the headings, and click one under **Properties**, at the en
 
 Full-text search finds words inside documents, including Word, Excel and PowerPoint files, PDFs, and emails' text
 and attachment names. A document's words are searchable once the server's Indexer has read it, which it does every 30
-minutes unless your administrator has changed that, so a document filed a moment ago may not show up in a search yet.
-A `#` and its doc # finds it at once.
+minutes unless your administrator has changed that, so a document filed a moment ago may not show up in a search by
+its text yet. A `#` and its doc # finds it at once, and so does a [value](#values) saved on it.
 
 Search keeps working while an administrator reindexes documents: each document's entry in the index is replaced as
 it's done, so search goes on finding it. Only a reindex that empties a damaged index first leaves documents out, until

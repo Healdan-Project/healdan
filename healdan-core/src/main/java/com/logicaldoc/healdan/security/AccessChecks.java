@@ -211,7 +211,7 @@ public final class AccessChecks {
 	 * READ, so rows that grant nothing keep the user out; any other document
 	 * takes its folder's answer.
 	 * {@code FolderListing} restates this rule in SQL, to page a folder in the
-	 * database, and {@code StoredRows} does for the Trash's counts of folders
+	 * database and to find what a search's value matches, and {@code StoredRows} does for the Trash's counts of folders
 	 * and documents, deleted or not: a change here changes both.
 	 *
 	 * @param folder the folder that holds all the documents

@@ -57,8 +57,9 @@ import com.logicaldoc.healdan.security.FolderReads;
  * readable hits that score above the {@code FACET_WINDOW}-th hit, which every
  * window holds, or over every readable hit when the engine has no more than
  * {@code FACET_WINDOW}. When fewer than half {@code FACET_WINDOW} score above
- * it, they are taken over the window's first {@code FACET_WINDOW} instead, so
- * the filters always have options.
+ * it, or the engine has no such hit and only the documents a value matches
+ * were cut, they are taken over the window's first {@code FACET_WINDOW}
+ * instead, so the filters always have options.
  */
 final class DocumentSearch {
 
@@ -101,7 +102,8 @@ final class DocumentSearch {
 
 			List<Long> passed = checks.passing(readable, query);
 			// The hits that come in this order in every window: all of them, or those above the lowest score. A window
-			// that wasn't full (only a cap of the search's own, such as the Comments', left hits out) is the same wider
+			// that wasn't full is the same wider: only a cap of the search's own, on the documents a value matches,
+			// left hits out
 			boolean whole = complete || window >= SearchResource.MAX_WINDOW || fulltext == null
 					|| !fulltext.isWindowFull();
 			int lowest = whole ? 0 : fulltext.lowestScore();
@@ -155,9 +157,10 @@ final class DocumentSearch {
 	 *         otherwise over the readable hits that score above the
 	 *         {@code FACET_WINDOW}-th, the same whatever the page, unless fewer
 	 *         than half {@code FACET_WINDOW} do, as when most hits score the
-	 *         same; then over the readable hits among the window's first
-	 *         {@code FACET_WINDOW}, in the window's order, which can differ a
-	 *         little from page to page. {@code readable} may also be a sorted
+	 *         same, or the engine has fewer hits than that, which a value's
+	 *         documents, scored 0, come after; then over the readable hits
+	 *         among the window's first {@code FACET_WINDOW}, in the window's
+	 *         order, which can differ a little from page to page. {@code readable} may also be a sorted
 	 *         search's {@link HitChecks#placed} hits: the counts' SQL applies
 	 *         the read rule.
 	 */
@@ -170,7 +173,8 @@ final class DocumentSearch {
 		List<Long> counted = readable;
 		if (!all) {
 			int floor = fulltext.scoreAt(SearchResource.FACET_WINDOW);
-			if (fulltext.engineHitsAbove(floor) >= SearchResource.FACET_WINDOW / 2)
+			if (fulltext.engineHits() >= SearchResource.FACET_WINDOW
+					&& fulltext.engineHitsAbove(floor) >= SearchResource.FACET_WINDOW / 2)
 				counted = readable.stream().filter(id -> scores.get(id) > floor).toList();
 			else {
 				Set<Long> first = new HashSet<>();

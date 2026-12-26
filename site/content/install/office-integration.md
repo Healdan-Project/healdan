@@ -67,8 +67,8 @@ Each helper signs in once with the person's username and password, and keeps a d
 
 The helper's Save to Healdan window asks for **Comments**, a free-text property that comes after Subclass in the
 profile. Healdan adds it to the profile once, when it starts, so documents filed before then have it too, empty. A
-profile that already has an attribute named `comments` is left as it is. The Documents search scope finds documents
-by the words in it.
+profile that already has an attribute named `comments` is left as it is. The search box's Documents,
+Emails and Docs & Emails scopes find documents by the words in it.
 
 ## Security Notes
 

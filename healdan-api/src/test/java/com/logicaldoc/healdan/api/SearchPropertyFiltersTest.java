@@ -45,7 +45,8 @@ import com.logicaldoc.healdan.profile.PropertyScope;
 /**
  * Filtering a search's hits by custom properties, and counting their options (the property search filters design,
  * sections 5.2 and 5.3); and the hits' values and their sort by one (the property columns in mixed lists design,
- * sections 5.2 and 5.3). {@link FolderPropertyFiltersTest} has every case of the parser the two routes share, and
+ * sections 5.2 and 5.3); and the documents their values find (the search box property values design), whose cases are in
+ * healdan-core's ValueSearchTest. {@link FolderPropertyFiltersTest} has every case of the parser the two routes share, and
  * {@link SearchResourceTest} the counts over more hits than the window.
  * <p>
  * The word heronapi is in a.docx, b.docx, c.docx and none.docx, of the Class Invoices, whose properties are Ref (a
@@ -121,13 +122,18 @@ public class SearchPropertyFiltersTest extends ApiTestCase {
 	}
 
 	private Document file(String name, String docClass) throws Exception {
+		return file(name, docClass, "Notes on the heronapi");
+	}
+
+	/** @param words the words the index has of it, beside its name */
+	private Document file(String name, String docClass, String words) throws Exception {
 		Document document = fx.upload(documents, name, name, boss);
 		awaitAsyncWork();
 		text(document, HealdanConstants.ATTR_DOCCLASS, docClass);
 		// CE's searches compare the start of publishing with the database's clock, which the test time zone skews
 		jdbc().update("update ld_document set ld_startpublishing = ? where ld_id = ?",
 				new Timestamp(System.currentTimeMillis() - 24L * 60 * 60 * 1000), document.getId());
-		SearchEngine.get().addHit(DocumentDAO.get().findById(document.getId(), true), "Notes on the heronapi");
+		SearchEngine.get().addHit(DocumentDAO.get().findById(document.getId(), true), words);
 		return document;
 	}
 
@@ -152,14 +158,22 @@ public class SearchPropertyFiltersTest extends ApiTestCase {
 	}
 
 	private JsonNode page(String query) {
-		ApiResponse response = get("/api/v1/search?q=heronapi&" + query).token(token).send();
+		return page("heronapi", query);
+	}
+
+	private JsonNode page(String q, String query) {
+		ApiResponse response = get("/api/v1/search?q=" + q + "&" + query).token(token).send();
 		assertEquals(query + ": " + response, 200, response.status());
 		return response.json();
 	}
 
 	/** The names of the hits, in their order, after checking that the total says as many */
 	private List<String> names(String query) {
-		JsonNode page = page(query);
+		return names("heronapi", query);
+	}
+
+	private List<String> names(String q, String query) {
+		JsonNode page = page(q, query);
 		List<String> names = new ArrayList<>();
 		page.path("items").forEach(item -> names.add(item.path("name").textValue()));
 		assertEquals(query, names.size(), page.path("total").asInt());
@@ -453,5 +467,99 @@ public class SearchPropertyFiltersTest extends ApiTestCase {
 		assertFalse(page("class=Invoices&facets=type,p.ref,p.gone").path("facets").has("properties"));
 		refused("q=heronapi&facets=nosuch");
 		refused("q=heronapi&facets=p.Supplier");
+	}
+
+	@Test
+	public void testAValueFindsItsDocument() throws Exception {
+		Document mail = file("note.eml", "Invoices");
+		text(mail, "ref", "INV-150");
+		text(found("none.docx"), HealdanConstants.ATTR_COMMENTS, "Waiting for remittance");
+
+		// A Text's part, a List's option, a Number and the Comments
+		Map<String, String> cases = new LinkedHashMap<>();
+		cases.put("inv-200", "b.docx");
+		cases.put("freight%20CALDER", "letter.docx");
+		cases.put("9.50", "a.docx");
+		cases.put("remittance", "none.docx");
+		cases.forEach((q, name) -> {
+			assertEquals(q, List.of(name), names(q, "scope=documents"));
+			assertEquals(q, List.of(name), names(q, "scope=all"));
+			assertEquals(q, List.of(), names(q, "scope=emails"));
+		});
+		assertEquals(List.of("a.docx", "letter.docx"), names("north", "sort=title"));
+
+		// An email's
+		assertEquals(List.of(), names("INV-150", "scope=documents"));
+		assertEquals(List.of("note.eml"), names("INV-150", "scope=emails"));
+		assertEquals(List.of("note.eml"), names("INV-150", "scope=all"));
+	}
+
+	@Test
+	public void testAValueWithOneSlash() throws Exception {
+		text(found("none.docx"), "ref", "2026/041");
+		for (String scope : List.of("documents", "all"))
+			for (String q : List.of("2026/041", "2026%2F041", "%222026/041%22"))
+				assertEquals(scope + " " + q, List.of("none.docx"), names(q, "scope=" + scope));
+		assertEquals(List.of(), names("2026/041", "scope=emails"));
+	}
+
+	@Test
+	public void testAHiddenValueFindsNothing() throws Exception {
+		// Ref isn't one of Letters' properties
+		text(found("letter.docx"), "ref", "ZEPHYR-7");
+		for (String scope : List.of("documents", "emails", "all"))
+			assertEquals(scope, List.of(), names("zephyr-7", "scope=" + scope));
+
+		text(found("none.docx"), "ref", "ZEPHYR-7");
+		assertEquals(List.of("none.docx"), names("zephyr-7", "scope=documents"));
+	}
+
+	@Test
+	public void testFiltersAndCountsTakeTheHitsAValueFinds() {
+		// Newest first: c.docx and a.docx by their Ref, b.docx by its Amount
+		assertEquals(List.of("c.docx", "b.docx", "a.docx"), names("100", ""));
+
+		assertEquals(List.of("c.docx", "b.docx"), names("100", "class=Invoices&p.supplier=B"));
+		assertEquals(List.of("a.docx"), names("100", "class=Invoices&p.supplier=A"));
+		for (String sort : List.of("", "&sort=title")) {
+			JsonNode facets = page("100", "class=Invoices&p.supplier=A&facets=class,p.supplier,p.paid" + sort)
+					.path("facets");
+			assertEquals("[{\"value\":\"Invoices\",\"count\":1}]", facets.path("class").toString());
+			assertEquals("{\"p.supplier\":{\"options\":[{\"value\":\"B\",\"count\":2},{\"value\":\"A\",\"count\":1}]},"
+					+ "\"p.paid\":{\"options\":[{\"value\":\"yes\",\"count\":1}]}}",
+					facets.path("properties").toString());
+			assertFalse(facets.has("partial"));
+		}
+	}
+
+	@Test
+	public void testAPropertySortOrdersTheHitsAValueFindsWithTheRest() throws Exception {
+		Document bill = file("bill.docx", "Invoices", "Quarterly note");
+		text(bill, "ref", "HERONAPI-7");
+		value(bill, "amount", Attribute.Type.DOUBLE, "ld_doublevalue", 50);
+
+		// After the index's own, unless sorted
+		List<String> usual = names("");
+		assertEquals(6, usual.size());
+		assertEquals("bill.docx", usual.get(5));
+		assertEquals(List.of("a.docx", "bill.docx", "b.docx", "c.docx"), names("sort=p.amount").subList(0, 4));
+		assertEquals(List.of("c.docx", "b.docx", "bill.docx", "a.docx"),
+				names("sort=p.amount&order=desc").subList(0, 4));
+	}
+
+	@Test
+	public void testTheOtherScopesFindNothingByAValue() throws Exception {
+		Map<String, JsonNode> before = new LinkedHashMap<>();
+		for (String scope : List.of("folders", "matters", "clients")) {
+			String q = "folders".equals(scope) ? "documents" : "matters".equals(scope) ? "demo" : "healdan";
+			before.put("q=" + q + "&scope=" + scope, page(q, "scope=" + scope));
+			assertFalse(scope, before.get("q=" + q + "&scope=" + scope).path("items").isEmpty());
+			assertTrue(scope, page("inv-200", "scope=" + scope).path("items").isEmpty());
+		}
+
+		text(found("letter.docx"), "recipient", "Demo Healdan Documents");
+		assertEquals(List.of("letter.docx"), names("demo%20healdan%20documents", ""));
+		before.forEach((query, page) -> assertEquals(query, page, get("/api/v1/search?" + query).token(token).send()
+				.json()));
 	}
 }

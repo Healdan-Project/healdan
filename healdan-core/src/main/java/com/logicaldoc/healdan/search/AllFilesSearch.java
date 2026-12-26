@@ -16,4 +16,9 @@ public class AllFilesSearch extends ExtensionFilteredSearch {
 	protected boolean accepts(String ext) {
 		return true;
 	}
+
+	@Override
+	ValueMatch.Kind kind() {
+		return ValueMatch.Kind.ALL;
+	}
 }

@@ -16,4 +16,9 @@ public class EmailsOnlySearch extends ExtensionFilteredSearch {
 	protected boolean accepts(String ext) {
 		return ext != null && HealdanConstants.EMAIL_EXTENSIONS.contains(ext);
 	}
+
+	@Override
+	ValueMatch.Kind kind() {
+		return ValueMatch.Kind.EMAILS;
+	}
 }

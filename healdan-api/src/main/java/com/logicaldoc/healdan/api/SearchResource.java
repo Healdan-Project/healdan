@@ -50,6 +50,7 @@ import com.logicaldoc.healdan.matter.MatterDAO;
 import com.logicaldoc.healdan.matter.MatterLocator;
 import com.logicaldoc.healdan.matter.MatterLocator.Located;
 import com.logicaldoc.healdan.profile.PropertyScope;
+import com.logicaldoc.healdan.search.ExtensionFilteredSearch;
 import com.logicaldoc.healdan.search.MatterSearch;
 import com.logicaldoc.healdan.security.AccessChecks;
 import com.logicaldoc.util.spring.Context;
@@ -365,7 +366,8 @@ public class SearchResource {
 			QueryParser parser = new QueryParser("content", new StandardAnalyzer());
 			// The engine's parser takes *word and ?word, as the old web page's searches do
 			parser.setAllowLeadingWildcard(true);
-			parser.parse(q);
+			// Slashes as the search takes them
+			parser.parse(ExtensionFilteredSearch.plainSlashes(q));
 		} catch (ParseException e) {
 			throw ApiProblem.badRequest("That search can't be understood. Check its quotes and brackets, or put the words in quotes.");
 		}
