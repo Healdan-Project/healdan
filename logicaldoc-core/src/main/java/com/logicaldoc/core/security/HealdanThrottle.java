@@ -34,8 +34,8 @@ import com.logicaldoc.util.spring.Context;
  * <p>
  * Healdan addition: lives in its own file so upstream merges don't touch it.
  * It's public for {@link #account(String)}, {@link #passwordSet(String)},
- * {@link #isPassword(String, String)}, {@link #wasPassword(String, String)}
- * and {@link #isApiKey(String)} only.
+ * {@link #isPassword(String, String)}, {@link #wasPassword} and
+ * {@link #isApiKey(String)} only.
  */
 public final class HealdanThrottle {
 
@@ -176,7 +176,9 @@ public final class HealdanThrottle {
      * @param refusal why the chain refused the sign-in
      */
     static void failed(String account, String password, String key, Client client, AuthenticationException refusal) {
-        if (finishable(refusal) && StringUtils.isEmpty(key) && wasPassword(account, password)) {
+        // The refusal outlives the sign-in, so it carries the answer to the API's own question
+        refusal.setPasswordRight(HealdanPasswords.found(password));
+        if (finishable(refusal) && StringUtils.isEmpty(key) && wasPassword(refusal, account, password)) {
             LoginThrottle.recordFailedLogin(account, client, refusal.getMessage());
             succeeded(account, key, client);
             return;
@@ -242,13 +244,14 @@ public final class HealdanThrottle {
      * from the others by their time. The API's sign-ins ask it too, so that
      * what they answer and the throttle agree.
      *
+     * @param refusal the sign-in's refusal, which carries what it found
      * @param username the username as given to the sign-in
-     * @param password the password given to it, the same object
+     * @param password the password given to it
      *
      * @return true when the password is the account's
      */
-    public static boolean wasPassword(String username, String password) {
-        Boolean found = HealdanPasswords.found(password);
+    public static boolean wasPassword(AuthenticationException refusal, String username, String password) {
+        Boolean found = refusal.getPasswordRight();
         return found != null ? found : isPassword(username, password);
     }
 

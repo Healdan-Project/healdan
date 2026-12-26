@@ -32,6 +32,7 @@ import com.logicaldoc.core.document.DocumentHistory;
 import com.logicaldoc.core.document.DocumentManager;
 import com.logicaldoc.core.security.apikey.ApiKey;
 import com.logicaldoc.core.security.apikey.ApiKeyDAO;
+import com.logicaldoc.core.security.authentication.AuthenticationException;
 import com.logicaldoc.core.security.authentication.DefaultAuthenticator;
 import com.logicaldoc.core.security.authentication.PasswordAlreadyUsedException;
 import com.logicaldoc.core.security.authentication.PasswordExpiredException;
@@ -177,6 +178,44 @@ public class HealdanPasswordHashTest extends AbstractCoreTestCase {
 		Throwable refusal = assertThrows(ExecutionException.class, () -> signIn.get(30, TimeUnit.SECONDS)).getCause();
 		assertTrue(String.valueOf(refusal), refusal instanceof WrongPasswordException);
 		assertEquals(0, sessions.countOpened("author"));
+	}
+
+	// Tomcat warns of what the web app leaves on a thread as it stops, and prints it: here that was the stored hash
+	@Test
+	public void testASignInLeavesNothingOnItsThread() throws Exception {
+		fromBefore("author", PASSWORDS[0]);
+		SessionManager sessions = SessionManager.get();
+
+		AuthenticationException refusal = assertThrows(WrongPasswordException.class,
+				() -> sessions.newSession("author", PASSWORDS[1], (Client) null));
+		assertEquals(Boolean.FALSE, refusal.getPasswordRight());
+		assertNull(HealdanPasswords.CURRENT.get());
+
+		assertThrows(AuthenticationException.class,
+				() -> sessions.newSession("nobody", PASSWORDS[1], (Client) null));
+		assertNull(HealdanPasswords.CURRENT.get());
+
+		sessions.newSession("author", PASSWORDS[0], (Client) null);
+		assertNull(HealdanPasswords.CURRENT.get());
+
+		UserDAO.get().jdbcUpdate("update ld_user set ld_passwordexpired = 1 where ld_username = 'author'");
+		UserDAO.get().evict(User.class, UserDAO.get().getUser("author").getId());
+		refusal = assertThrows(PasswordExpiredException.class,
+				() -> sessions.newSession("author", PASSWORDS[0], (Client) null));
+		assertEquals(Boolean.TRUE, refusal.getPasswordRight());
+		assertNull(HealdanPasswords.CURRENT.get());
+	}
+
+	@Test
+	public void testARunningSignInsTextTellsNothing() throws Exception {
+		fromBefore("author", PASSWORDS[0]);
+		try {
+			HealdanPasswords.begin("author", PASSWORDS[0]);
+			String text = HealdanPasswords.CURRENT.get().toString();
+			assertFalse(text, text.contains(PASSWORDS[0]) || text.contains(HealdanKeys.hash(PASSWORDS[0])));
+		} finally {
+			HealdanPasswords.end();
+		}
 	}
 
 	private static void awaitBlocked(Thread thread, Object lock) throws InterruptedException {

@@ -212,7 +212,7 @@ public class SessionResource {
 		if (e instanceof AccountNotFoundException)
 			return new ApiProblem(401, "sign-in-failed", SIGN_IN_FAILED);
 		// CE's chain reports these whatever the password given, so only the right one hears them
-		if (HealdanThrottle.wasPassword(username, password)) {
+		if (HealdanThrottle.wasPassword(e, username, password)) {
 			// Not while acting as another account (a>b): POST /v1/session/password refuses that form, so the password
 			// is changed by signing in as the account itself
 			if ((e instanceof PasswordExpiredException || e instanceof PasswordWeakException) && !username.contains(">"))

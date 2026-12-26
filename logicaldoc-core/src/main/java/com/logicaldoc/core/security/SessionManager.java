@@ -167,8 +167,12 @@ public class SessionManager extends ConcurrentHashMap<String, Session> {
         // stays under it: the throttle counts one sign-in at a time, and healdan-core's PersonSessions takes the
         // lock to close the sessions of an account just changed, so the account must be read under it
         HealdanThrottle.check(HealdanThrottle.account(username), key, client);
-        HealdanPasswords.checkAhead(username, password);
-        return signIn(username, password, key, client);
+        try {
+            HealdanPasswords.begin(username, password);
+            return signIn(username, password, key, client);
+        } finally {
+            HealdanPasswords.end();
+        }
     }
 
     private synchronized Session signIn(String username, String password, String key, Client client)

@@ -483,8 +483,9 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   many old passwords are refused as the setting says, LogicalDOC's fallback `admin` sign-in takes either hash, and a
   key stays SHA-256. It also checks that a password the rules no longer accept signs in while LogicalDOC's check at
   sign-in (`password.checklogin`) is off, and is refused and marked expired while it's on; that a sign-in still waiting
-  for the session manager's lock when the password changes is refused; and that a document with no password isn't kept
-  as unlocked for the session.
+  for the session manager's lock when the password changes is refused, that no sign-in leaves anything on its thread,
+  and that what it keeps there while it runs shows neither the password nor its hash as text; and that a document with
+  no password isn't kept as unlocked for the session.
 - **`RefusalCostTest`**, in `healdan-api`, checks that refusing a password costs one slow hash on each route that checks
   one, whether the username is unknown, or its account has no password, an old hash, an expired password or is
   disabled, and that no sign-in makes one while it holds the session manager's lock. It counts the hashes

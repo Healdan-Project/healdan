@@ -3,7 +3,6 @@
 
 package com.logicaldoc.core.security;
 
-import java.lang.ref.WeakReference;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -25,10 +24,11 @@ import com.logicaldoc.util.encryption.PasswordEncoder;
  * once, so the time a refusal took would tell someone guessing which usernames
  * exist. Here each of them costs a slow hash too. A route that asks about one
  * password twice would cost two for some accounts only, so a sign-in keeps
- * what it found for whoever asks next ({@link #found(String)}).
+ * what it found while it runs, and its refusal carries the answer to whoever
+ * asks next ({@link HealdanThrottle#wasPassword}).
  * <p>
  * {@link SessionManager#newSession} hashes before it takes its lock
- * ({@link #checkAhead}), and the sign-in under the lock reads the account again
+ * ({@link #begin}), and the sign-in under the lock reads the account again
  * and takes that answer only while the stored hash is still the one it was
  * compared with.
  */
@@ -37,16 +37,29 @@ public final class HealdanPasswords {
     private static final Logger log = LoggerFactory.getLogger(HealdanPasswords.class);
 
     /**
-     * What the thread's last sign-in found. The password is kept only as long
-     * as the request that brought it does.
+     * The sign-in the thread is running, from {@link #begin} to {@link #end}.
+     * One left behind would hold a password on a thread of Tomcat's, which
+     * warns of it, with its {@code toString}, as the web app stops.
      */
-    private static final ThreadLocal<Found> FOUND = new ThreadLocal<>();
+    static final ThreadLocal<SignIn> CURRENT = new ThreadLocal<>();
 
     private HealdanPasswords() {
     }
 
-    /** The password, the stored hash it was compared with, null for none, and the answer */
-    private record Found(WeakReference<String> password, String stored, boolean right) {
+    /** Not a record, whose {@code toString} would show what it holds */
+    static final class SignIn {
+
+        private final String password;
+
+        /** The stored hash the password was compared with, null for none */
+        private String stored;
+
+        /** Whether it's the account's, null until it's checked */
+        private Boolean right;
+
+        private SignIn(String password) {
+            this.password = password;
+        }
     }
 
     /** Made at the first check: the hash of a password nobody has */
@@ -83,17 +96,17 @@ public final class HealdanPasswords {
     }
 
     /**
-     * Makes a sign-in's slow hash before {@link SessionManager}'s lock, for
-     * {@link #check(User, String)} to find under it. It decides nothing.
+     * Begins a sign-in, which {@link #end} ends, and makes its slow hash
+     * before {@link SessionManager}'s lock, for {@link #check(User, String)}
+     * to find under it. It decides nothing.
      *
      * @param username the username given to the sign-in
      * @param password the password given, possibly null
      */
-    static void checkAhead(String username, String password) {
-        // What the thread's sign-in before this one found
-        FOUND.remove();
+    static void begin(String username, String password) {
         if (StringUtils.isEmpty(password))
             return;
+        CURRENT.set(new SignIn(password));
         // The account whose password the chain checks, named as the chain names it
         String account = StringUtils.contains(username, '>') ? StringUtils.substringBefore(username, ">").trim()
                 : username;
@@ -105,10 +118,14 @@ public final class HealdanPasswords {
         }
     }
 
+    /** Forgets the thread's sign-in, however it ended */
+    static void end() {
+        CURRENT.remove();
+    }
+
     /**
      * {@link #matches(User, String)} for a sign-in, which takes the answer
-     * found ahead while the account's stored hash is the same, and keeps it for
-     * {@link #found(String)}.
+     * found ahead while the account's stored hash is the same.
      *
      * @param user the account as it is now, null for a username no account has
      * @param password the password given, possibly null
@@ -116,32 +133,33 @@ public final class HealdanPasswords {
      * @return true when the password is the account's
      */
     public static boolean check(User user, String password) {
-        Found found = of(password);
-        if (found != null && Objects.equals(found.stored(), stored(user)))
-            return found.right();
+        SignIn signIn = of(password);
+        if (signIn != null && signIn.right != null && Objects.equals(signIn.stored, stored(user)))
+            return signIn.right;
         boolean right = matches(user, password);
-        if (password != null)
-            FOUND.set(new Found(new WeakReference<>(password), stored(user), right));
+        if (signIn != null) {
+            signIn.stored = stored(user);
+            signIn.right = right;
+        }
         return right;
     }
 
     /**
-     * What the sign-in this thread ran last found about the password.
+     * What the thread's sign-in has found about its password.
      *
      * @param password the password the sign-in was given, the same object
      *
-     * @return whether it's the account's, or null when that sign-in checked
-     *         another password, or none
+     * @return whether it's the account's, or null when no sign-in on this
+     *         thread has checked it
      */
     static Boolean found(String password) {
-        Found found = of(password);
-        return found != null ? found.right() : null;
+        SignIn signIn = of(password);
+        return signIn != null ? signIn.right : null;
     }
 
-    private static Found of(String password) {
-        Found found = FOUND.get();
-        // The same object, as an equal one may be another request's
-        return found != null && password != null && found.password().get() == password ? found : null;
+    private static SignIn of(String password) {
+        SignIn signIn = CURRENT.get();
+        return signIn != null && signIn.password == password ? signIn : null;
     }
 
     private static String stored(User user) {

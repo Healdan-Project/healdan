@@ -178,8 +178,8 @@ Source](../building-from-source/#running-the-war-outside-docker).
       `logicaldoc-core`): an unknown username, an account with no password and one with an old hash cost one against a
       hash of nobody's, so the time a refusal takes doesn't tell which usernames exist. Check an account's password with
       `HealdanThrottle.isPassword`, never `PasswordEncoder` itself. After a refused sign-in, ask
-      `HealdanThrottle.wasPassword`, which answers from what that sign-in found, as a second hash for some accounts
-      alone would show too.
+      `HealdanThrottle.wasPassword` with its exception, which carries what that sign-in found, as a second hash for
+      some accounts alone would show too.
     - **A sign-in makes that hash before it takes the session manager's lock,** which every sign-in waits for. Under
       the lock it reads the account again, and takes the answer only while the stored hash is still the same.
 - **`healdan-api`** is Healdan's [API](../api/), a plugin of its own that requires `healdan-core`. Its code is under
