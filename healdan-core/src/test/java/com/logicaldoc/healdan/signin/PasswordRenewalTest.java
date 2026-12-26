@@ -129,6 +129,25 @@ public class PasswordRenewalTest extends AbstractHealdanTestCase {
 		assertEquals(events, count("ld_user_history"));
 	}
 
+	// An administrator's save, say, of an account read just before its person signed in
+	@Test
+	public void testASaveOfAnAccountReadBeforeKeepsTheNewHash() throws Exception {
+		ApiTokens.Issued token = Context.get(ApiTokens.class).issue(UserDAO.get().findById(clerk.getId()), "Laptop",
+				null);
+		User readBefore = UserDAO.get().findById(clerk.getId(), true);
+		int history = count("ld_password_history");
+		signIn(HealdanFixtures.PASSWORD);
+		String renewed = stored();
+
+		readBefore.setCity("Leeds");
+		UserDAO.get().store(readBefore);
+
+		assertEquals(renewed, stored());
+		assertEquals("Leeds", account().get("ld_city"));
+		assertTrue(Context.get(ApiTokens.class).find(token.token()).isPresent());
+		assertEquals(history, count("ld_password_history"));
+	}
+
 	/** Every column of the account but its password */
 	private Map<String, Object> account() {
 		Map<String, Object> row = jdbc().queryForMap("select * from ld_user where ld_id = ?", clerk.getId());

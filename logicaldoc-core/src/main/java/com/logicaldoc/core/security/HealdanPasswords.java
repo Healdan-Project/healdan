@@ -227,6 +227,28 @@ public final class HealdanPasswords {
     }
 
     /**
+     * Gives a user about to be saved the hash {@link #renew} stored since the
+     * user was read, so the save neither takes the two for a change of password
+     * nor puts the old hash back. A password is only ever set with a new hash,
+     * so a user with an old one whose row holds a new one was read before.
+     * <p>
+     * The row stays locked until the save's transaction ends, so a renewal
+     * comes before this or after the save, never in between.
+     *
+     * @param user the user about to be saved
+     *
+     * @throws PersistenceException if the stored hash can't be read
+     */
+    public static void keepRenewed(User user) throws PersistenceException {
+        if (user.getId() == 0L || !PasswordEncoder.needsUpgrade(user.getPassword()))
+            return;
+        String stored = UserDAO.get()
+                .queryForString("select ld_password from ld_user where ld_id = " + user.getId() + " for update");
+        if (stored != null && !PasswordEncoder.needsUpgrade(stored))
+            user.setPassword(stored);
+    }
+
+    /**
      * The {@code adminpasswd} setting holds {@code admin}'s hash, for signing
      * in while the database is away. {@code HibernateUserDAO} writes it at each
      * store of {@code admin}.

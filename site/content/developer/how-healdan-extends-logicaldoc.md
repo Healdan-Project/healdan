@@ -186,7 +186,8 @@ Source](../building-from-source/#running-the-war-outside-docker).
       user in memory gets the stored hash, as `ApiTokens.issue` takes a device token back when the two differ: that's
       how it knows the password changed meanwhile. The new hash is made before the lock, in place of the one against
       nobody's, so the sign-in still costs one. For `admin` it also writes the `adminpasswd` setting, as
-      `HibernateUserDAO` does. A failure is logged, and the next sign-in tries again.
+      `HibernateUserDAO` does. A failure is logged, and the next sign-in tries again. A save of an account read before
+      the renewal takes the new hash first (`HealdanPasswords.keepRenewed`, in `HibernateUserDAO.store`).
 - **`healdan-api`** is Healdan's [API](../api/), a plugin of its own that requires `healdan-core`. Its code is under
   `com.logicaldoc.healdan.api`, where `healdan-core`'s Spring scan finds it.
   - `ApiServlet` serves `/api/*`, and registers with `@WebServlet`. It runs CXF's JAX-RS on a CXF bus of its own,

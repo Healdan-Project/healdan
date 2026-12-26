@@ -30,6 +30,7 @@ import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.PersistentObject;
 import com.logicaldoc.core.generic.Generic;
 import com.logicaldoc.core.generic.GenericDAO;
+import com.logicaldoc.core.security.HealdanPasswords;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.TenantDAO;
 import com.logicaldoc.core.security.authentication.AuthenticationException;
@@ -259,6 +260,9 @@ public class HibernateUserDAO extends HibernatePersistentObjectDAO<User> impleme
 
         if (user.getUsername().contains(">"))
             throw new PersistenceException("Cannot set username containing char >");
+
+        // Healdan edit: a hash renewed at a sign-in since the user was read is no change of password
+        HealdanPasswords.keepRenewed(user);
 
         passwordChanged = processPasswordChanged(user);
 
