@@ -3,6 +3,8 @@
 
 package com.logicaldoc.core.security;
 
+import java.io.IOException;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -13,11 +15,14 @@ import org.slf4j.LoggerFactory;
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
+import com.logicaldoc.util.config.ContextProperties;
 import com.logicaldoc.util.encryption.PasswordEncoder;
+import com.logicaldoc.util.spring.Context;
 
 /**
  * Checks an account's password at the cost of one slow hash whatever the
- * account, and outside the lock every sign-in takes.
+ * account, and outside the lock every sign-in takes, and gives an account
+ * whose password was hashed before 9.3.2 a new hash when its person signs in.
  * <p>
  * {@code PasswordEncoder}'s hash is slow by design. An account that doesn't
  * exist, one with no password and one with an old hash would be refused at
@@ -57,6 +62,9 @@ public final class HealdanPasswords {
         /** Whether it's the account's, null until it's checked */
         private Boolean right;
 
+        /** The new hash of a right password whose stored hash is an old one */
+        private String renewed;
+
         private SignIn(String password) {
             this.password = password;
         }
@@ -86,12 +94,25 @@ public final class HealdanPasswords {
      * @return true when the password is the account's
      */
     static boolean matches(User user, String password) {
+        return matches(user, password, null);
+    }
+
+    /**
+     * An old hash's own check costs next to nothing, so a slow one is made
+     * too. For the right password in a sign-in it's the account's new hash,
+     * which {@link #renew} stores.
+     */
+    private static boolean matches(User user, String password, SignIn signIn) {
         if (StringUtils.isEmpty(password))
             return false;
         String stored = stored(user);
         boolean right = PasswordEncoder.matches(password, stored);
-        if (stored == null || !stored.startsWith(Nobody.KIND))
-            PasswordEncoder.matches(password, Nobody.HASH);
+        if (stored == null || !stored.startsWith(Nobody.KIND)) {
+            if (right && signIn != null)
+                signIn.renewed = PasswordEncoder.encode(password);
+            else
+                PasswordEncoder.matches(password, Nobody.HASH);
+        }
         return right;
     }
 
@@ -136,7 +157,7 @@ public final class HealdanPasswords {
         SignIn signIn = of(password);
         if (signIn != null && signIn.right != null && Objects.equals(signIn.stored, stored(user)))
             return signIn.right;
-        boolean right = matches(user, password);
+        boolean right = matches(user, password, signIn);
         if (signIn != null) {
             signIn.stored = stored(user);
             signIn.right = right;
@@ -155,6 +176,71 @@ public final class HealdanPasswords {
     static Boolean found(String password) {
         SignIn signIn = of(password);
         return signIn != null ? signIn.right : null;
+    }
+
+    /**
+     * Gives an account whose stored hash is an old SHA-256 a new one, now that
+     * its person has signed in. It's the same password, so this isn't a change
+     * of password: it updates the one column, past {@code UserDAO.store} and
+     * the listeners, which would revoke the account's device tokens, clear its
+     * failed sign-ins and void its reset links.
+     * <p>
+     * The user gets the hash that's stored, as whoever signs in is compared
+     * with it later on ({@code healdan-core}'s {@code ApiTokens.issue}). When
+     * the password was changed meanwhile, the change stays and the user keeps
+     * the old hash, which that comparison then refuses. A failure is logged,
+     * and the next sign-in tries again.
+     * <p>
+     * This runs under {@link SessionManager}'s lock, so it takes the hash the
+     * sign-in made ahead.
+     *
+     * @param user the account signing in, whose password is the one given
+     * @param password the password given, the same object
+     */
+    public static void renew(User user, String password) {
+        String old = user.getPassword();
+        if (!PasswordEncoder.needsUpgrade(old))
+            return;
+        try {
+            UserDAO dao = UserDAO.get();
+            SignIn signIn = of(password);
+            String renewed = signIn != null && signIn.renewed != null ? signIn.renewed
+                    : PasswordEncoder.encode(password);
+            boolean stored = dao.jdbcUpdate(
+                    "update ld_user set ld_password = :renewed where ld_id = :id and ld_password = :old",
+                    Map.of("renewed", renewed, "id", user.getId(), "old", old)) == 1;
+            if (stored) {
+                user.setPassword(renewed);
+                log.info("The password of user {} has a new hash", user.getId());
+            } else {
+                // Another sign-in may have been first, with a hash of its own
+                String now = dao.queryForString("select ld_password from ld_user where ld_id = " + user.getId());
+                if (PasswordEncoder.matches(password, now))
+                    user.setPassword(now);
+            }
+            dao.evict(user.getId());
+            if (stored)
+                keepAdminSetting(user);
+        } catch (PersistenceException | RuntimeException e) {
+            log.warn("Couldn't store a new hash of the password of user {}", user.getId(), e);
+        }
+    }
+
+    /**
+     * The {@code adminpasswd} setting holds {@code admin}'s hash, for signing
+     * in while the database is away. {@code HibernateUserDAO} writes it at each
+     * store of {@code admin}.
+     */
+    private static void keepAdminSetting(User user) {
+        if (!"admin".equals(user.getUsername()) || user.getTenantId() != Tenant.DEFAULT_ID)
+            return;
+        ContextProperties config = Context.get().getConfig();
+        config.setProperty("adminpasswd", user.getPassword());
+        try {
+            config.write();
+        } catch (IOException e) {
+            log.warn("Couldn't write the new hash of admin's password to the settings file", e);
+        }
     }
 
     private static SignIn of(String password) {

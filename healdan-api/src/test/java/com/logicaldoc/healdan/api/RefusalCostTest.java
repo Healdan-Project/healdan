@@ -4,6 +4,8 @@
 package com.logicaldoc.healdan.api;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -22,6 +24,7 @@ import com.logicaldoc.core.security.user.UserSource;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.support.SlowHashes;
 import com.logicaldoc.util.config.ContextProperties;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -122,6 +125,21 @@ public class RefusalCostTest extends ApiTestCase {
 						.json(Map.of("username", username, "password", HealdanFixtures.PASSWORD, "name", "Laptop"))
 						.send())));
 		}
+	}
+
+	// The new hash an old one gets takes the place of the hash of nobody's
+	@Test
+	public void testANewHashForAnOldOneCostsNoMore() {
+		try (SlowHashes hashes = new SlowHashes()) {
+			HealdanThrottle.isPassword("nobody", WRONG);
+			for (String username : new String[] { "current", "old" })
+				assertEquals(username, 1, hashes.of(() -> assertEquals(200, post("/api/v1/session")
+						.webSession(new MockHttpSession())
+						.json(Map.of("username", username, "password", HealdanFixtures.PASSWORD)).send().status())));
+		}
+		String stored = jdbc().queryForObject("select ld_password from ld_user where ld_username = 'old'", String.class);
+		assertTrue(PasswordEncoder.matches(HealdanFixtures.PASSWORD, stored));
+		assertFalse(PasswordEncoder.needsUpgrade(stored));
 	}
 
 	// Every sign-in takes this lock, a device token's too, so a slow hash under it holds everyone else up

@@ -48,12 +48,14 @@ import com.logicaldoc.util.spring.Context;
 
 /**
  * Healdan's edits to upstream's password hashing (9.3.2's
- * {@link PasswordEncoder}): a password from before keeps working and keeps its
- * stored hash, the password history is checked as far back as its setting says,
- * a key keeps its fast hash ({@link HealdanKeys}), and a password the rules no
+ * {@link PasswordEncoder}): a password from before keeps working and gets a new
+ * hash at the next sign-in ({@link HealdanPasswords}), the password history is
+ * checked as far back as its setting says, a key keeps its fast hash ({@link HealdanKeys}), and a password the rules no
  * longer accept is refused at sign-in while {@code password.checklogin} is on
  */
 public class HealdanPasswordHashTest extends AbstractCoreTestCase {
+
+	private static final String ADMIN_SETTING = "adminpasswd";
 
 	private static final String HISTORY = "default.password.enforcehistory";
 
@@ -111,14 +113,37 @@ public class HealdanPasswordHashTest extends AbstractCoreTestCase {
 
 	// Whoever signs in is compared with the stored hash later on (Healdan's device tokens), so the two stay the same
 	@Test
-	public void testAPasswordFromBeforeSignsInAndKeepsItsHash() throws Exception {
+	public void testAPasswordFromBeforeGetsANewHashAsItSignsIn() throws Exception {
 		fromBefore("author", PASSWORDS[0]);
 
 		assertThrows(WrongPasswordException.class, () -> signIn("author", PASSWORDS[1]));
+		assertEquals(HealdanKeys.hash(PASSWORDS[0]), stored("author"));
 		User user = signIn("author", PASSWORDS[0]);
 
-		assertEquals(HealdanKeys.hash(PASSWORDS[0]), user.getPassword());
-		assertEquals(HealdanKeys.hash(PASSWORDS[0]), stored("author"));
+		assertTrue(stored("author"), stored("author").startsWith("{PBKDF2-SHA256}$"));
+		assertEquals(stored("author"), user.getPassword());
+		assertEquals(stored("author"), signIn("author", PASSWORDS[0]).getPassword());
+	}
+
+	// The setting is what admin signs in with while the database is away
+	@Test
+	public void testAdminsNewHashReachesTheSetting() throws Exception {
+		String setting = config().getProperty(ADMIN_SETTING);
+		try {
+			fromBefore("author", PASSWORDS[0]);
+			signIn("author", PASSWORDS[0]);
+			assertEquals(setting, config().getProperty(ADMIN_SETTING));
+
+			fromBefore("admin", PASSWORDS[0]);
+			signIn("admin", PASSWORDS[0]);
+
+			assertTrue(PasswordEncoder.matches(PASSWORDS[0], stored("admin")));
+			assertEquals(stored("admin"), config().getProperty(ADMIN_SETTING));
+			assertEquals(stored("admin"), new ContextProperties().getProperty(ADMIN_SETTING));
+		} finally {
+			restore(ADMIN_SETTING, setting);
+			config().write();
+		}
 	}
 
 	@Test
@@ -147,11 +172,11 @@ public class HealdanPasswordHashTest extends AbstractCoreTestCase {
 	}
 
 	@Test
-	public void testAStrongPasswordSignsInAndKeepsItsHashWhileSignInChecksIt() throws Exception {
+	public void testAStrongPasswordSignsInWhileSignInChecksIt() throws Exception {
 		fromBefore("author", PASSWORDS[0]);
 		config().setProperty(CHECK_LOGIN, "true");
 
-		assertEquals(HealdanKeys.hash(PASSWORDS[0]), signIn("author", PASSWORDS[0]).getPassword());
+		assertEquals(signIn("author", PASSWORDS[0]).getPassword(), stored("author"));
 		assertEquals(0, markedExpired("author"));
 	}
 
