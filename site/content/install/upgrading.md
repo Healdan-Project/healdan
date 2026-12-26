@@ -492,7 +492,12 @@ Since the upgrade that brings LogicalDOC's changes of December 25, 2026, a new p
 PBKDF2 hash, which is far slower to guess from a stolen copy of the database than the SHA-256 one before it.
 
 - **Nobody has to do anything.** Everyone signs in with the password they have.
-- **A password set before the upgrade keeps its old hash** until it's next changed. To have an account's replaced
-  sooner, have its password changed.
+- **A password set before the upgrade gets a new hash the next time its person signs in** with it, on any of
+  Healdan's pages or apps. It's the same password: its age and expiry stay, and so do the person's signed-in devices.
+- **An account keeps its old hash until then,** even while its person works on a device that's already signed in. To
+  have it replaced sooner, have the password changed.
+- **The list of an account's earlier passwords keeps its old hashes.** Healdan uses it to refuse a password used
+  before, and it holds the current password too, so a password set before the upgrade is as easy to guess from a
+  stolen copy of the database as it was. Changing it is what helps there.
 - **An earlier version can't check a new hash.** If you go back to one, restore the database from before the upgrade
-  too, or anyone whose password changed since can't sign in.
+  too, or anyone who has signed in with their password since, or changed it, can't sign in.

@@ -62,9 +62,10 @@ public class DefaultAuthenticator extends AbstractAuthenticator {
 
         validateUser(user, password);
 
-        // Healdan edit: an old hash stays. Upstream gave the user a new one here
-        // that nothing saved, and a user whose hash isn't the stored one looks
-        // like one whose password changed
+        // Healdan edit: stored too. Upstream gave a new hash to the user alone,
+        // and a user whose hash isn't the stored one looks like one whose
+        // password changed
+        HealdanPasswords.renew(user, password);
 
         return user;
     }

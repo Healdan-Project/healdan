@@ -196,8 +196,8 @@ public class ApiTokensTest extends AbstractHealdanTestCase {
 		}
 	}
 
-	// A password hashed before LogicalDOC 9.3.2 signs in as itself: a new hash made at the sign-in would read as a
-	// password changed meanwhile, and take the device token back at once
+	// A password hashed before LogicalDOC 9.3.2 gets a new hash at the sign-in, stored and on the user alike: if the two
+	// differed, it would read as a password changed meanwhile, and take the device token back at once
 	@Test
 	public void testIssueForAPasswordHashedBefore() throws Exception {
 		User clerk = fx.user("clerk");
