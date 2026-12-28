@@ -4,7 +4,7 @@
 import { expect, test, type APIRequestContext, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, USERNAME, apiContext, authorized, call, deviceToken, escape, fileDocument, matterFolders, sessionApi, signIn, specsFolder } from './helpers'
 
-// A search folder's conditions on Healdan's own properties (built-in property conditions spec, sections 4 to 7), as the
+// A search folder's conditions on Healdan's own properties (built-in property conditions spec, sections 4 to 6), as the
 // stack's admin and webuser. webuser files two emails and a text file into a folder of the run's own. In New Search Folder
 // the admin finds the properties in groups, and makes one by an email's Subject, which webuser opens and finds the one
 // email in; Documents, Not Emails then asks about the condition it would drop, and Cancel keeps it. Another, by Author and

@@ -936,6 +936,18 @@ describe("A search folder's rule", () => {
       await waitFor(() => expect(sent()[0]?.conditions).toEqual([{ property: 'p.author', none: true }, { property: 'p.emailsubject', text: 'Intake' }]))
     })
 
+    it('asks nothing about a condition no rule can name when the Class changes, and holds Save back', async () => {
+      // Subject is hidden in the profile since the rule was saved
+      const { rule, save, condition } = await openRule(ruleWith({ conditions: [subject] }), { 'GET /v1/admin/search-folders/properties': { properties: ruleColumns } })
+      await within(condition('Subject')).findByText("Subject can't be used in a rule any more. Remove the condition.")
+      const docClass = within(rule).getByRole('combobox', { name: 'Class' }) as HTMLSelectElement
+      await userEvent.selectOptions(docClass, 'Pleadings')
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+      expect(docClass.value).toBe('Pleadings')
+      expect(condition('Subject')).toBeTruthy()
+      expect(isDisabled(save)).toBe(true)
+    })
+
     it('drops what the server said of a condition once the Kind changes', async () => {
       const { ApiError } = await import('@healdan/api')
       const fields = [{ field: 'rule.conditions[0].text', code: 'invalid', detail: 'No.' }]

@@ -138,13 +138,17 @@ export function RuleFields({ draft, onChange, options, refused, busy }: RuleFiel
   /** What a Class is called: its stored word while the Classes aren't known, or for one no longer among them */
   const classLabel = (docClass: string) => classes?.find((one) => one.value === docClass)?.label ?? docClass
 
-  /** The conditions a Class, or a Kind, would drop by itself; none while the properties aren't known, when the server says */
+  /**
+   * The conditions a Class, or a Kind, would drop by itself: not one on a property no rule is offered, which isn't their
+   * doing, and which its row says to remove. None while the properties aren't known, when the server says
+   */
   function droppedBy(change: Narrowing): ConditionDraft[] {
     if (properties === undefined) return []
     const emailsOnly = (id: string) => properties.some((one) => one.id === id && one.emailsOnly)
     if ('kind' in change) return change.kind === 'documents' ? draft.conditions.filter(({ property }) => emailsOnly(property)) : []
     const offered = offeredBy(properties, change.docClass, 'all')
-    return draft.conditions.filter(({ property }) => !offered.some((one) => one.id === property))
+    const named = (list: RuleProperty[], id: string) => list.some((one) => one.id === id)
+    return draft.conditions.filter(({ property }) => named(properties, property) && !named(offered, property))
   }
 
   function make(change: Narrowing) {

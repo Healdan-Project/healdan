@@ -50,6 +50,8 @@ import com.logicaldoc.core.folder.FolderHistory;
 import com.logicaldoc.core.metadata.AttributeOption;
 import com.logicaldoc.core.metadata.AttributeOptionDAO;
 import com.logicaldoc.core.metadata.AttributeSetDAO;
+import com.logicaldoc.core.metadata.Template;
+import com.logicaldoc.core.metadata.TemplateDAO;
 import com.logicaldoc.core.searchengine.SearchEngine;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Tenant;
@@ -550,6 +552,19 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 		// A Class no list offers is refused as before, whatever the conditions
 		assertRefused("Class Nosuch isn't in the Class list any more. Choose another.", () -> service
 				.create(documents.getId(), "Bad", rule(null, "Nosuch", text(reference, "north")), alice));
+	}
+
+	/** Hidden in the profile, it's in no rule's reach, so neither a Kind nor a Class is the way out */
+	@Test
+	public void testAHiddenBuiltInPropertyIsRefusedWithoutBlamingTheKind() throws Exception {
+		Template template = ProfileSchema.get().template();
+		template.getAttribute("emailsubject").setHidden(true);
+		TemplateDAO.get().store(template);
+
+		for (Kind kind : Kind.values())
+			assertRefused("Subject can't be in a rule's conditions. Remove the condition.", () -> service
+					.create(documents.getId(), "Bad", new SearchFolderRule(0L, null, false, kind, null, null,
+							List.of(text("emailsubject", "x"))), alice));
 	}
 
 	/** The built-in property conditions design, section 5 */

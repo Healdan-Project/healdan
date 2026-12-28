@@ -25,12 +25,13 @@ function open({
   classLabel = docClass,
   properties = offered,
   kind = 'all',
-}: { start?: string[]; stored?: Partial<ConditionDraft>; docClass?: string; classLabel?: string; properties?: RuleProperty[]; kind?: 'all' | 'documents' | 'emails' } = {}) {
+  offers = properties,
+}: { start?: string[]; stored?: Partial<ConditionDraft>; docClass?: string; classLabel?: string; properties?: RuleProperty[]; kind?: 'all' | 'documents' | 'emails'; offers?: RuleProperty[] } = {}) {
   let held: ConditionDraft[] = []
   function Form() {
     const [conditions, setConditions] = useState(() => properties.filter((one) => start.includes(one.id)).map((one) => ({ ...newCondition(one), ...stored })))
     held = conditions
-    return <RuleConditions conditions={conditions} docClass={docClass} classLabel={classLabel} kind={kind} offered={properties} refused={new Map()} onChange={setConditions} />
+    return <RuleConditions conditions={conditions} docClass={docClass} classLabel={classLabel} kind={kind} offered={offers} refused={new Map()} onChange={setConditions} />
   }
   const view = render(
     <ServicesProvider api={fakeApi(users)} signedOut={createSignedOut()}>
@@ -174,6 +175,16 @@ describe("A condition's control", () => {
     view.unmount()
     open({ properties: everything, start: ['p.emailsubject'], kind: 'emails' })
     expect(row('Subject').queryByText('Only emails can meet this condition.')).toBeNull()
+  })
+
+  it('says a property no rule can name has to go, whatever the Class', () => {
+    // Hidden in the profile since the rule was saved, so the server lists it for no rule
+    const { view } = open({ properties: everything, start: ['p.emailsubject'], offers: everything.filter((one) => one.id !== 'p.emailsubject') })
+    expect(row('Subject').getByText("Subject can't be used in a rule any more. Remove the condition.")).toBeTruthy()
+    expect(row('Subject').queryByText(/isn't a property of/)).toBeNull()
+    view.unmount()
+    open({ properties: everything, start: ['p.emailsubject'], offers: ruleBuiltIn.slice(0, 4), docClass: 'Evidence' })
+    expect(row('Subject').getByText("Subject can't be used in a rule any more. Remove the condition.")).toBeTruthy()
   })
 
   it("says when the rule's Kind leaves out what the property belongs to", () => {

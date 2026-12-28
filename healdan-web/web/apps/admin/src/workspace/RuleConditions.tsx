@@ -35,7 +35,7 @@ export interface RuleConditionsProps {
 }
 
 /**
- * A search folder's conditions on properties (search folder conditions spec §6; built-in property conditions spec §7): one
+ * A search folder's conditions on properties (search folder conditions spec §6; built-in property conditions spec §6): one
  * for each property, with the control of its kind as the User app's filters draw it, and Add a Condition, which lists the
  * properties the rule's Class and Kind offer that have none, Healdan's own, an email's and the custom ones each in a group. Nothing is sent from here, so a row keeps whatever is typed, and says what's wrong with it.
  */
@@ -89,6 +89,8 @@ export function RuleConditions({ conditions, docClass, classLabel, kind, offered
         const emailsOnly = offered?.find((one) => one.id === property)?.emailsOnly === true
         const emailsNote = emailsOnly && kind === 'all' ? `${headingId}-${property}-emails` : undefined
         if (emailsOnly && kind === 'documents') problem('kind', t('admin.searchFolder.notOfKind', { property: label }))
+        // No rule is offered it, as when the profile hides it, so no other Class or Kind would help
+        else if (offered && !offered.some((one) => one.id === property)) problem('rules', t('admin.searchFolder.notInRules', { property: label }))
         else if (properties && !properties.some((one) => one.id === property))
           problem('class', docClass === '' ? t('admin.searchFolder.notOfEveryClass', { property: label }) : t('admin.searchFolder.notOfClass', { property: label, class: classLabel }))
         return (

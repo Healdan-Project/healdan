@@ -623,10 +623,10 @@ Source](../building-from-source/#running-the-war-outside-docker).
     - **Healdan's own properties** (built-in property conditions spec). `ProfileSchema` says which of them a rule can name
       (`isInRules`), which only emails have (`isEmailOnly`) and which hold a moment rather than a day (`isMoment`).
       `PropertyScope.forRule` and `forAnyRule` add them to the custom ones, and nothing else does: `columns` and
-      `offeredFor`, which lists, filters and searches use, stay custom only. `PropertySql` joins an email-only property's
-      value to emails alone, so no other document meets a condition on it, no value included, and turns a moment's days
-      into instants in the time zone it's given, the server's for a rule. `ProfileView` answers an email-only property
-      empty on any other document, and keeps its value.
+      `offeredFor`, which lists, filters and searches use, stay custom only. `PropertySql` has a
+      condition on an email-only property ask for an email as well, by its file type, beside what it asks of the value, so
+      no other document meets it, no value included. It turns a moment's days into instants in the time zone it's given,
+      the server's for a rule. `ProfileView` answers an email-only property empty on any other document, and keeps its value.
 - **The Trash** records each delete, and moves what a delete took through three states, in `healdan-core`'s
   `com.logicaldoc.healdan.trash`. The Admin Guide's [The Trash and Removed
   Items](../../admin/the-trash-and-removed-items/) has what an administrator sees.

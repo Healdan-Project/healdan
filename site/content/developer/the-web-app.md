@@ -532,7 +532,7 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   server leaves the rest as the folder keeps them. A search folder's rule is `RuleFields` in `SearchFolderPanel.tsx`, which
   New Search Folder draws too, with its conditions in `RuleConditions.tsx` and what's sent of them, or wrong with them, in
   `conditions.ts`. The draft keeps everything as typed, and a refusal that names a condition is said beside it. The
-  properties a rule can name come from `GET /v1/properties/columns?all=true`. The owner's row on a matter's own folder
+  properties a rule can name come from `GET /v1/admin/search-folders/properties`. The owner's row on a matter's own folder
   is drawn at Full Access, locked, and sent with all 25 permissions, whatever the folder holds.
 - **Leaving the page.** `workspace/LeavePageQuestion.tsx` holds the Leave question, which the Workspace Editor and a
   Store's page (over **Who Can See It**, whose `StoreAccessPanel` reports through the same `useEditState`) both draw:

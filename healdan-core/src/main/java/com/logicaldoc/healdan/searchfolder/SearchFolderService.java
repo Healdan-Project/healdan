@@ -699,8 +699,9 @@ public class SearchFolderService {
 	/** @return the sentence that says why a rule can't name a property that exists */
 	private static String whyNotOffered(String property, String docClass) {
 		String label = label(property);
-		// The Kind's doing: with another, the rule is offered it
-		if (ProfileSchema.isInRules(property) && ProfileSchema.isEmailOnly(property))
+		// The Kind's doing: with another, the rule is offered it. One the profile hides is offered to no rule
+		if (PropertyScope.get().forAnyRule().stream()
+				.anyMatch(offered -> offered.emailsOnly() && offered.column().name().equals(property)))
 			return "%s is a property of emails only. Choose another Kind, or remove the condition.".formatted(label);
 		if (ProfileSchema.get().isBuiltIn(property))
 			return "%s can't be in a rule's conditions. Remove the condition.".formatted(label);

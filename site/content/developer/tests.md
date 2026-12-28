@@ -1447,7 +1447,7 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     whatever the run got to, the search folder and then the folder's Class first, and deletes the run's folder. Both
     properties apply only to the run's Classes, so no other spec's form shows them.
   - `admin-search-folders.spec.ts` checks a rule's conditions on Healdan's own properties (built-in property conditions
-    spec §4 to §7), with two emails and a text file in a folder of its own run. As `admin`, it makes a search folder on
+    spec §4 to §6), with two emails and a text file in a folder of its own run. As `admin`, it makes a search folder on
     the **Workspace** tab of matter 1.1's page, where **Add a Condition** lists the groups **Built In** and **Emails
     Only**, with a condition on Subject, and `webuser` finds the one email in it. Its Kind changed to **Documents, Not
     Emails** asks "Change the Kind?", and **Cancel** keeps the Kind and the condition. A second search folder, by Author

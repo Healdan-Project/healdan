@@ -229,10 +229,14 @@ public class PropertyScope {
 	 * @return the columns, by the rules of {@link #columnsFor} and in its order, each with its Classes
 	 */
 	public OfferedColumns offeredFor(Collection<String> classes) {
+		return offeredFor(classes, columns());
+	}
+
+	private OfferedColumns offeredFor(Collection<String> classes, List<PropertyColumn> columns) {
 		Map<String, List<String>> limits = all();
 		List<OfferedColumns.Offered> offered = new ArrayList<>();
 		boolean limited = false;
-		for (PropertyColumn column : columns()) {
+		for (PropertyColumn column : columns) {
 			List<String> only = limits.get(column.name());
 			// One of No Class can't be offered, whatever Class is named
 			limited |= only != null && !only.isEmpty();
@@ -251,9 +255,13 @@ public class PropertyScope {
 	 *         {@code limited}, as naming a Class could add none
 	 */
 	public OfferedColumns allOffered() {
+		return allOffered(columns());
+	}
+
+	private OfferedColumns allOffered(List<PropertyColumn> columns) {
 		Map<String, List<String>> limits = all();
 		return new OfferedColumns(
-				columns().stream().map(column -> new OfferedColumns.Offered(column, limits.get(column.name())))
+				columns.stream().map(column -> new OfferedColumns.Offered(column, limits.get(column.name())))
 						.filter(offered -> offered.classes() == null || !offered.classes().isEmpty()).toList(),
 				false);
 	}
@@ -269,7 +277,9 @@ public class PropertyScope {
 	 *         them, each in the profile's order; a built-in one the profile hides or lacks is left out
 	 */
 	public List<RuleProperty> forRule(String docClass, boolean emails) {
-		return withBuiltIn(emails, offeredFor(docClass == null ? List.of() : List.of(docClass)));
+		List<PropertyColumn> columns = ruleColumns();
+		return withBuiltIn(emails, columns,
+				offeredFor(docClass == null ? List.of() : List.of(docClass), custom(columns)));
 	}
 
 	/**
@@ -277,12 +287,22 @@ public class PropertyScope {
 	 *         the custom ones as {@link #allOffered} gives them
 	 */
 	public List<RuleProperty> forAnyRule() {
-		return withBuiltIn(true, allOffered());
+		List<PropertyColumn> columns = ruleColumns();
+		return withBuiltIn(true, columns, allOffered(custom(columns)));
 	}
 
-	private List<RuleProperty> withBuiltIn(boolean emails, OfferedColumns custom) {
+	/** @return the built-in properties a rule can name and the custom ones, from one read of the profile, in its order */
+	private List<PropertyColumn> ruleColumns() {
+		return columns(name -> !schema.isBuiltIn(name) || ProfileSchema.isInRules(name));
+	}
+
+	private List<PropertyColumn> custom(List<PropertyColumn> columns) {
+		return columns.stream().filter(column -> !schema.isBuiltIn(column.name())).toList();
+	}
+
+	private List<RuleProperty> withBuiltIn(boolean emails, List<PropertyColumn> columns, OfferedColumns custom) {
 		List<RuleProperty> properties = new ArrayList<>();
-		List<PropertyColumn> builtIn = columns(ProfileSchema::isInRules);
+		List<PropertyColumn> builtIn = columns.stream().filter(column -> ProfileSchema.isInRules(column.name())).toList();
 		for (boolean emailsOnly : emails ? new boolean[] { false, true } : new boolean[] { false })
 			for (PropertyColumn column : builtIn)
 				if (ProfileSchema.isEmailOnly(column.name()) == emailsOnly)

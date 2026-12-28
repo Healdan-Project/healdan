@@ -413,7 +413,7 @@ export const adminEnUS = {
   'admin.searchFolder.template': "It's copied, with its rule, into each new {matterLower} made from this template.",
   'admin.searchFolder.save': 'Save Rule',
   'admin.searchFolder.saved': 'Saved the rule of {name}',
-  // Its conditions on properties (search folder conditions spec §6; built-in property conditions spec §7)
+  // Its conditions on properties (search folder conditions spec §6; built-in property conditions spec §6)
   'admin.searchFolder.properties': 'Properties',
   'admin.searchFolder.everyCondition': 'A document has to meet every condition.',
   'admin.searchFolder.offeredEvery': 'Built-in properties can always be used. With no Class chosen, custom ones have to be of every Class.',
@@ -433,6 +433,7 @@ export const adminEnUS = {
   'admin.searchFolder.emptyCondition': 'Say what {property} has to be, or remove the condition.',
   'admin.searchFolder.notOfClass': "{property} isn't a property of {class}. Remove the condition, or choose another Class.",
   'admin.searchFolder.notOfEveryClass': "{property} isn't a property of every Class. Remove the condition, or choose a Class that has it.",
+  'admin.searchFolder.notInRules': "{property} can't be used in a rule any more. Remove the condition.",
   'admin.searchFolder.notOfKind': '{property} is a property of emails only. Remove the condition, or choose another Kind.',
   'admin.searchFolder.dropTitle': 'Change the Class?',
   'admin.searchFolder.dropConfirm': 'Change Class',

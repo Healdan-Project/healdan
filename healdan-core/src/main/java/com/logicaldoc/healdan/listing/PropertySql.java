@@ -37,7 +37,7 @@ import com.logicaldoc.healdan.profile.PropertyScope;
  * Nothing here checks that the property is offered, or that it still exists. One with no row in
  * {@code hd_property_classes} counts as one of every Class, and so does a property that was removed, whose None would
  * then keep every document. So a caller checks first that its list or its rule's Class offers the property
- * ({@link PropertyScope#offeredFor}, {@link PropertyScope#columnsFor}).
+ * ({@link PropertyScope#offeredFor}, {@link PropertyScope#columnsFor}, {@link PropertyScope#forRule}).
  */
 public final class PropertySql {
 

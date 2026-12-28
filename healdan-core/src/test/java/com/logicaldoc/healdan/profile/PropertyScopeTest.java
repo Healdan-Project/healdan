@@ -12,7 +12,10 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
+
+import javax.sql.DataSource;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -26,6 +29,7 @@ import com.logicaldoc.healdan.admin.properties.CustomProperties;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.support.LogCapture;
+import com.logicaldoc.util.spring.Context;
 
 /** Which Classes a property applies to (the properties-by-Class design, sections 5.1 and 5.2) */
 public class PropertyScopeTest extends AbstractRulesTestCase {
@@ -519,6 +523,23 @@ public class PropertyScopeTest extends AbstractRulesTestCase {
 
 		assertEquals(List.of("author", "comments", "legacydocnum", "emailfrom", "emailto", "emailsubject", "emailsent",
 				"emailreceived"), names(scope.forAnyRule()));
+	}
+
+	@Test
+	public void testARulesPropertiesTakeOneReadOfTheProfile() {
+		AtomicInteger reads = new AtomicInteger();
+		PropertyScope counted = new PropertyScope(new ProfileSchema() {
+			@Override
+			public Template template() {
+				reads.incrementAndGet();
+				return super.template();
+			}
+		}, Context.get(DataSource.class));
+
+		assertEquals(names(scope.forRule("Invoice", true)), names(counted.forRule("Invoice", true)));
+		assertEquals(1, reads.getAndSet(0));
+		assertEquals(names(scope.forAnyRule()), names(counted.forAnyRule()));
+		assertEquals(1, reads.get());
 	}
 
 	@Test

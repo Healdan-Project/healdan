@@ -10343,7 +10343,7 @@ components:
           type: array
           maxItems: 10
           description: |
-            What the documents' custom properties must have, all of them met,
+            What the documents' properties must have, all of them met,
             in the order they were given; empty for none
           items:
             $ref: '#/components/schemas/SearchFolderCondition'

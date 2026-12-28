@@ -30,7 +30,7 @@ export const workspaceKeys = {
   /** Every search folder's rule */
   searchFolders: ['admin', 'search-folders'] as const,
   searchFolder: (id: number) => ['admin', 'search-folders', id] as const,
-  /** Every custom property a search folder's rule can name, whatever its Classes */
+  /** Every property a search folder's rule can name, whatever its Classes */
   ruleProperties: ['admin', 'rule-properties'] as const,
   /** What a folder holds, through the public route a delete's question uses */
   contents: (id: number) => ['folders', id, 'contents'] as const,
