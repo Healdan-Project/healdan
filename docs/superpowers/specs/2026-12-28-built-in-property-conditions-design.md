@@ -140,7 +140,7 @@ be used. With no Class chosen, custom ones have to be of every Class.
 
 Add a Condition
 [ Choose a Property                       ▾ ]
-    Built In      Author · Typist · Legacy doc # · Comments
+    Built In      Author · Typist · Comments · Legacy doc #
     Emails Only   From · To · CC · Subject · Sent · Received
     Custom        Invoice Status · Due Date
 ```
