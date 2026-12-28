@@ -204,8 +204,9 @@ An email, here, is an `.eml` or `.msg` file, whatever its Class.
   first: "Change the Kind?" names the conditions it removes, **Change Kind** removes them, and **Cancel** keeps the Kind
   as it was.
 - **The days of Sent and Received are the server's,** by its time zone, which is `TZ` in Healdan's
-  [Configuration](../../install/configuration/#settings), so everyone who opens the folder sees the same emails. If `TZ`
-  is changed, an email sent close to midnight can move into or out of a folder whose rule names those days.
+  [Configuration](../../install/configuration/#settings), so everyone who opens the folder sees the same emails. If that
+  isn't your firm's zone, an email sent close to midnight can count on the day before or after. Don't change `TZ` to
+  mend that: see [The Time Zone](../../install/configuration/#the-time-zone).
 - **They go by what Healdan holds for the email,** which it read when the email was filed. See
   [Emails](../../user/working-with-matters/emails/).
 

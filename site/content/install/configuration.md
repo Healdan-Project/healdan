@@ -19,10 +19,20 @@ is required. After changing `.env`, run `docker compose up -d`.
 | `LOGICALDOC_PORT` | `8080` | The host port the app is published on |
 | `LOGICALDOC_TRUSTED_PROXIES` | the app's Docker networks | The IP addresses or ranges Healdan believes `X-Forwarded-For` and `X-Forwarded-Proto` from, separated by commas: your reverse proxy's. Set it when the proxy runs on another machine. See [Reverse Proxy](../reverse-proxy/) |
 | `CATALINA_OPTS` | `-Xmx2g` | Java options, such as the memory limit |
-| `TZ` | `UTC` | The server's time zone, such as `Europe/London`. Set it to your firm's: a search folder counts the days emails were sent and received by it. See [Conditions on Emails](../../admin/top-level-folders/#conditions-on-emails) |
+| `TZ` | `UTC` | The server's time zone, such as `Europe/London`. Set it to your firm's before Healdan first starts, and [don't change it afterwards](#the-time-zone) |
 | `DB_WAIT_SECONDS` | `60` | How long the app waits for the database when it starts |
 | `COMPOSE_FILE` | unset | Picks overlays, such as the proxy overlay in [Reverse Proxy](../reverse-proxy/) |
 | `PROXY_NETWORK` | `npm_default` | With the proxy overlay: the proxy's Docker network |
+
+## The Time Zone
+
+`TZ` is the zone Healdan stores its dates and times in. Search folders also count the days emails were sent and
+received by it: see [Conditions on Emails](../../admin/top-level-folders/#conditions-on-emails).
+
+**Choose it before Healdan first starts.** Healdan's database keeps each time as a clock time, with no zone beside it.
+Changing `TZ` later converts none of them, so every time already stored, such as when a document was edited or an email
+was sent, would then show hours off. Emails already filed would keep the days they had, too. On an install that's in
+use, leave `TZ` as it is.
 
 ## Forgot Your Password?
 

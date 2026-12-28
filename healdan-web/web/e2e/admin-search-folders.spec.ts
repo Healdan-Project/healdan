@@ -16,8 +16,8 @@ test.describe.configure({ mode: 'serial' })
 
 const ADMIN = { username: ADMIN_USERNAME, password: ADMIN_PASSWORD }
 
-/** This run's names, made in beforeAll; the word is in its emails' subjects and the text file's Comments */
-let names = { folder: '', word: '', intake: '', other: '', note: '', byIntake: '', byAuthor: '' }
+/** This run's names, made in beforeAll; the word is in its emails' subjects and the text file's Comments, and `intake` and `note` are documents' names as filed */
+let names = { folder: '', word: '', intake: '', note: '', byIntake: '', byAuthor: '' }
 
 let api: APIRequestContext | undefined
 let token = ''
@@ -97,8 +97,8 @@ test.beforeAll(async ({ browser, playwright }, testInfo) => {
   names = {
     folder: `Search Folders ${run}`,
     word: `sfc${stamp}`,
-    intake: `Intake ${run}.eml`,
-    other: `Other ${run}.eml`,
+    // Healdan names an email it files by its subject, which a colon can't be in
+    intake: `Matter Intake_ sfc${stamp}.eml`,
     note: `Note ${run}.txt`,
     byIntake: `Intake Emails ${run}`,
     byAuthor: `By Author ${run}`,
@@ -109,8 +109,8 @@ test.beforeAll(async ({ browser, playwright }, testInfo) => {
   matterId = (await call<{ matter: { id: number } }>(api.get(`/api/v1/folders/${matter}`, authorized(token)), "matter 1.1's own folder")).matter.id
   const e2e = await specsFolder(api, token, documents)
   folderId = (await call<{ id: number }>(api.post('/api/v1/folders', { ...authorized(token), data: { parentId: e2e, name: names.folder } }), `making ${names.folder}`)).id
-  await fileDocument(api, token, folderId, names.intake, 'message/rfc822', email(`intake-${run}`, `Matter Intake: ${names.word}`))
-  await fileDocument(api, token, folderId, names.other, 'message/rfc822', email(`other-${run}`, `Lunch ${names.word}`))
+  await fileDocument(api, token, folderId, `intake-${run}.eml`, 'message/rfc822', email(`intake-${run}`, `Matter Intake: ${names.word}`))
+  await fileDocument(api, token, folderId, `other-${run}.eml`, 'message/rfc822', email(`other-${run}`, `Lunch ${names.word}`))
   await fileDocument(api, token, folderId, names.note, 'text/plain', Buffer.from("A note of the run's own"), { comments: `About ${names.word}` })
   adminContext = await browser.newContext(testInfo.project.use)
   admin = await adminContext.newPage()

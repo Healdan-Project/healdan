@@ -114,9 +114,10 @@ So conditions on Sent and Received count days in the **server's time zone**: `TZ
 isn't set. Everyone then sees the same list. A day runs from its midnight there to the next day's, so it's right when the
 clocks change. Three things follow, and the manual says them:
 
-- A firm sets `TZ` to its own zone for the days to be its own. The Install manual's row on `TZ` says what it affects.
+- A new install sets `TZ` to the firm's zone for the days to be its own. The Install manual's row on `TZ` says what it affects.
 - A person in another zone may see an email near midnight under the day before or after the one they're shown.
-- Changing `TZ` moves the days of rules that exist.
+- `TZ` has to be chosen before the first start. Times are stored without a zone, so changing it later shifts every
+  stored time and leaves filed emails on the days they had (corrected 2026-12-28, after the review).
 
 ### 5.4 What Can Go Stale
 
