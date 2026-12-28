@@ -12,6 +12,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -464,6 +465,76 @@ public class PropertyScopeTest extends AbstractRulesTestCase {
 		assertTrue(scope.offeredFor(List.of()).limited());
 		assertEquals(List.of(paid), allOffered());
 		assertFalse(scope.allOffered().limited());
+	}
+
+	/** The built-in properties a rule can name, before the custom ones (the built-in property conditions design, 5) */
+	@Test
+	public void testARuleIsOfferedTheBuiltInProperties() throws Exception {
+		List<String> plain = List.of("author", "typist", "comments", "legacydocnum");
+		List<String> emails = List.of("emailfrom", "emailto", "emailcc", "emailsubject", "emailsent", "emailreceived");
+		assertEquals(Stream.concat(plain.stream(), emails.stream()).toList(), names(scope.forRule(null, true)));
+		assertEquals(plain, names(scope.forRule(null, false)));
+		assertEquals(names(scope.forRule(null, true)), names(scope.forAnyRule()));
+
+		for (RuleProperty property : scope.forAnyRule()) {
+			assertTrue(property.builtIn());
+			assertNull(property.classes());
+			assertEquals(emails.contains(property.column().name()), property.emailsOnly());
+		}
+		assertEquals(new PropertyColumn("p.author", "author", "Author", Attribute.Type.USER, false),
+				scope.forAnyRule().get(0).column());
+		assertEquals(List.of(Attribute.Type.USER, Attribute.Type.STRING, Attribute.Type.STRING),
+				scope.forRule(null, false).stream().skip(1).map(p -> p.column().type()).toList());
+		assertEquals(List.of(Attribute.Type.STRING, Attribute.Type.DATE, Attribute.Type.DATE),
+				scope.forRule(null, true).stream().skip(7).map(p -> p.column().type()).toList());
+	}
+
+	@Test
+	public void testARuleIsOfferedItsClassesCustomProperties() throws Exception {
+		String paid = property("Paid", PropertyKind.YES_NO, null);
+		String reference = property("Reference", PropertyKind.TEXT, null);
+		String colour = property("Colour", PropertyKind.LIST, List.of("Red"));
+		String fee = property("Fee", PropertyKind.NUMBER, null);
+		scope.set(paid, List.of("Invoice"));
+		scope.set(colour, List.of("Letters"));
+		scope.set(fee, List.of());
+
+		assertEquals(List.of(paid, reference), custom(scope.forRule("Invoice", true)));
+		assertEquals(List.of(paid, reference), custom(scope.forRule("Invoice", false)));
+		assertEquals(List.of(reference), custom(scope.forRule(null, true)));
+		assertEquals(List.of(paid, reference, colour), custom(scope.forAnyRule()));
+		// After the built-in ones, each with its Classes
+		List<RuleProperty> any = scope.forAnyRule();
+		assertEquals(names(any).subList(10, 13), custom(any));
+		assertEquals(Arrays.asList(List.of("Invoice"), null, List.of("Letters")),
+				any.stream().filter(p -> !p.builtIn()).map(RuleProperty::classes).toList());
+	}
+
+	@Test
+	public void testAHiddenBuiltInPropertyIsNotOfferedToARule() throws Exception {
+		Template template = ProfileSchema.get().template();
+		template.getAttribute("typist").setHidden(true);
+		template.getTemplateAttributes().remove("emailcc");
+		TemplateDAO.get().store(template);
+
+		assertEquals(List.of("author", "comments", "legacydocnum", "emailfrom", "emailto", "emailsubject", "emailsent",
+				"emailreceived"), names(scope.forAnyRule()));
+	}
+
+	@Test
+	public void testBuiltInPropertiesStayOutOfTheLists() throws Exception {
+		assertEquals(10, scope.forAnyRule().size());
+		assertEquals(List.of(), allOffered());
+		assertOffered(List.of("Invoice"));
+		assertEquals(List.of(), scope.columnsFor("Invoice"));
+	}
+
+	private static List<String> names(List<RuleProperty> properties) {
+		return properties.stream().map(p -> p.column().name()).toList();
+	}
+
+	private static List<String> custom(List<RuleProperty> properties) {
+		return names(properties.stream().filter(p -> !p.builtIn()).toList());
 	}
 
 	private List<String> allOffered() {

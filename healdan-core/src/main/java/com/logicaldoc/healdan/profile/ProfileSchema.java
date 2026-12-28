@@ -55,6 +55,15 @@ public class ProfileSchema {
 			HealdanConstants.ATTR_EMAILCC, HealdanConstants.ATTR_EMAILSUBJECT, HealdanConstants.ATTR_EMAILSENT,
 			HealdanConstants.ATTR_EMAILRECEIVED, HealdanConstants.ATTR_EMAILMESSAGEID);
 
+	/**
+	 * The profile's own attributes a search folder's rule can hold a condition on. The rest are left out: a rule names
+	 * its Class and Subclass itself, a search folder is inside one matter of one client, and nobody types a message's ID.
+	 */
+	private static final Set<String> IN_RULES = Set.of(HealdanConstants.ATTR_AUTHOR, HealdanConstants.ATTR_TYPIST,
+			HealdanConstants.ATTR_COMMENTS, HealdanConstants.ATTR_LEGACYDOCNUM, HealdanConstants.ATTR_EMAILFROM,
+			HealdanConstants.ATTR_EMAILTO, HealdanConstants.ATTR_EMAILCC, HealdanConstants.ATTR_EMAILSUBJECT,
+			HealdanConstants.ATTR_EMAILSENT, HealdanConstants.ATTR_EMAILRECEIVED);
+
 	/** The dates that hold a moment, not a day */
 	private static final Set<String> MOMENTS = Set.of(HealdanConstants.ATTR_EMAILSENT,
 			HealdanConstants.ATTR_EMAILRECEIVED);
@@ -142,6 +151,15 @@ public class ProfileSchema {
 	 */
 	public static boolean isEmailOnly(String name) {
 		return name != null && EMAIL_ONLY.contains(name);
+	}
+
+	/**
+	 * @param name an attribute's name
+	 * @return true if it's one of the profile's own that a search folder's rule can hold a condition on (the built-in
+	 *         property conditions design, section 5)
+	 */
+	public static boolean isInRules(String name) {
+		return name != null && IN_RULES.contains(name);
 	}
 
 	/**
