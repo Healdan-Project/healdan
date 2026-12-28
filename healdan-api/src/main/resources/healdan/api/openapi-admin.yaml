@@ -1816,6 +1816,31 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/admin/search-folders/properties:
+    get:
+      operationId: adminListRuleProperties
+      summary: The properties a search folder's rule can name
+      description: |
+        Every property a rule's conditions can name, for a rule of any Class
+        and Kind: Healdan's own, then those only emails have, then the
+        custom ones, each in the profile's order. A rule can name a property
+        with `classes` only with one of them as its Class, and one that's
+        `emailsOnly` with any Kind but `documents`. Healdan's own are only
+        ever this: `GET /v1/properties/columns` lists none.
+      tags: [Matters]
+      responses:
+        '200':
+          description: The properties
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleProperties'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/admin/search-folders/{id}:
     get:
       operationId: adminGetSearchFolder
@@ -10325,17 +10350,18 @@ components:
     SearchFolderCondition:
       type: object
       description: |
-        A condition of a search folder's rule on one custom property, with
-        what draws it. A member it doesn't hold is left out. A document's
-        value counts only where the property applies to its own Class;
-        elsewhere it has none.
+        A condition of a search folder's rule on one property, a custom one or
+        one of Healdan's own (`RuleProperty`), with what draws it. A member it
+        doesn't hold is left out. A document's value counts only where the
+        property applies to its own Class; elsewhere it has none. A condition
+        on a property of emails only is met by emails alone, `none` included.
       additionalProperties: false
       required: [property, label, type, list]
       properties:
         property:
           type: string
           pattern: '^p\.[a-z0-9]+$'
-          description: The property's column id, `p.` and its internal name (`PropertyColumn.id`)
+          description: The property's column id, `p.` and its internal name (`RuleProperty.id`)
           examples: [p.invoiceno]
         label:
           type: string
@@ -10378,12 +10404,14 @@ components:
         from:
           type: string
           format: date
-          description: For a `date`, the first day, in UTC, included
+          description: |
+            For a `date`, the first day, included: in UTC, or in the server's
+            time zone for an email's Sent and Received
           examples: ['2026-03-01']
         to:
           type: string
           format: date
-          description: For a `date`, the last day, in UTC, included
+          description: For a `date`, the last day, included, as `from`
         people:
           type: array
           minItems: 1
@@ -10431,6 +10459,54 @@ components:
           description: The conditions, all to be met; empty, null or left out for none
           items:
             $ref: '#/components/schemas/SearchFolderConditionChange'
+    RuleProperties:
+      type: object
+      description: The properties a search folder's rule can hold a condition on
+      additionalProperties: false
+      required: [properties]
+      properties:
+        properties:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleProperty'
+    RuleProperty:
+      type: object
+      description: |
+        A property a search folder's rule can hold a condition on: one of
+        Healdan's own, or a custom one
+      additionalProperties: false
+      required: [id, label, type, list, builtIn, emailsOnly]
+      properties:
+        id:
+          type: string
+          pattern: '^p\.[a-z0-9]+$'
+          description: '`p.` and the property''s internal name, as a condition names it'
+          examples: [p.author]
+        label:
+          type: string
+          description: The name people see
+          examples: [Author]
+        type:
+          type: string
+          enum: [string, integer, decimal, date, boolean, user]
+          description: 'The type of its values, as `PropertyColumn.type`: a List is `string`'
+        list:
+          type: boolean
+          description: Whether it is a List, whose value is one of its options, rather than a Text
+        classes:
+          type: array
+          minItems: 1
+          description: |
+            Only for a custom property limited to Classes: the Classes it
+            applies to. Left out for one that applies to every Class
+          items:
+            type: string
+        builtIn:
+          type: boolean
+          description: Whether it is one of Healdan's own, which every Class has
+        emailsOnly:
+          type: boolean
+          description: Whether only emails, by their file type, have it, so that no other document meets a condition on it
     SearchFolderConditionChange:
       type: object
       description: |
@@ -10447,8 +10523,9 @@ components:
           type: string
           pattern: '^p\.[a-z0-9]+$'
           description: |
-            The property's column id, one the rule's Class offers, or with no
-            Class one of every Class; each property once
+            The property's column id (`RuleProperty.id`), one the rule's Class
+            offers, or with no Class one of every Class, and none of emails
+            only with the Kind `documents`; each property once
         values:
           type: [array, 'null']
           description: A List's options, usernames, or `yes` and `no`
@@ -14946,8 +15023,11 @@ components:
       type: object
       description: One of the profile's own properties
       additionalProperties: false
-      required: [name, label, source]
+      required: [name, label, source, emailsOnly]
       properties:
+        emailsOnly:
+          type: boolean
+          description: Whether only emails, by their file type, have it; another document's value is kept and never shown
         name:
           type: string
           examples: [docclass]

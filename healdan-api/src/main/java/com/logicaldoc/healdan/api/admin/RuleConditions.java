@@ -36,9 +36,9 @@ import com.logicaldoc.healdan.searchfolder.RuleCondition;
 import com.logicaldoc.healdan.searchfolder.SearchFolderService;
 
 /**
- * The conditions of a search folder's rule on custom properties, between JSON and {@code healdan-core} (the search
+ * The conditions of a search folder's rule on properties, built-in ones too, between JSON and {@code healdan-core} (the search
  * folder property rules design, section 8). A request's members are checked here for their form alone; whether the
- * rule's Class offers the property, and the property takes the values, is {@code SearchFolderService}'s to say.
+ * rule's Class and Kind offer the property, and the property takes the values, is {@code SearchFolderService}'s to say.
  */
 final class RuleConditions {
 

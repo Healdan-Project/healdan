@@ -8,16 +8,21 @@ import java.util.List;
 
 import org.springframework.stereotype.Component;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.healdan.admin.AdminArea;
 import com.logicaldoc.healdan.admin.workspace.WorkspaceAdmin;
 import com.logicaldoc.healdan.api.ApiProblem;
 import com.logicaldoc.healdan.api.Caller;
+import com.logicaldoc.healdan.api.PropertyValues;
 import com.logicaldoc.healdan.api.admin.WorkspaceRequests.RuleBody;
 import com.logicaldoc.healdan.api.admin.WorkspaceView.Rule;
 import com.logicaldoc.healdan.api.admin.WorkspaceView.SearchFolder;
 import com.logicaldoc.healdan.api.model.FieldError;
+import com.logicaldoc.healdan.profile.PropertyColumn;
+import com.logicaldoc.healdan.profile.PropertyScope;
+import com.logicaldoc.healdan.profile.RuleProperty;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule;
 
 import jakarta.ws.rs.Consumes;
@@ -44,6 +49,41 @@ public class AdminSearchFoldersResource {
 	 * with {@code name} is {@code 400}, as any member the route doesn't take is.
 	 */
 	public record RuleChangeBody(RuleBody rule) {
+	}
+
+	/** {@code openapi-admin.yaml}'s {@code RuleProperties} */
+	public record RulePropertiesView(List<RulePropertyView> properties) {
+	}
+
+	/**
+	 * {@code RuleProperty}: a property a rule can hold a condition on
+	 *
+	 * @param id {@code p.} and its internal name
+	 * @param label the name people see
+	 * @param type the type of its values, as a property column's
+	 * @param list whether it's a List, whose {@code type} is a Text's
+	 * @param classes the Classes a custom property is limited to; null, which leaves it out, for every Class
+	 * @param builtIn whether it's one of the profile's own
+	 * @param emailsOnly whether only emails have it
+	 */
+	public record RulePropertyView(String id, String label, String type, boolean list,
+			@JsonInclude(JsonInclude.Include.NON_NULL) List<String> classes, boolean builtIn, boolean emailsOnly) {
+
+		static RulePropertyView of(RuleProperty property) {
+			PropertyColumn column = property.column();
+			return new RulePropertyView(column.id(), column.label(), PropertyValues.typeName(column.type()),
+					column.list(), property.classes(), property.builtIn(), property.emailsOnly());
+		}
+	}
+
+	/**
+	 * @return every property a rule can hold a condition on, for a rule of any Class and Kind: the caller picks those
+	 *         of the rule's own by each one's {@code classes} and {@code emailsOnly}
+	 */
+	@GET
+	@Path("properties")
+	public RulePropertiesView properties() {
+		return new RulePropertiesView(PropertyScope.get().forAnyRule().stream().map(RulePropertyView::of).toList());
 	}
 
 	/**

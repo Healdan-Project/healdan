@@ -6142,6 +6142,10 @@ components:
             it were empty: `value`, `source`, `inheritedFrom` and `overrides`
             are null, though the document may keep a value for it, which
             shows again once the property applies.
+
+            An email's property (`emailfrom` to `emailmessageid`) on a document
+            that isn't an email, by its file type, is answered empty the same
+            way, with `classes` null.
           items:
             type: string
     Option:
