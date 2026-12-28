@@ -88,6 +88,11 @@ public class DocumentDetailsTests
             || r.StartsWith("Subject", StringComparison.Ordinal));
     }
 
+    /// <summary>The server answers an email's property empty on a document that isn't one (built-in property conditions spec §4).</summary>
+    [Fact]
+    public void AnEmailsPropertyAnsweredEmptyHasNoRow() =>
+        Assert.DoesNotContain(Rows(Doc(), Properties(("emailsubject", "Subject", "string", null), ("emailsent", "Sent", "date", null))), row => row.StartsWith("Subject") || row.StartsWith("Sent"));
+
     [Fact]
     public void ACheckOutTakenAfterTheLastSaveSaysWhen() =>
         Assert.Contains("Checked Out = to Jane Smith, since 12 October 2026", Rows(Doc(Hold("2026-10-12T15:00:00Z")), Properties()));

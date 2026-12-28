@@ -204,7 +204,8 @@ shows **Every Class** or the Classes' names.
   whose last Class was removed applies to **No Class**, which the column marks with a coloured dot: nobody sees it
   until you tick a Class, or **Every Class**, in **Edit…**.
 - **A Class a search folder's rule needs can't be unticked:** see [Search Folders' Rules](#search-folders-rules).
-- **The built-in properties** apply to every Class, and that can't be changed.
+- **The built-in properties** apply to every Class, and that can't be changed. The email fields among them show on emails
+  only: see [Built In](#built-in).
 
 ### Hidden Values
 
@@ -245,9 +246,11 @@ or destroyed from the Trash (see [The Trash and Removed Items](../../the-trash-a
 
 The properties Healdan needs, which can't be changed here: Client, Matter, Author, Typist, Class, Subclass, Comments,
 Legacy doc # and the email fields (From, To, CC, Subject, Sent, Received and Message-ID). The tab says where each one's
-value comes from. The Matter property's label is the word for a matter on [Firm](../firm/), and the Class and Subclass
+value comes from, and marks those that only emails have with **Emails Only**. The Matter property's label is the word for a matter on [Firm](../firm/), and the Class and Subclass
 lists are the first tab's.
 
+- **Only emails have the email fields:** `.eml` and `.msg` files, whatever their Class. Healdan never shows one on any
+  other document. If one holds a value there, Healdan keeps it out of sight.
 - **The email fields** are filled from an `.eml` or `.msg` file when it's filed. Saving a new version reads only the
   Message-ID again; the others keep their values. See the User Guide's
   [Emails](../../../user/working-with-matters/emails/).

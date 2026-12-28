@@ -698,12 +698,15 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   a property, the Trash's included, and a row from before `V20`. `CustomPropertiesTest` checks what a rule holds back: the
   property's removal, its Classes and a List's choice, up to five search folders named, a renamed choice followed, and a
   rule saved while a rename or a removal is on its way, or a removal or a change of Classes that waits for a rule's save.
-  `WorkspaceAdminTest` checks the audit of the conditions.
+  `WorkspaceAdminTest` checks the audit of the conditions. For Healdan's own properties (built-in property conditions
+  spec), `RuleConditionsTest` also checks an Author, a Subject, a document that isn't an email holding an email's value,
+  no value among emails, and Sent's days in the server's time zone; `PropertyScopeTest` which a rule can name, by Class
+  and kind; and `ProfileViewTest` an email's property hidden on any other document.
   - In `healdan-api`, `AdminWorkspaceResourceTest` checks a rule's JSON both ways and each refusal's field and code,
     `AdminPropertiesResourceTest` the search folders an `in-use` names, and `FolderResourceTest` the `more` of a list that
     was cut.
-  - In the web apps, `RuleConditions.test.tsx` checks each kind's control, Add a Condition and its limit of ten;
-    `WorkspaceEditor.test.tsx` the rule's form, the question over a change of Class and a refusal said beside its
+  - In the web apps, `RuleConditions.test.tsx` checks each kind's control, Add a Condition, its groups and its limit of ten;
+    `WorkspaceEditor.test.tsx` the rule's form, the questions over a change of Class or of Kind and a refusal said beside its
     condition; `PropertiesView.test.tsx` the refusal that names the search folders; `FolderView.test.tsx` and
     `Toolbar.test.tsx` the count of a list that was cut; and `filterValues.test.ts` and `DayRange.test.tsx` what the
     filters and the conditions share.
@@ -1443,6 +1446,13 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     document is deleted and the Classes removed. `afterAll` does the same through the APIs, each step on its own
     whatever the run got to, the search folder and then the folder's Class first, and deletes the run's folder. Both
     properties apply only to the run's Classes, so no other spec's form shows them.
+  - `admin-search-folders.spec.ts` checks a rule's conditions on Healdan's own properties (built-in property conditions
+    spec §4 to §7), with two emails and a text file in a folder of its own run. As `admin`, it makes a search folder on
+    the **Workspace** tab of matter 1.1's page, where **Add a Condition** lists the groups **Built In** and **Emails
+    Only**, with a condition on Subject, and `webuser` finds the one email in it. Its Kind changed to **Documents, Not
+    Emails** asks "Change the Kind?", and **Cancel** keeps the Kind and the condition. A second search folder, by Author
+    and Comments, lists the text file alone. `afterAll` deletes the run's folder and removes it from the Trash. It
+    changes nothing firm-wide.
   - `admin-about.spec.ts` walks Stage 2's Indexing, About and Detail Levels (Admin app Stage 2 spec §6.1, §7.8, §7.9,
     §7.13). As `admin`, it finds **Indexing** and **About** under **Settings** after **Properties**; About shows the
     version the Dashboard's Server tile ends with, its two cards, read-only, and its three tabs, each in the address,

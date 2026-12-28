@@ -603,7 +603,7 @@ Source](../building-from-source/#running-the-war-outside-docker).
       also gives the page its `hiddenClearable`. It deletes an object's own hidden values, with their `hd_local_value`
       marks, but for a folder's that still shows below, and the copies below go in the same statement. Where a folder
       above still has a value, `Propagation.inheritAgain` gives it to what was cleared and what's below.
-  - `hd_searchfolder_property` (`V20__searchfolder_conditions.sql`) holds the conditions by custom property of a search
+  - `hd_searchfolder_property` (`V20__searchfolder_conditions.sql`) holds the conditions by property of a search
     folder's rule, whose other fields are its row of `hd_searchfolder`: a row for each search folder and property, with
     its place among the rule's conditions (`hd_position`), the chosen values as a JSON array (`hd_values`), and a text, a
     range of numbers or a range of days. The same script lets `hd_searchfolder.hd_days` be null, for a rule with no
@@ -616,10 +616,17 @@ Source](../building-from-source/#running-the-war-outside-docker).
     - **`newest` is what a list shows.** It checks each document the person may see before it counts it, loads 500 at a time
       until it passes the limit of 1,000, and says whether there are more.
     - **A rule is applied whole or lists nothing,** with a warning in the log. A condition on a property that
-      `PropertyScope.offeredFor` the rule's Class doesn't give is never skipped, as the folder would then show more than its
+      `PropertyScope.forRule` doesn't give for the rule's Class and kind is never skipped, as the folder would then show more than its
       rule says. So saving such a rule is refused, and `CustomProperties` refuses a removal, a change of Classes or a choice
       taken away while a rule needs it (`SearchFolderRuleDAO.naming`, `NamingRules`), the rules of search folders in the
       Trash included. A rule's save holds the lists' lock shared from its check on, so neither can slip past the other.
+    - **Healdan's own properties** (built-in property conditions spec). `ProfileSchema` says which of them a rule can name
+      (`isInRules`), which only emails have (`isEmailOnly`) and which hold a moment rather than a day (`isMoment`).
+      `PropertyScope.forRule` and `forAnyRule` add them to the custom ones, and nothing else does: `columns` and
+      `offeredFor`, which lists, filters and searches use, stay custom only. `PropertySql` joins an email-only property's
+      value to emails alone, so no other document meets a condition on it, no value included, and turns a moment's days
+      into instants in the time zone it's given, the server's for a rule. `ProfileView` answers an email-only property
+      empty on any other document, and keeps its value.
 - **The Trash** records each delete, and moves what a delete took through three states, in `healdan-core`'s
   `com.logicaldoc.healdan.trash`. The Admin Guide's [The Trash and Removed
   Items](../../admin/the-trash-and-removed-items/) has what an administrator sees.

@@ -1,6 +1,6 @@
 # Search Folders: Conditions on Built-In Properties, and Emails-Only Properties: Design
 
-Date: 2026-12-28. Status: approved 2026-12-28, not built.
+Date: 2026-12-28. Status: approved 2026-12-28, built the same day.
 
 Covers Healdan-Project/healdan#452 and Healdan-Project/healdan#453 together, as the first needs the second's rule. It
 expands `2026-12-24-search-folder-property-rules-design.md` ("the rules design" here), which gave a search folder's rule

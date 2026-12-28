@@ -1941,7 +1941,7 @@ path from the workspace's top folder, as `1001.1 – Charter Dispute/Documents`.
 
 #### A Rule's Conditions
 
-A rule holds up to 10 conditions, each on one custom property, and a document has to meet them all. This rule lists
+A rule holds up to 10 conditions, each on one property, a custom one or one of Healdan's own, and a document has to meet them all. This rule lists
 the open and late invoices of at least 500 that Ann approved and that have no paid date, whenever they changed:
 
 ```json
@@ -1956,8 +1956,18 @@ the open and late invoices of at least 500 that Ann approved and that have no pa
 }
 ```
 
-- **`property`** is a column id, `p.` and the property's internal name. A rule may name the properties its Class offers:
-  those of every Class and its own, or, with no Class, those of every Class alone.
+- **`property`** is `p.` and the property's internal name. A rule may name Healdan's own `author`, `typist`, `comments`
+  and `legacydocnum`; an email's `emailfrom`, `emailto`, `emailcc`, `emailsubject`, `emailsent` and `emailreceived`,
+  unless its `kind` is `documents`; and the custom properties its Class offers: those of every Class and its own, or,
+  with no Class, those of every Class alone.
+- **`GET /v1/admin/search-folders/properties`** lists them all, `{ "properties" }`, whatever the Class and the kind, in
+  the order above: each with `id`, `label`, `type` and `list`, as [a folder's `propertyColumns`](#listing-a-folder) has
+  them, `classes` when it's limited to some, `builtIn` and `emailsOnly`. A client offers those whose `classes` are
+  missing or hold the rule's Class, and those with `emailsOnly` unless the kind is `documents`.
+  `GET /v1/properties/columns` answers custom properties alone, as no list has a column or a filter for the others.
+- **Only an email meets a condition on an email's property,** `"none": true` included: a document whose file is an
+  `.eml` or `.msg`. The days of `emailsent` and `emailreceived` are counted in the server's time zone; a custom Date's
+  are the days it holds.
 - **What it takes follows the property's kind.** A List takes `values`, its options; a Person `values`, usernames; and a
   Yes or No `values`, `yes` and `no`: any of them meets it, and `"none": true` beside them, or alone, lets a document with
   no value meet it too. A Text takes `text`, 1 to 200 characters its value contains, ignoring case; a Number `min`,
@@ -1986,7 +1996,7 @@ the open and late invoices of at least 500 that Ann approved and that have no pa
 
   | Field | `code` | When |
   |---|---|---|
-  | `rule.conditions[i].property` | `not-an-option` | The rule's Class doesn't offer it, or it no longer exists |
+  | `rule.conditions[i].property` | `not-an-option` | The rule's Class doesn't offer it, it's an email's and the `kind` is `documents`, a rule can't name it, or it no longer exists |
   | `rule.conditions[i].property` | `invalid` | An earlier condition is on it |
   | `rule.conditions[i]` | `required` | It asks for nothing |
   | `rule.conditions[i].<member>` | `invalid` | The property's kind doesn't take the member |
@@ -2586,8 +2596,8 @@ its list columns in order, `title` first, or `null` while it has none, and `prop
 list columns can hold too, as [a folder answers them](#listing-a-folder); `custom`, each with `name` (its internal
 name), `label`, `kind` (`TEXT`, `NUMBER`, `DATE`, `YES_NO`, `LIST` or `PERSON`), `documents`, `held`, a List's
 `choices`, `classes` (the Classes it applies to, null for every Class and empty for No Class), `heldByClass` and
-`hiddenClearable` (below); and `builtIn`, each with `name`, `label` and `source` (`matter`, `class`, `subclass`,
-`filer`, `typed`, `legacy` or `email`). A Subclass and a choice have `name`, `documents` and `held`, and a choice
+`hiddenClearable` (below); and `builtIn`, each with `name`, `label`, `source` (`matter`, `class`, `subclass`, `filer`,
+`typed`, `legacy` or `email`) and `emailsOnly`. A Subclass and a choice have `name`, `documents` and `held`, and a choice
 `hidden` and `hiddenClearable` too. The lists are a firm's option lists, short enough to answer whole.
 
 - **A Class, a Subclass or a custom property is named in the query,** percent-encoded, never in the path: `class`,
