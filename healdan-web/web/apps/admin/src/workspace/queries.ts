@@ -31,7 +31,7 @@ export const workspaceKeys = {
   searchFolders: ['admin', 'search-folders'] as const,
   searchFolder: (id: number) => ['admin', 'search-folders', id] as const,
   /** Every custom property a search folder's rule can name, whatever its Classes */
-  propertyColumns: ['admin', 'property-columns'] as const,
+  ruleProperties: ['admin', 'rule-properties'] as const,
   /** What a folder holds, through the public route a delete's question uses */
   contents: (id: number) => ['folders', id, 'contents'] as const,
 }
@@ -80,17 +80,11 @@ export function useFolderProperties(id: number, enabled = true) {
 }
 
 /**
- * Every custom property a search folder's rule can name, with its Classes, in the profile's order, through the public
- * route, which leaves out those that are hidden or of No Class; a List's options are in useFolderProperties
+ * Every property a search folder's rule can name, whatever its Class and Kind: Healdan's own, those only emails have, then
+ * the custom ones with their Classes, but those hidden or of No Class; a List's options are in useFolderProperties
  */
-export function usePropertyColumns(enabled = true) {
-  const api = useApi()
-  return useQuery({
-    queryKey: workspaceKeys.propertyColumns,
-    queryFn: ({ signal }) => api.get<components['schemas']['OfferedPropertyColumns']>('/v1/properties/columns', { all: true }, { signal }),
-    enabled,
-    meta: ASK_ON_RETURN,
-  })
+export function useRuleProperties(enabled = true) {
+  return useRead<A['RuleProperties']>(workspaceKeys.ruleProperties, '/v1/admin/search-folders/properties', enabled)
 }
 
 export function useSearchFolder(id: number) {

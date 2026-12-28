@@ -106,6 +106,9 @@ describe('Settings > Properties: the page', () => {
       ['Matter', "From the matter it's filed in."],
       ['Class', "The Class list: set on a folder for what's filed in it, else the Default Class."],
     ])
+    // Those only emails have say so
+    expect(rowsOf('Built In').map(cellsOf).slice(-2).map((cells) => cells[0])).toEqual(['Old Document Number', 'From Emails Only'])
+    expect(within(panel).getAllByText('Emails Only')).toHaveLength(1)
     await expectNoAxeViolations(view.container)
     await userEvent.click(within(main()).getByRole('tab', { name: 'List Columns' }))
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'columns' }))

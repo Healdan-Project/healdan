@@ -476,16 +476,30 @@ export function folderProperties(folderId: number, over: { docclass?: Partial<A[
   }
 }
 
+/** Healdan's own properties a rule can name, in the order the server lists them: those every document has, then an email's */
+export const ruleBuiltIn: A['RuleProperty'][] = [
+  { id: 'p.author', label: 'Author', type: 'user', list: false, builtIn: true, emailsOnly: false },
+  { id: 'p.typist', label: 'Typist', type: 'user', list: false, builtIn: true, emailsOnly: false },
+  { id: 'p.comments', label: 'Comments', type: 'string', list: false, builtIn: true, emailsOnly: false },
+  { id: 'p.legacydocnum', label: 'Legacy doc #', type: 'string', list: false, builtIn: true, emailsOnly: false },
+  { id: 'p.emailfrom', label: 'From', type: 'string', list: false, builtIn: true, emailsOnly: true },
+  { id: 'p.emailto', label: 'To', type: 'string', list: false, builtIn: true, emailsOnly: true },
+  { id: 'p.emailcc', label: 'CC', type: 'string', list: false, builtIn: true, emailsOnly: true },
+  { id: 'p.emailsubject', label: 'Subject', type: 'string', list: false, builtIn: true, emailsOnly: true },
+  { id: 'p.emailsent', label: 'Sent', type: 'date', list: false, builtIn: true, emailsOnly: true },
+  { id: 'p.emailreceived', label: 'Received', type: 'date', list: false, builtIn: true, emailsOnly: true },
+]
+
 /** The custom properties a search folder's rule can name: one of each kind for every Class, and two of some Classes' own */
-export const ruleColumns: S['PropertyColumn'][] = [
-  { id: 'p.status', label: 'Status', type: 'string', list: true },
-  { id: 'p.reference', label: 'Reference', type: 'string', list: false },
-  { id: 'p.amountdue', label: 'Amount Due', type: 'decimal', list: false },
-  { id: 'p.due', label: 'Due', type: 'date', list: false },
-  { id: 'p.paid', label: 'Paid', type: 'boolean', list: false },
-  { id: 'p.approver', label: 'Approver', type: 'user', list: false },
-  { id: 'p.exhibit', label: 'Exhibit No', type: 'string', list: false, classes: ['Evidence'] },
-  { id: 'p.court', label: 'Court', type: 'string', list: false, classes: ['Evidence', 'Pleadings'] },
+export const ruleColumns: A['RuleProperty'][] = [
+  { id: 'p.status', label: 'Status', type: 'string', list: true, builtIn: false, emailsOnly: false },
+  { id: 'p.reference', label: 'Reference', type: 'string', list: false, builtIn: false, emailsOnly: false },
+  { id: 'p.amountdue', label: 'Amount Due', type: 'decimal', list: false, builtIn: false, emailsOnly: false },
+  { id: 'p.due', label: 'Due', type: 'date', list: false, builtIn: false, emailsOnly: false },
+  { id: 'p.paid', label: 'Paid', type: 'boolean', list: false, builtIn: false, emailsOnly: false },
+  { id: 'p.approver', label: 'Approver', type: 'user', list: false, builtIn: false, emailsOnly: false },
+  { id: 'p.exhibit', label: 'Exhibit No', type: 'string', list: false, classes: ['Evidence'], builtIn: false, emailsOnly: false },
+  { id: 'p.court', label: 'Court', type: 'string', list: false, classes: ['Evidence', 'Pleadings'], builtIn: false, emailsOnly: false },
 ]
 
 /** What a rule's form reads of 1001.1, spread after workspaceRoutes(): those properties, and Status's options from the matter's own folder */
@@ -494,7 +508,7 @@ export function ruleRoutes(): Routes {
   const options = ['Late', 'Open', 'Paid'].map((value) => ({ value, label: value, class: null }))
   const status: A['FolderProperty'] = { name: 'status', label: 'Status', type: 'string', value: null, source: null, inheritedFrom: null, classes: null, options }
   return {
-    'GET /v1/properties/columns': { columns: ruleColumns, limited: false } satisfies S['OfferedPropertyColumns'],
+    'GET /v1/admin/search-folders/properties': { properties: [...ruleBuiltIn, ...ruleColumns] } satisfies A['RuleProperties'],
     'GET /v1/admin/folders/110/properties': { folderId, properties: [...properties, status] } satisfies A['FolderProperties'],
   }
 }
@@ -753,9 +767,9 @@ export function workspaceRoutes(): Routes {
       if (searchFolders[id]) return problem(409, 'refused', "A search folder sets no values.")
       return charterProperties[id] ?? folderProperties(id)
     },
-    // The firm has no custom property; ruleRoutes(), spread after these, has some
-    'GET /v1/properties/columns': { columns: [], limited: false } satisfies S['OfferedPropertyColumns'],
     'GET /v1/admin/search-folders/*': ({ params }: { params: string[] }) => searchFolders[Number(params[0])] ?? notFound(),
+    // The firm has no custom property; ruleRoutes(), spread after these, has some. After the route above, which it matches too
+    'GET /v1/admin/search-folders/properties': { properties: ruleBuiltIn } satisfies A['RuleProperties'],
     'GET /v1/admin/groups': ({ query }: { query?: Record<string, unknown> }) => workspaceGroups(query?.q),
     'GET /v1/admin/templates': templateInfos,
     'GET /v1/admin/templates/*': ({ params }: { params: string[] }) => templateInfos.find((one) => one.id === Number(params[0])) ?? notFound(),
@@ -2430,14 +2444,14 @@ export const propertiesCustom: A['CustomProperty'][] = [
 ]
 
 export const propertiesBuiltIn: A['BuiltInProperty'][] = [
-  { name: 'client', label: 'Client', source: 'matter' },
-  { name: 'matter', label: 'Matter', source: 'matter' },
-  { name: 'docclass', label: 'Class', source: 'class' },
-  { name: 'docsubclass', label: 'Subclass', source: 'subclass' },
-  { name: 'author', label: 'Author', source: 'filer' },
-  { name: 'comments', label: 'Comments', source: 'typed' },
-  { name: 'legacydocnum', label: 'Old Document Number', source: 'legacy' },
-  { name: 'emailfrom', label: 'From', source: 'email' },
+  { name: 'client', label: 'Client', source: 'matter', emailsOnly: false },
+  { name: 'matter', label: 'Matter', source: 'matter', emailsOnly: false },
+  { name: 'docclass', label: 'Class', source: 'class', emailsOnly: false },
+  { name: 'docsubclass', label: 'Subclass', source: 'subclass', emailsOnly: false },
+  { name: 'author', label: 'Author', source: 'filer', emailsOnly: false },
+  { name: 'comments', label: 'Comments', source: 'typed', emailsOnly: false },
+  { name: 'legacydocnum', label: 'Old Document Number', source: 'legacy', emailsOnly: false },
+  { name: 'emailfrom', label: 'From', source: 'email', emailsOnly: true },
 ]
 
 export function propertiesPage(over: Partial<A['PropertiesPage']> = {}): A['PropertiesPage'] {

@@ -8,8 +8,10 @@ import { fieldSentences } from '../settings/checks'
 
 type A = adminComponents['schemas']
 
-/** A property a rule can name: its Classes, left out for every Class, and a List's options, once they're known */
-export type RuleProperty = PropertyColumn & { options?: string[] }
+/** A property a rule can name, Healdan's own or a custom one: its Classes, left out for every Class, and a List's options, once they're known */
+export type RuleProperty = A['RuleProperty'] & { options?: string[] }
+
+export type RuleKind = A['SearchFolderRule']['kind']
 
 /**
  * A condition as its row holds it: everything as typed, a range that's reversed and a text or range Has No Value stands
@@ -39,8 +41,12 @@ export function draftOfCondition({ property, label, type, list, values = [], non
 /** A condition just added, which asks for nothing yet */
 export const newCondition = ({ id, label, type, list }: RuleProperty): ConditionDraft => draftOfCondition({ property: id, label, type, list })
 
-/** The properties a rule with the Class can name: those of every Class, and the Class's own; with none, those of every Class alone */
-export const offeredBy = (properties: readonly RuleProperty[], docClass: string): RuleProperty[] => properties.filter((one) => !one.classes || (docClass !== '' && appliesTo(one, docClass)))
+/**
+ * The properties a rule with the Class and the Kind can name: those of every Class, as Healdan's own all are, and the
+ * Class's own; with none, those of every Class alone. Those only emails have go with any Kind but Documents, Not Emails.
+ */
+export const offeredBy = (properties: readonly RuleProperty[], docClass: string, kind: RuleKind): RuleProperty[] =>
+  properties.filter((one) => (!one.classes || (docClass !== '' && appliesTo(one, docClass))) && !(one.emailsOnly && kind === 'documents'))
 
 export interface ConditionProblems {
   /** Nothing is chosen or typed */
@@ -83,13 +89,14 @@ export function conditionOf(condition: ConditionDraft): A['SearchFolderCondition
   return { property, ...(min !== '' && { min }), ...(max !== '' && { max }) }
 }
 
-/** The part of a rule a refusal of its conditions is about: their properties are judged by its Class */
+/** The part of a rule a refusal of its conditions is about: their properties are judged by its Class and Kind */
 export interface SentConditions {
   docClass: string
+  kind: RuleKind
   conditions: readonly ConditionDraft[]
 }
 
-/** What a `422` said of conditions, each one's sentences by its property, which stand only while it and the Class are as they were sent */
+/** What a `422` said of conditions, each one's sentences by its property, which stand only while it, the Class and the Kind are as they were sent */
 export interface RefusedConditions {
   sent: SentConditions
   sentences: Map<string, string[]>
@@ -121,6 +128,6 @@ export function saidBeside(failure: unknown, sent: readonly ConditionDraft[], pl
 
 /** What was said of the conditions that are still as they were sent, by their property */
 export function stillRefused(refused: RefusedConditions | undefined, now: SentConditions): Map<string, string[]> {
-  if (refused === undefined || refused.sent.docClass !== now.docClass) return new Map()
+  if (refused === undefined || refused.sent.docClass !== now.docClass || refused.sent.kind !== now.kind) return new Map()
   return new Map([...refused.sentences].filter(([property]) => now.conditions.some((one) => one.property === property && refused.sent.conditions.includes(one))))
 }

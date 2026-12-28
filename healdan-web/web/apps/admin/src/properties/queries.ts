@@ -65,7 +65,7 @@ export async function changeProperties(
     void queryClient.invalidateQueries({ queryKey: settingsKeys.firm })
     void queryClient.invalidateQueries({ queryKey: workspaceKeys.folders, predicate: ({ queryKey }) => queryKey[3] === 'properties' })
     void queryClient.invalidateQueries({ queryKey: workspaceKeys.searchFolders })
-    void queryClient.invalidateQueries({ queryKey: workspaceKeys.propertyColumns })
+    void queryClient.invalidateQueries({ queryKey: workspaceKeys.ruleProperties })
     return page
   } catch (error) {
     if (error instanceof ApiError && (error.status === 409 || error.status === 404)) void queryClient.invalidateQueries({ queryKey: propertiesKeys.page })

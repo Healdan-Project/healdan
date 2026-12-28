@@ -10,7 +10,8 @@ type A = adminComponents['schemas']
 
 /**
  * Built In (spec 7.7): the profile's own properties, Client, Matter, Class, Subclass, Author, Typist, Comments, the old
- * document number and the email fields, read-only, each with a sentence on where its value comes from. Nothing here can
+ * document number and the email fields, read-only, each with a sentence on where its value comes from,
+ * and those only emails have marked. Nothing here can
  * change one, so it has no control.
  */
 export function BuiltInList({ page }: { page: A['PropertiesPage'] }) {
@@ -29,7 +30,10 @@ export function BuiltInList({ page }: { page: A['PropertiesPage'] }) {
             {page.builtIn.map((one) => (
               <tr key={one.name}>
                 {/* A built-in name is short and fixed, so it keeps its own width and the sentence takes the rest */}
-                <td>{one.label}</td>
+                <td>
+                  {one.label}
+                  {one.emailsOnly && <span className={styles.emailsOnly}> {t('admin.settings.properties.builtIn.emailsOnly')}</span>}
+                </td>
                 <td className={styles.wrap}>{t(`admin.settings.properties.builtIn.source.${one.source}`)}</td>
               </tr>
             ))}
