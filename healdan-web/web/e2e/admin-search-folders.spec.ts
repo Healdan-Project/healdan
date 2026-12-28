@@ -152,6 +152,8 @@ test("a search folder by an email's Subject lists that email alone, and another 
 
   const dialog = await newSearchFolder(names.byIntake)
   const add = dialog.getByRole('combobox', { name: 'Add a Condition' })
+  // It's drawn once the rule's properties have come, which evaluateAll doesn't wait for
+  await expect(add).toBeVisible()
   // The stack has no custom property of every Class to count on, so the third group may be missing
   const groups = await add.locator('optgroup').evaluateAll((all) => all.map((one) => (one as HTMLOptGroupElement).label))
   expect(groups.slice(0, 2)).toEqual(['Built In', 'Emails Only'])
