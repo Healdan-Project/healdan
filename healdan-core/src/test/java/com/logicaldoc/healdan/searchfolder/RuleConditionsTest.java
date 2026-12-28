@@ -12,6 +12,8 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -38,6 +40,7 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.admin.properties.CustomProperties;
 import com.logicaldoc.healdan.matter.MatterLocator;
+import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.profile.PropertyColumn;
 import com.logicaldoc.healdan.profile.PropertyKind;
 import com.logicaldoc.healdan.profile.PropertyScope;
@@ -161,6 +164,108 @@ public class RuleConditionsTest extends AbstractRulesTestCase {
 		assertEquals(List.of(on), list(days(due, day, day)));
 		assertEquals(List.of(after, on), list(days(due, day, null)));
 		assertEquals(List.of(on, before), list(days(due, null, day)));
+	}
+
+	/** The built-in property conditions design, section 5 */
+	@Test
+	public void testAnAuthorCondition() throws Exception {
+		PropertyColumn author = builtIn("author");
+		long alices = file(3);
+		long bobs = file(2);
+		type(bobs, "eml");
+		value(alices, author, "ld_stringvalue", "alice");
+		value(bobs, author, "ld_stringvalue", "bob");
+
+		assertEquals(List.of(alices), list(ticks(author, false, "alice")));
+		assertEquals(List.of(bobs), list(ticks(author, false, "bob")));
+	}
+
+	@Test
+	public void testACommentsAndALegacyNumberCondition() throws Exception {
+		long first = file(3);
+		long second = file(2);
+		value(first, builtIn("comments"), "ld_stringvalue", "Urgent: signed copy");
+		value(second, builtIn("legacydocnum"), "ld_stringvalue", "PC-00412");
+
+		assertEquals(List.of(first), list(text(builtIn("comments"), "urgent")));
+		assertEquals(List.of(second), list(text(builtIn("legacydocnum"), "0412")));
+	}
+
+	@Test
+	public void testAnEmailConditionWithEachKind() throws Exception {
+		PropertyColumn subject = builtIn("emailsubject");
+		long email = file(3);
+		long letter = file(2);
+		type(email, "eml");
+		value(email, subject, "ld_stringvalue", "Matter Intake: Northgate");
+		value(letter, subject, "ld_stringvalue", "Matter Intake: Northgate");
+		RuleCondition intake = text(subject, "Matter Intake:");
+
+		assertEquals(List.of(email), evaluate(kind(Kind.ALL, intake)));
+		assertEquals(List.of(email), evaluate(kind(Kind.EMAILS, intake)));
+		assertEquals(List.of(), list(ticks(subject, true)));
+		// None is saved so, but one stored so is applied whole or lists nothing
+		assertNothing("emailsubject", kind(Kind.DOCUMENTS, intake));
+		// A new version that's no email takes it out
+		type(email, "pdf");
+		assertEquals(List.of(), list(intake));
+	}
+
+	@Test
+	public void testASentConditionCountsTheServersDays() throws Exception {
+		PropertyColumn sent = builtIn("emailsent");
+		long before = file(3);
+		long on = file(2);
+		for (long id : List.of(before, on))
+			type(id, "msg");
+		date(before, sent, "2026-03-01T04:59:59Z");
+		date(on, sent, "2026-03-02T04:59:59Z");
+		LocalDate day = LocalDate.of(2026, 3, 1);
+
+		service = in(ZoneId.of("America/New_York"));
+		assertEquals(List.of(on), list(days(sent, day, day)));
+		service = in(ZoneOffset.UTC);
+		assertEquals(List.of(before), list(days(sent, day, day)));
+	}
+
+	@Test
+	public void testABuiltInAndACustomConditionTogether() throws Exception {
+		PropertyColumn paid = property("Paid", PropertyKind.YES_NO, null);
+		PropertyColumn author = builtIn("author");
+		long both = file(3);
+		long authored = file(2);
+		long only = file(1);
+		value(both, paid, "ld_intvalue", 1L);
+		value(only, paid, "ld_intvalue", 1L);
+		value(both, author, "ld_stringvalue", "alice");
+		value(authored, author, "ld_stringvalue", "alice");
+
+		assertEquals(List.of(both), list(ticks(author, false, "alice"), ticks(paid, false, "yes")));
+	}
+
+	private void type(long docId, String type) {
+		assertEquals(1, jdbc.update("update ld_document set ld_type = ? where ld_id = ?", type, docId));
+	}
+
+	/** One of the profile's own properties, whether or not a rule is offered it */
+	private static PropertyColumn builtIn(String name) {
+		Attribute attribute = ProfileSchema.get().template().getAttribute(name);
+		return new PropertyColumn("p." + name, name, attribute.getLabel(), attribute.getType(), false);
+	}
+
+	private static SearchFolderRule kind(Kind kind, RuleCondition... conditions) {
+		return new SearchFolderRule(0, null, false, kind, null, null, List.of(conditions));
+	}
+
+	/** The service on a server in another time zone */
+	private static SearchFolderService in(ZoneId zone) {
+		return new SearchFolderService(SearchFolderRuleDAO.get(), FilingRules.get(), MatterLocator.get(),
+				Context.get(CacheEvictor.class), Context.get(DataSource.class)) {
+			@Override
+			ZoneId zone() {
+				return zone;
+			}
+		};
 	}
 
 	@Test

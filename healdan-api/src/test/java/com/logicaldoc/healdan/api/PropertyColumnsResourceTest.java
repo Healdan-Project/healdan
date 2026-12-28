@@ -17,6 +17,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.admin.properties.ClassOptions;
 import com.logicaldoc.healdan.admin.properties.CustomProperties;
+import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.profile.PropertyKind;
 import com.logicaldoc.healdan.profile.PropertyScope;
 
@@ -90,6 +91,15 @@ public class PropertyColumnsResourceTest extends ApiTestCase {
 		// Whatever was given, even a Class it doesn't apply to
 		for (String query : List.of("", "?class=Letters", "?class=Invoices"))
 			assertTrue(query, columns(query).path("limited").booleanValue());
+	}
+
+	/** Only a search folder's rule names one, from an admin route of its own */
+	@Test
+	public void testNoBuiltInPropertyIsAColumn() throws Exception {
+		properties();
+		for (String query : List.of("", "?all=true", "?class=Letters"))
+			for (String id : ids(columns(query)))
+				assertFalse(id, ProfileSchema.get().isBuiltIn(id.substring(2)));
 	}
 
 	@Test

@@ -280,7 +280,8 @@ public class CustomProperties {
 		for (String name : schema.builtIn()) {
 			Attribute attribute = template.getAttribute(name);
 			if (attribute != null)
-				list.add(new BuiltInProperty(name, label(name, attribute), SOURCES.get(name)));
+				list.add(new BuiltInProperty(name, label(name, attribute), SOURCES.get(name),
+						ProfileSchema.isEmailOnly(name)));
 		}
 		return list;
 	}

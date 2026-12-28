@@ -522,6 +522,22 @@ public class PropertiesResourceTest extends ApiTestCase {
 		before.assertUnchanged();
 	}
 
+	/** Kept, and never answered, on a document that's no email (the built-in property conditions design, section 4) */
+	@Test
+	public void testAnEmailValueOnAnotherDocumentIsHidden() throws Exception {
+		Document d = file("a.txt");
+		String subject = HealdanConstants.ATTR_EMAILSUBJECT;
+		assertEquals(1, jdbc().update(
+				"update ld_document_ext set ld_stringvalue = 'Lease' where ld_docid = ? and ld_name = ?", d.getId(),
+				subject));
+
+		JsonNode field = field(get(properties(d)).token(signIn(clerk)).send(), subject);
+
+		assertTrue(field.toString(), field.has("value") && field.path("value").isNull());
+		assertTrue(field.toString(), field.has("source") && field.path("source").isNull());
+		assertEquals("Lease", stringValue(d, subject));
+	}
+
 	@Test
 	public void testTooLong() throws Exception {
 		Document d = file("a.docx");

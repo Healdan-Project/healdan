@@ -19,7 +19,7 @@ Select a document and its details show them, with the doc #, which can't be edit
 | Subclass | a finer kind, from the chosen Class's list. Optional |
 | Comments | anything worth noting about the document, up to 4000 characters. Optional |
 | Legacy doc # | the document's number in the system it came from, if it was moved in from one |
-| From, To, CC, Subject, Sent, Received, Message-ID | an email's details. See [Emails](../emails/) |
+| From, To, CC, Subject, Sent, Received, Message-ID | an email's details, which only emails have. See [Emails](../emails/) |
 
 Your administrator can add more properties, and keeps the Class and Subclass lists: see the Admin Guide's
 [Properties](../../../admin/settings/properties/). A document's details show each property your firm added that has a

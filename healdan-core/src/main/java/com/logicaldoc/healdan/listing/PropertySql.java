@@ -6,6 +6,7 @@ package com.logicaldoc.healdan.listing;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -18,6 +19,7 @@ import java.util.stream.IntStream;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 
 import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.profile.PropertyColumn;
 import com.logicaldoc.healdan.profile.PropertyScope;
 
@@ -29,10 +31,13 @@ import com.logicaldoc.healdan.profile.PropertyScope;
  * so a hidden value meets no condition and counts as none. It's read from the column of the type the profile gives the
  * property, never the row's own, which LogicalDOC can leave as another.
  * <p>
+ * An email's own property ({@link ProfileSchema#isEmailOnly}; the built-in property conditions design, section 5) is met
+ * only by an email, None included.
+ * <p>
  * Nothing here checks that the property is offered, or that it still exists. One with no row in
  * {@code hd_property_classes} counts as one of every Class, and so does a property that was removed, whose None would
  * then keep every document. So a caller checks first that its list or its rule's Class offers the property
- * ({@link PropertyScope#offeredFor}, {@link PropertyScope#columnsFor}).
+ * ({@link PropertyScope#offeredFor}, {@link PropertyScope#columnsFor}, {@link PropertyScope#forRule}).
  */
 public final class PropertySql {
 
@@ -85,27 +90,49 @@ public final class PropertySql {
 	 */
 	public static Condition condition(PropertyFilter filter, String docAlias, String joinAlias,
 			MapSqlParameterSource params, Map<String, List<String>> limited) {
+		return condition(filter, docAlias, joinAlias, params, limited, ZoneId.systemDefault());
+	}
+
+	/**
+	 * As {@link #condition(PropertyFilter, String, String, MapSqlParameterSource, Map)}, which counts an email's days in
+	 * the server's own time zone.
+	 *
+	 * @param zone the time zone the days of an email's Sent and Received are counted in ({@link ProfileSchema#isMoment});
+	 *        any other date's are UTC's
+	 */
+	public static Condition condition(PropertyFilter filter, String docAlias, String joinAlias,
+			MapSqlParameterSource params, Map<String, List<String>> limited, ZoneId zone) {
 		List<String> classes = limited.get(filter.property().name());
 		if (classes == null)
-			return condition(filter, docAlias, joinAlias, params, (String) null);
+			return condition(filter, docAlias, joinAlias, params, (String) null, zone);
 		String classAlias = joinAlias + "class";
 		String classJoin = join(docAlias, classAlias, HealdanConstants.ATTR_DOCCLASS, null, params);
 		String applies = PropertyScope.get().condition(classes, classAlias + ".ld_stringvalue", params,
 				joinAlias + "classes", joinAlias + "blank");
-		Condition condition = condition(filter, docAlias, joinAlias, params, applies);
+		Condition condition = condition(filter, docAlias, joinAlias, params, applies, zone);
 		return new Condition(classJoin + condition.join(), condition.where());
 	}
 
 	/**
-	 * For a query that has joined the document's Class already.
+	 * For a query that has joined the document's Class already, on a custom property, whose days are UTC's.
 	 *
 	 * @param applies the condition that the property applies to the document's Class, on what is joined already; null
 	 *        for a property of every Class
 	 */
 	static Condition condition(PropertyFilter filter, String docAlias, String joinAlias, MapSqlParameterSource params,
 			String applies) {
-		return new Condition(join(docAlias, joinAlias, filter.property().name(), applies, params),
-				where(filter, joinAlias, params));
+		return condition(filter, docAlias, joinAlias, params, applies, ZoneOffset.UTC);
+	}
+
+	private static Condition condition(PropertyFilter filter, String docAlias, String joinAlias,
+			MapSqlParameterSource params, String applies, ZoneId zone) {
+		String name = filter.property().name();
+		String where = where(filter, joinAlias, params, ProfileSchema.isMoment(name) ? zone : ZoneOffset.UTC);
+		if (ProfileSchema.isEmailOnly(name)) {
+			params.addValue(joinAlias + "emails", HealdanConstants.EMAIL_EXTENSIONS);
+			where = "(lower(%s.ld_type) in (:%semails) and %s)".formatted(docAlias, joinAlias, where);
+		}
+		return new Condition(join(docAlias, joinAlias, name, applies, params), where);
 	}
 
 	/**
@@ -127,7 +154,7 @@ public final class PropertySql {
 		return "case when btrim(%1$s, %2$s) <> '' then %1$s end".formatted(value, WHITESPACE);
 	}
 
-	private static String where(PropertyFilter filter, String alias, MapSqlParameterSource params) {
+	private static String where(PropertyFilter filter, String alias, MapSqlParameterSource params, ZoneId zone) {
 		PropertyColumn property = filter.property();
 		return switch (property.type()) {
 		case STRING, USER -> {
@@ -147,9 +174,10 @@ public final class PropertySql {
 		}
 		case INTEGER -> numbers(filter, alias, alias + ".ld_intvalue", params);
 		case DOUBLE -> numbers(filter, alias, alias + ".ld_doublevalue", params);
-		// The days a list shows a date as, which are UTC's
-		case DATE -> range(filter, alias, alias + ".ld_datevalue", filter.from() == null ? null : startOf(filter.from()),
-				"<", filter.to() == null ? null : startOf(filter.to().plusDays(1)), params);
+		// The days a list shows a date as, which are UTC's but for an email's Sent and Received
+		case DATE -> range(filter, alias, alias + ".ld_datevalue",
+				filter.from() == null ? null : startOf(filter.from(), zone), "<",
+				filter.to() == null ? null : startOf(filter.to().plusDays(1), zone), params);
 		default -> throw new IllegalArgumentException("No list filters by a " + property.type());
 		};
 	}
@@ -199,7 +227,7 @@ public final class PropertySql {
 		return value == null ? null : value.doubleValue();
 	}
 
-	private static Timestamp startOf(LocalDate day) {
-		return Timestamp.from(day.atStartOfDay(ZoneOffset.UTC).toInstant());
+	private static Timestamp startOf(LocalDate day, ZoneId zone) {
+		return Timestamp.from(day.atStartOfDay(zone).toInstant());
 	}
 }

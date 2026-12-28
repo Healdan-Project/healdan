@@ -130,13 +130,14 @@ public final class PropertiesView {
 	 * @param label the name people see
 	 * @param source where its value comes from: {@code matter}, {@code class}, {@code subclass}, {@code filer},
 	 *        {@code typed}, {@code legacy} or {@code email}
+	 * @param emailsOnly whether only emails have it
 	 */
-	public record BuiltInView(String name, String label, String source) {
+	public record BuiltInView(String name, String label, String source, boolean emailsOnly) {
 
 		static BuiltInView of(BuiltInProperty property) {
 			String key = property.source();
 			return new BuiltInView(property.name(), property.label(),
-					key == null ? null : key.substring(key.lastIndexOf('.') + 1));
+					key == null ? null : key.substring(key.lastIndexOf('.') + 1), property.emailsOnly());
 		}
 	}
 

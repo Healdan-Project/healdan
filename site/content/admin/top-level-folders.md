@@ -135,7 +135,7 @@ A search folder shows its **Rule** in place of values, as New Search Folder asks
 | Kind | **Everything**, **Documents, Not Emails** or **Emails Only** |
 | Class | **Any**, or only documents of one Class |
 | Subclass | once a Class is chosen: **Any**, or one of that Class's Subclasses |
-| Properties | up to ten [conditions](#conditions-on-properties) on your firm's own properties |
+| Properties | up to ten [conditions](#conditions-on-properties) on Healdan's properties and your firm's own |
 
 **Save Rule** saves it, with the fields greyed out while it's on its way. A new search folder starts at 30 days,
 anyone's changes, everything, any Class and no conditions. In a matter, the search folder lists its matter's documents
@@ -154,12 +154,21 @@ folder with its rule, and each change to a rule with what it was before. See
 
 #### Conditions on Properties
 
-A condition says what a document's value of one [custom property](../settings/properties/#custom-properties) has to be.
-With **At Any Time**, the Class Invoice, and conditions on a Status and a Paid Date, a search folder can keep a matter's
-unpaid invoices, however old they are.
+A condition says what a document's value of one property has to be, one of
+[Healdan's own](../settings/properties/#built-in) or a [custom one](../settings/properties/#custom-properties). With
+**At Any Time**, the Class Invoice, and conditions on a Status and a Paid Date, a search folder can keep a matter's
+unpaid invoices, however old they are. With a condition on Author, it can keep one person's documents, and with one on
+Subject, the emails whose subject contains "Matter Intake:".
 
 **Add a Condition** lists the properties the rule can name, and the one you choose gets a row, with a button that
-removes it. What the row asks for depends on the property's kind:
+removes it. The list has up to three groups:
+
+- **Built In:** Author, Typist, Comments and Legacy doc #, which any rule can name.
+- **Emails Only:** From, To, CC, Subject, Sent and Received. See [Conditions on Emails](#conditions-on-emails).
+- **Custom:** your firm's own.
+
+Client and Matter aren't there, as a search folder lists only its own matter, nor are Class and Subclass, which the rule
+has fields for. What the row asks for depends on the property's kind:
 
 | Kind | The condition |
 |---|---|
@@ -172,7 +181,7 @@ removes it. What the row asks for depends on the property's kind:
 
 - **A document has to meet every condition,** as well as the rest of the rule. A rule takes ten at most, one for each
   property.
-- **The rule's Class decides which properties are offered:** those that apply to every Class, and those of the Class
+- **The rule's Class decides which custom properties are offered:** those that apply to every Class, and those of the Class
   chosen. With the Class at **Any**, only those that apply to every Class. The
   [few old properties](../settings/properties/#list-columns) that can't be columns or filters aren't offered.
 - **Changing the Class** when the new one doesn't have a condition's property asks first: "Change the Class?" names the
@@ -182,8 +191,24 @@ removes it. What the row asks for depends on the property's kind:
 - **Save Rule waits** until every condition says something and nothing in it is wrong, such as a range that ends before
   it starts, or a day without all four digits of its year. If Healdan refuses a condition, it says why beside it.
 
-While a rule names a property, the property can't be removed, or taken off the rule's Class: see
+While a rule names a custom property, the property can't be removed, or taken off the rule's Class: see
 [Search Folders' Rules](../settings/properties/#search-folders-rules).
+
+##### Conditions on Emails
+
+An email, here, is an `.eml` or `.msg` file, whatever its Class.
+
+- **Only emails meet a condition on an email's property.** The row says so, unless the Kind is **Emails Only**. **Has No
+  Value** finds emails without one, such as those with no CC, and never a document that isn't an email.
+- **Documents, Not Emails** doesn't go with one, so with that Kind they aren't offered. Changing the Kind to it asks
+  first: "Change the Kind?" names the conditions it removes, **Change Kind** removes them, and **Cancel** keeps the Kind
+  as it was.
+- **The days of Sent and Received are the server's,** by its time zone, which is `TZ` in Healdan's
+  [Configuration](../../install/configuration/#settings), so everyone who opens the folder sees the same emails. If that
+  isn't your firm's zone, an email sent close to midnight can count on the day before or after. Don't change `TZ` to
+  mend that: see [The Time Zone](../../install/configuration/#the-time-zone).
+- **They go by what Healdan holds for the email,** which it read when the email was filed. See
+  [Emails](../../user/working-with-matters/emails/).
 
 ### Unsaved Changes
 

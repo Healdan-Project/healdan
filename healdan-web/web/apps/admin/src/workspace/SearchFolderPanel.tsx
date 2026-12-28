@@ -8,9 +8,9 @@ import { ErrorPanel, idFrom, useApi } from '@healdan/shell'
 import { Button, CheckField, RadioChoices, SelectField, TextField, toast } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { inWords, t } from '../strings'
-import { conditionOf, draftOfCondition, offeredBy, refusedConditions, saidBeside, stillRefused, type ConditionDraft, type RefusedConditions, type RuleProperty } from './conditions'
+import { conditionOf, draftOfCondition, offeredBy, refusedConditions, saidBeside, stillRefused, type ConditionDraft, type RefusedConditions, type RuleKind, type RuleProperty } from './conditions'
 import { useEditState } from './edits'
-import { useFolderProperties, usePropertyColumns, useSearchFolder, workspaceChanged, workspaceKeys } from './queries'
+import { useFolderProperties, useRuleProperties, useSearchFolder, workspaceChanged, workspaceKeys } from './queries'
 import { RuleConditions } from './RuleConditions'
 import type { WorkspaceNode } from './tree'
 import { Refusal } from '../forms/Refusal'
@@ -49,13 +49,13 @@ function daysOf(text: string): number | undefined {
 
 /**
  * The rule the fields say, every member given, or undefined while something's wrong with one: the days aren't a whole
- * number from 1, or a condition isn't right by itself, or names a property the Class doesn't offer (once they're known)
+ * number from 1, or a condition isn't right by itself, or names a property the Class or the Kind doesn't offer (once they're known)
  */
 export function ruleOf(draft: RuleDraft, properties?: readonly RuleProperty[]): RuleChange | undefined {
   const { anyTime, kind } = draft
   const days = anyTime ? null : daysOf(draft.days)
   const docClass = draft.docClass.trim()
-  const offered = properties && offeredBy(properties, docClass)
+  const offered = properties && offeredBy(properties, docClass, kind)
   const conditions = draft.conditions.map(conditionOf).filter((one) => one !== undefined)
   if (days === undefined || conditions.length < draft.conditions.length || (offered && conditions.some((one) => !offered.some(({ id }) => id === one.property)))) return undefined
   return {
@@ -79,7 +79,7 @@ export interface RuleOptions {
   /** The profile's Classes and Subclasses; undefined while they aren't known */
   classes?: A['PropertyOption'][]
   subclasses?: A['PropertyOption'][]
-  /** Every custom property a rule can name, whatever its Classes; undefined while they aren't known */
+  /** Every property a rule can name, whatever its Classes and Kind; undefined while they aren't known */
   properties?: RuleProperty[]
   /** Why the properties couldn't be read, if they couldn't */
   error?: unknown
@@ -88,24 +88,27 @@ export interface RuleOptions {
 
 /**
  * What a rule can name: the Classes and Subclasses, and a List's options, as a workspace's top folder lists them, and the
- * custom properties; none asked while not `enabled`
+ * properties; none asked while not `enabled`
  */
 export function useRuleOptions(rootFolderId: number, enabled = true): RuleOptions {
   const folder = useFolderProperties(rootFolderId, enabled)
-  const columns = usePropertyColumns(enabled)
+  const named = useRuleProperties(enabled)
   const known = folder.data?.properties
   const optionsOf = (name: string) => known?.find((one) => one.name === name)?.options ?? undefined
   return {
     classes: optionsOf('docclass'),
     subclasses: optionsOf('docsubclass'),
-    properties: known && columns.data?.columns.map((column) => ({ ...column, options: optionsOf(column.id.slice('p.'.length))?.map((option) => option.value) })),
-    error: (folder.data === undefined ? folder.error : null) ?? (columns.data === undefined ? columns.error : null) ?? undefined,
+    properties: known && named.data?.properties.map((one) => ({ ...one, options: optionsOf(one.id.slice('p.'.length))?.map((option) => option.value) })),
+    error: (folder.data === undefined ? folder.error : null) ?? (named.data === undefined ? named.error : null) ?? undefined,
     retry: () => {
       if (folder.data === undefined) void folder.refetch()
-      if (columns.data === undefined) void columns.refetch()
+      if (named.data === undefined) void named.refetch()
     },
   }
 }
+
+/** A pick that may leave conditions behind: a Class, empty for none, or a Kind */
+type Narrowing = { docClass: string } | { kind: RuleKind }
 
 export interface RuleFieldsProps {
   draft: RuleDraft
@@ -120,36 +123,50 @@ export interface RuleFieldsProps {
 /**
  * A search folder's rule as fields (spec 8.4; search folder conditions spec §6), under a line that says what it lists: a
  * window in days or none, whether only the changes of whoever opens it count, which needs a window, the kind of document,
- * a Class and a Subclass, the Subclass only once there's a Class and only among its own, and conditions on custom
- * properties. Another Class that lacks a condition's property asks before it drops the condition.
+ * a Class and a Subclass, the Subclass only once there's a Class and only among its own, and conditions on
+ * properties. A Class or a Kind that lacks a condition's property asks before it drops the condition.
  */
 export function RuleFields({ draft, onChange, options, refused, busy }: RuleFieldsProps) {
   const { classes, subclasses, properties } = options
-  // The Class picked, while the question over the conditions it drops is open
-  const [asking, setAsking] = useState<string>()
+  // The Class or the Kind picked, while the question over the conditions it drops is open
+  const [asking, setAsking] = useState<Narrowing>()
   const set = (change: Partial<RuleDraft>) => onChange({ ...draft, ...change })
   const daysError = draft.days.trim() !== '' && daysOf(draft.days) === undefined ? t('admin.searchFolder.daysInvalid') : undefined
-  const kinds: Rule['kind'][] = ['all', 'documents', 'emails']
+  const kinds: RuleKind[] = ['all', 'documents', 'emails']
   const within = (subclasses ?? []).filter((option) => option.class === null || option.class === draft.docClass)
 
   /** What a Class is called: its stored word while the Classes aren't known, or for one no longer among them */
   const classLabel = (docClass: string) => classes?.find((one) => one.value === docClass)?.label ?? docClass
 
-  /** The conditions a Class would drop; none while the properties aren't known, when the server says */
-  function droppedBy(docClass: string): ConditionDraft[] {
+  /**
+   * The conditions a Class, or a Kind, would drop by itself: not one on a property no rule is offered, which isn't their
+   * doing, and which its row says to remove. None while the properties aren't known, when the server says
+   */
+  function droppedBy(change: Narrowing): ConditionDraft[] {
     if (properties === undefined) return []
-    const offered = offeredBy(properties, docClass)
-    return draft.conditions.filter((condition) => !offered.some((one) => one.id === condition.property))
+    const emailsOnly = (id: string) => properties.some((one) => one.id === id && one.emailsOnly)
+    if ('kind' in change) return change.kind === 'documents' ? draft.conditions.filter(({ property }) => emailsOnly(property)) : []
+    const offered = offeredBy(properties, change.docClass, 'all')
+    const named = (list: RuleProperty[], id: string) => list.some((one) => one.id === id)
+    return draft.conditions.filter(({ property }) => named(properties, property) && !named(offered, property))
   }
 
-  function setClass(docClass: string) {
-    const dropped = droppedBy(docClass)
+  function make(change: Narrowing) {
+    const dropped = droppedBy(change)
+    const conditions = draft.conditions.filter((condition) => !dropped.includes(condition))
+    if ('kind' in change) return set({ kind: change.kind, conditions })
+    const { docClass } = change
     set({
       docClass,
       docSubclass: (subclasses ?? []).some((one) => one.value === draft.docSubclass && one.class === docClass) ? draft.docSubclass : '',
-      conditions: draft.conditions.filter((condition) => !dropped.includes(condition)),
+      conditions,
     })
   }
+
+  /** Makes the change, or asks first when it drops a condition */
+  const pick = (change: Narrowing) => (droppedBy(change).length > 0 ? setAsking(change) : make(change))
+
+  const dropped = asking === undefined ? '' : inWords(droppedBy(asking).map((one) => one.label))
 
   return (
     <>
@@ -175,7 +192,7 @@ export function RuleFields({ draft, onChange, options, refused, busy }: RuleFiel
         label={t('admin.searchFolder.kind')}
         value={draft.kind}
         options={kinds.map((kind) => ({ value: kind, label: t(`admin.searchFolder.kind.${kind}`) }))}
-        onChange={(kind) => set({ kind: kind as Rule['kind'] })}
+        onChange={(kind) => pick({ kind: kind as RuleKind })}
       />
       {classes ? (
         <SelectField
@@ -183,7 +200,7 @@ export function RuleFields({ draft, onChange, options, refused, busy }: RuleFiel
           value={draft.docClass}
           empty={t('admin.searchFolder.any')}
           options={classes.map((option) => ({ value: option.value, label: option.label }))}
-          onChange={(docClass) => (droppedBy(docClass).length > 0 ? setAsking(docClass) : setClass(docClass))}
+          onChange={(docClass) => pick({ docClass })}
         />
       ) : (
         <TextField label={t('admin.searchFolder.class')} value={draft.docClass} onChange={(docClass) => set({ docClass })} />
@@ -204,6 +221,7 @@ export function RuleFields({ draft, onChange, options, refused, busy }: RuleFiel
         conditions={draft.conditions}
         docClass={draft.docClass.trim()}
         classLabel={classLabel(draft.docClass.trim())}
+        kind={draft.kind}
         offered={properties}
         refused={refused}
         busy={busy}
@@ -211,12 +229,16 @@ export function RuleFields({ draft, onChange, options, refused, busy }: RuleFiel
       />
       {properties === undefined && options.error !== undefined && <ErrorPanel error={options.error} onRetry={options.retry} />}
       {asking !== undefined && (
-        <Confirm title={t('admin.searchFolder.dropTitle')} confirm={t('admin.searchFolder.dropConfirm')} run={async () => setClass(asking)} onClose={() => setAsking(undefined)}>
+        <Confirm
+          title={t('kind' in asking ? 'admin.searchFolder.dropKindTitle' : 'admin.searchFolder.dropTitle')}
+          confirm={t('kind' in asking ? 'admin.searchFolder.dropKindConfirm' : 'admin.searchFolder.dropConfirm')}
+          run={async () => make(asking)}
+          onClose={() => setAsking(undefined)}
+        >
           <p className={styles.note}>
-            {t(asking === '' ? 'admin.searchFolder.dropConditionsNoClass' : 'admin.searchFolder.dropConditions', {
-              properties: inWords(droppedBy(asking).map((one) => one.label)),
-              class: classLabel(asking),
-            })}
+            {'kind' in asking
+              ? t('admin.searchFolder.dropKindConditions', { properties: dropped })
+              : t(asking.docClass === '' ? 'admin.searchFolder.dropConditionsNoClass' : 'admin.searchFolder.dropConditions', { properties: dropped, class: classLabel(asking.docClass) })}
           </p>
         </Confirm>
       )}

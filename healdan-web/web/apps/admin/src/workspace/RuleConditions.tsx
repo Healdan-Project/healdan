@@ -7,7 +7,7 @@ import { CheckField, CheckGroup, DayRange, formatCount, Icon, IconButton, Notice
 import { Problems, type Problem } from '../forms/Problems'
 import { PersonPicker } from '../pickers/PersonPicker'
 import { t } from '../strings'
-import { newCondition, offeredBy, problemsOf, type ConditionDraft, type RuleProperty } from './conditions'
+import { newCondition, offeredBy, problemsOf, type ConditionDraft, type RuleKind, type RuleProperty } from './conditions'
 import styles from './RuleConditions.module.css'
 
 /** None's value among the ticks: no property holds a blank one */
@@ -16,13 +16,16 @@ const NONE = ''
 /** Where the focus goes once the last condition is removed: Add a Condition */
 const ADD = 'add'
 
+const groupOf = ({ builtIn, emailsOnly }: RuleProperty) => t(`admin.searchFolder.group.${emailsOnly ? 'emailsOnly' : builtIn ? 'builtIn' : 'custom'}`)
+
 export interface RuleConditionsProps {
   conditions: readonly ConditionDraft[]
   /** The rule's Class, trimmed; empty for none */
   docClass: string
   /** What the Class is called, as the Class field shows it */
   classLabel: string
-  /** Every property a rule can name, whatever its Classes, in the profile's order; undefined while they aren't known */
+  kind: RuleKind
+  /** Every property a rule can name, whatever its Classes and Kind, in the profile's order; undefined while they aren't known */
   offered: readonly RuleProperty[] | undefined
   /** What the server refused of the conditions, by their property */
   refused: ReadonlyMap<string, string[]>
@@ -32,11 +35,11 @@ export interface RuleConditionsProps {
 }
 
 /**
- * A search folder's conditions on custom properties (search folder conditions spec §6): one for each property, with the
- * control of its kind as the User app's filters draw it, and Add a Condition, which lists the properties the rule's Class
- * offers that have none. Nothing is sent from here, so a row keeps whatever is typed, and says what's wrong with it.
+ * A search folder's conditions on properties (search folder conditions spec §6; built-in property conditions spec §6): one
+ * for each property, with the control of its kind as the User app's filters draw it, and Add a Condition, which lists the
+ * properties the rule's Class and Kind offer that have none, Healdan's own, an email's and the custom ones each in a group. Nothing is sent from here, so a row keeps whatever is typed, and says what's wrong with it.
  */
-export function RuleConditions({ conditions, docClass, classLabel, offered, refused, busy = false, onChange }: RuleConditionsProps) {
+export function RuleConditions({ conditions, docClass, classLabel, kind, offered, refused, busy = false, onChange }: RuleConditionsProps) {
   const headingId = useId()
   const add = useRef<HTMLSelectElement>(null)
   const rows = useRef(new Map<string, HTMLDivElement>())
@@ -52,7 +55,7 @@ export function RuleConditions({ conditions, docClass, classLabel, offered, refu
     else (to.remove === ADD ? add.current : removes.current.get(to.remove))?.focus()
   })
 
-  const properties = offered && offeredBy(offered, docClass)
+  const properties = offered && offeredBy(offered, docClass, kind)
   const left = (properties ?? []).filter((one) => !conditions.some((condition) => condition.property === one.id))
   const full = conditions.length >= MOST_PROPERTIES
 
@@ -82,14 +85,20 @@ export function RuleConditions({ conditions, docClass, classLabel, offered, refu
         const problems: Problem[] = []
         const problem = (key: string, sentence: string) => problems.push({ key, id: `${headingId}-${property}-${key}`, sentence })
         if (problemsOf(condition).empty) problem('empty', t('admin.searchFolder.emptyCondition', { property: label }))
-        if (properties && !properties.some((one) => one.id === property))
+        // An email's property while its Kind leaves emails in, but not them alone
+        const emailsOnly = offered?.find((one) => one.id === property)?.emailsOnly === true
+        const emailsNote = emailsOnly && kind === 'all' ? `${headingId}-${property}-emails` : undefined
+        if (emailsOnly && kind === 'documents') problem('kind', t('admin.searchFolder.notOfKind', { property: label }))
+        // No rule is offered it, as when the profile hides it, so no other Class or Kind would help
+        else if (offered && !offered.some((one) => one.id === property)) problem('rules', t('admin.searchFolder.notInRules', { property: label }))
+        else if (properties && !properties.some((one) => one.id === property))
           problem('class', docClass === '' ? t('admin.searchFolder.notOfEveryClass', { property: label }) : t('admin.searchFolder.notOfClass', { property: label, class: classLabel }))
         return (
           <div
             key={property}
             role="group"
             aria-label={t('admin.searchFolder.condition', { property: label })}
-            aria-describedby={problems.length > 0 ? problems.map((one) => one.id).join(' ') : undefined}
+            aria-describedby={[emailsNote, ...problems.map((one) => one.id)].filter((id) => id !== undefined).join(' ') || undefined}
             className={styles.condition}
           >
             <div className={styles.head}>
@@ -120,6 +129,11 @@ export function RuleConditions({ conditions, docClass, classLabel, offered, refu
                 onChange={(change) => onChange(conditions.map((one, i) => (i === index ? { ...one, ...change } : one)))}
               />
             </div>
+            {emailsNote !== undefined && (
+              <p id={emailsNote} className={styles.note}>
+                {t('admin.searchFolder.emailsOnly')}
+              </p>
+            )}
             <Problems problems={problems} />
             {(refused.get(property) ?? []).map((sentence, i) => (
               <Notice key={i}>{sentence}</Notice>
@@ -133,7 +147,7 @@ export function RuleConditions({ conditions, docClass, classLabel, offered, refu
           label={t('admin.searchFolder.addCondition')}
           value=""
           empty={t('admin.searchFolder.chooseProperty')}
-          options={left.map((one) => ({ value: one.id, label: one.label }))}
+          options={left.map((one) => ({ value: one.id, label: one.label, group: groupOf(one) }))}
           disabled={full || left.length === 0}
           description={full ? t('admin.searchFolder.tenConditions') : left.length === 0 ? t('admin.searchFolder.noneLeft') : undefined}
           onChange={added}

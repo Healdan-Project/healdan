@@ -6,6 +6,7 @@ package com.logicaldoc.healdan.searchfolder;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -53,10 +54,10 @@ import com.logicaldoc.healdan.matter.FolderPosition;
 import com.logicaldoc.healdan.matter.MatterLocator;
 import com.logicaldoc.healdan.profile.ListWords;
 import com.logicaldoc.healdan.profile.NotOffered;
-import com.logicaldoc.healdan.profile.OfferedColumns;
 import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.profile.PropertyColumn;
 import com.logicaldoc.healdan.profile.PropertyScope;
+import com.logicaldoc.healdan.profile.RuleProperty;
 import com.logicaldoc.healdan.rules.FilingRules;
 import com.logicaldoc.healdan.security.AccessChecks;
 import com.logicaldoc.healdan.security.FolderReads;
@@ -427,8 +428,8 @@ public class SearchFolderService {
 	}
 
 	/**
-	 * Finds each condition's property among those the rule's Class is offered,
-	 * reading the properties and their Classes once
+	 * Finds each condition's property among those the rule can name, by its
+	 * Class and its Kind, reading the properties and their Classes once
 	 *
 	 * @return the conditions as filters; empty, and logged, if one names a
 	 *         property that isn't offered, or has a form its kind doesn't take
@@ -436,33 +437,46 @@ public class SearchFolderService {
 	private static Optional<Offered> offered(SearchFolderRule rule) {
 		if (rule.conditions().isEmpty())
 			return Optional.of(new Offered(List.of(), Map.of()));
-		Map<String, OfferedColumns.Offered> columns = new HashMap<>();
-		for (OfferedColumns.Offered column : PropertyScope.get()
-				.offeredFor(rule.docClass() == null ? List.of() : List.of(rule.docClass())).columns())
-			columns.put(column.column().name(), column);
+		Map<String, RuleProperty> properties = properties(rule);
 
 		List<PropertyFilter> filters = new ArrayList<>();
 		Map<String, List<String>> limited = new HashMap<>();
 		for (RuleCondition condition : rule.conditions()) {
-			OfferedColumns.Offered column = columns.get(condition.property());
-			if (column == null) {
+			RuleProperty property = properties.get(condition.property());
+			if (property == null) {
 				log.warn("The search folder #{} lists nothing: its rule names the property {}, which its Class"
-						+ " isn't offered", rule.folderId(), condition.property());
+						+ " and Kind don't offer", rule.folderId(), condition.property());
 				return Optional.empty();
 			}
 			try {
 				// Everything the condition holds, so that a part its kind doesn't take is refused, not dropped
-				filters.add(new PropertyFilter(column.column(), condition.values(), condition.none(),
+				filters.add(new PropertyFilter(property.column(), condition.values(), condition.none(),
 						condition.text(), condition.min(), condition.max(), condition.from(), condition.to()));
 			} catch (IllegalArgumentException e) {
 				log.warn("The search folder #{} lists nothing: its rule's condition on the property {} can't be"
 						+ " applied: {}", rule.folderId(), condition.property(), e.getMessage());
 				return Optional.empty();
 			}
-			if (column.classes() != null)
-				limited.put(condition.property(), column.classes());
+			if (property.classes() != null)
+				limited.put(condition.property(), property.classes());
 		}
 		return Optional.of(new Offered(filters, limited));
+	}
+
+	/** @return the properties the rule can hold a condition on, by name */
+	private static Map<String, RuleProperty> properties(SearchFolderRule rule) {
+		Map<String, RuleProperty> properties = new HashMap<>();
+		PropertyScope.get().forRule(rule.docClass(), rule.kind() != SearchFolderRule.Kind.DOCUMENTS)
+				.forEach(property -> properties.put(property.column().name(), property));
+		return properties;
+	}
+
+	/**
+	 * @return the time zone the days of an email's Sent and Received are
+	 *         counted in: the server's own
+	 */
+	ZoneId zone() {
+		return ZoneId.systemDefault();
 	}
 
 	/**
@@ -489,7 +503,7 @@ public class SearchFolderService {
 		appendValue(where, params, "docsubclass", HealdanConstants.ATTR_DOCSUBCLASS, rule.docSubclass());
 		for (int i = 0; i < offered.filters().size(); i++) {
 			PropertySql.Condition condition = PropertySql.condition(offered.filters().get(i), "d", "p" + i, params,
-					offered.limited());
+					offered.limited(), zone());
 			joins.append(condition.join());
 			where.append(" and ").append(condition.where());
 		}
@@ -623,8 +637,8 @@ public class SearchFolderService {
 	}
 
 	/**
-	 * Checks a rule's conditions against the properties its Class is offered
-	 * and their choices as they are now, so that none is saved that
+	 * Checks a rule's conditions against the properties it can name and
+	 * their choices as they are now, so that none is saved that
 	 * {@link #newest} couldn't apply. The caller holds the lists' lock shared
 	 * ({@link SearchFolderRuleDAO#follow}), so what it finds stays so until the
 	 * rule is saved.
@@ -642,9 +656,7 @@ public class SearchFolderService {
 		if (rule.conditions().size() > MAX_CONDITIONS)
 			throw new FieldRefusal(List.of(new Field(CONDITION_FIELD.formatted(MAX_CONDITIONS), FieldRefusal.INVALID,
 					"A rule can have %d conditions at most.".formatted(MAX_CONDITIONS))));
-		Map<String, PropertyColumn> offered = new HashMap<>();
-		PropertyScope.get().offeredFor(rule.docClass() == null ? List.of() : List.of(rule.docClass())).columns()
-				.forEach(column -> offered.put(column.column().name(), column.column()));
+		Map<String, RuleProperty> offered = properties(rule);
 		// The caller's session may hold the profile as it was before a property's removal
 		Set<String> existing = new HashSet<>(jdbc.queryForList(
 				"select ld_name from ld_template_ext where ld_templateid = :template",
@@ -656,17 +668,16 @@ public class SearchFolderService {
 		for (int i = 0; i < rule.conditions().size(); i++) {
 			RuleCondition condition = rule.conditions().get(i);
 			String field = CONDITION_FIELD.formatted(i);
-			PropertyColumn property = offered.get(condition.property());
+			PropertyColumn property = offered.containsKey(condition.property())
+					? offered.get(condition.property()).column()
+					: null;
 			if (!existing.contains(condition.property()))
 				// Its label went with it, and no Class would bring it back
 				refused.add(new Field(field + ".property", NotOffered.CODE,
 						"This condition is on a property that no longer exists. Remove the condition."));
 			else if (property == null)
-				refused.add(new Field(field + ".property", NotOffered.CODE, rule.docClass() == null
-						? "%s isn't a property of every Class. Choose another, or give the rule a Class that has it."
-								.formatted(label(condition.property()))
-						: "%s isn't a property of Class %s. Choose another.".formatted(label(condition.property()),
-								rule.docClass())));
+				refused.add(new Field(field + ".property", NotOffered.CODE,
+						whyNotOffered(condition.property(), rule.docClass())));
 			else if (!named.add(condition.property()))
 				refused.add(new Field(field + ".property", FieldRefusal.INVALID,
 						"%s is in the rule twice. A rule has one condition on each property."
@@ -683,6 +694,21 @@ public class SearchFolderService {
 			throw new FieldRefusal(refused);
 		return new SearchFolderRule(rule.folderId(), rule.days(), rule.onlyMine(), rule.kind(), rule.docClass(),
 				rule.docSubclass(), rule.conditions().stream().map(SearchFolderService::plain).toList());
+	}
+
+	/** @return the sentence that says why a rule can't name a property that exists */
+	private static String whyNotOffered(String property, String docClass) {
+		String label = label(property);
+		// The Kind's doing: with another, the rule is offered it. One the profile hides is offered to no rule
+		if (PropertyScope.get().forAnyRule().stream()
+				.anyMatch(offered -> offered.emailsOnly() && offered.column().name().equals(property)))
+			return "%s is a property of emails only. Choose another Kind, or remove the condition.".formatted(label);
+		if (ProfileSchema.get().isBuiltIn(property))
+			return "%s can't be in a rule's conditions. Remove the condition.".formatted(label);
+		return docClass == null
+				? "%s isn't a property of every Class. Choose another, or give the rule a Class that has it."
+						.formatted(label)
+				: "%s isn't a property of Class %s. Choose another.".formatted(label, docClass);
 	}
 
 	/** @return the label of a property that isn't offered; its internal name if it has none */

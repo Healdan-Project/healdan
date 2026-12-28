@@ -105,11 +105,38 @@ export function TextField({ label, value, onChange, type = 'text', inputMode, au
   )
 }
 
+export interface SelectOption {
+  value: string
+  label: string
+  disabled?: boolean
+  group?: string
+}
+
+/** Options as a list draws them: each run of neighbours with the same group together, the rest one by one */
+function inGroups(options: SelectOption[]): { group?: string; options: SelectOption[] }[] {
+  const runs: { group?: string; options: SelectOption[] }[] = []
+  for (const option of options) {
+    const last = runs.at(-1)
+    if (last && last.group === option.group) last.options.push(option)
+    else runs.push({ group: option.group, options: [option] })
+  }
+  return runs
+}
+
+const drawOption = ({ value, label, disabled }: SelectOption) => (
+  <option key={value} value={value} disabled={disabled}>
+    {label}
+  </option>
+)
+
 export interface SelectFieldProps extends FieldProps {
   value: string
   onChange: (value: string) => void
-  /** `disabled` greys an option out, still shown, which can't be chosen: its label says why */
-  options: { value: string; label: string; disabled?: boolean }[]
+  /**
+   * `disabled` greys an option out, still shown, which can't be chosen: its label says why. Neighbouring options of one
+   * `group` are drawn under its name.
+   */
+  options: SelectOption[]
   /** The text of a choice that leaves it with no value; without it the list offers only its options */
   empty?: string
   /** The label names the list for a screen reader but isn't drawn, as in a table's row, whose column heading says what it is */
@@ -150,11 +177,15 @@ export function SelectField({ label, value, onChange, options, empty, required, 
         {empty !== undefined && <option value="">{empty}</option>}
         {value === '' && empty === undefined && <option value="" disabled hidden />}
         {!known && <option value={value}>{value}</option>}
-        {options.map((option) => (
-          <option key={option.value} value={option.value} disabled={option.disabled}>
-            {option.label}
-          </option>
-        ))}
+        {inGroups(options).map((run) =>
+          run.group === undefined ? (
+            run.options.map(drawOption)
+          ) : (
+            <optgroup key={`group ${run.options[0]!.value}`} label={run.group}>
+              {run.options.map(drawOption)}
+            </optgroup>
+          ),
+        )}
       </select>
       {description !== undefined && (
         <span id={descriptionId} className={styles.description}>

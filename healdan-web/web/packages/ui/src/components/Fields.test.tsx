@@ -110,6 +110,27 @@ describe('Fields', () => {
     await expectNoAxeViolations(container)
   })
 
+  it('draws neighbouring options of one group under its name, and the rest as they are', async () => {
+    const onChange = vi.fn()
+    const options = [
+      { value: 'any', label: 'Any' },
+      { value: 'author', label: 'Author', group: 'Built In' },
+      { value: 'comments', label: 'Comments', group: 'Built In' },
+      { value: 'subject', label: 'Subject', group: 'Emails Only' },
+    ]
+    const { container } = render(<SelectField label="Property" value="" options={options} onChange={onChange} empty="Choose" />)
+    const select = screen.getByRole('combobox', { name: 'Property' })
+    expect([...select.children].map((child) => (child instanceof HTMLOptGroupElement ? [child.label, ...[...child.children].map((one) => one.textContent)] : child.textContent))).toEqual([
+      'Choose',
+      'Any',
+      ['Built In', 'Author', 'Comments'],
+      ['Emails Only', 'Subject'],
+    ])
+    await userEvent.selectOptions(select, 'Subject')
+    expect(onChange).toHaveBeenCalledWith('subject')
+    await expectNoAxeViolations(container)
+  })
+
   it('keeps a value the list no longer has, instead of showing the first option in its place', () => {
     const options = [
       { value: 'Letters', label: 'Letters' },

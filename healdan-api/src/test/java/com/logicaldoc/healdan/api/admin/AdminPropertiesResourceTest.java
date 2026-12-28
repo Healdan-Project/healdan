@@ -171,6 +171,14 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 
 		List<String> builtIn = new ArrayList<>();
 		page.path("builtIn").forEach(p -> builtIn.add(p.path("name").textValue() + ":" + p.path("source").textValue()));
+		List<String> emailsOnly = new ArrayList<>();
+		page.path("builtIn").forEach(p -> {
+			assertTrue(p.toString(), p.path("emailsOnly").isBoolean());
+			if (p.path("emailsOnly").booleanValue())
+				emailsOnly.add(p.path("name").textValue());
+		});
+		assertEquals(List.of("emailfrom", "emailto", "emailcc", "emailsubject", "emailsent", "emailreceived",
+				"emailmessageid"), emailsOnly);
 		assertTrue(builtIn.toString(), builtIn.containsAll(List.of("client:matter", "matter:matter", "docclass:class",
 				"docsubclass:subclass", "author:filer", "comments:typed", "emailfrom:email")));
 	}

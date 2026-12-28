@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -51,7 +52,8 @@ import com.logicaldoc.util.spring.Context;
  * rights nor words: that's the caller's.
  * <p>
  * It also says which of a Class's properties can be a list column ({@link #columnsFor}),
- * and which a list that mixes Classes offers ({@link #offeredFor}, {@link #allOffered}).
+ * and which a list that mixes Classes offers ({@link #offeredFor}, {@link #allOffered}); and which properties, built-in
+ * ones too, a search folder's rule can name ({@link #forRule}, {@link #forAnyRule}).
  */
 @Component
 public class PropertyScope {
@@ -227,10 +229,14 @@ public class PropertyScope {
 	 * @return the columns, by the rules of {@link #columnsFor} and in its order, each with its Classes
 	 */
 	public OfferedColumns offeredFor(Collection<String> classes) {
+		return offeredFor(classes, columns());
+	}
+
+	private OfferedColumns offeredFor(Collection<String> classes, List<PropertyColumn> columns) {
 		Map<String, List<String>> limits = all();
 		List<OfferedColumns.Offered> offered = new ArrayList<>();
 		boolean limited = false;
-		for (PropertyColumn column : columns()) {
+		for (PropertyColumn column : columns) {
 			List<String> only = limits.get(column.name());
 			// One of No Class can't be offered, whatever Class is named
 			limited |= only != null && !only.isEmpty();
@@ -249,17 +255,72 @@ public class PropertyScope {
 	 *         {@code limited}, as naming a Class could add none
 	 */
 	public OfferedColumns allOffered() {
+		return allOffered(columns());
+	}
+
+	private OfferedColumns allOffered(List<PropertyColumn> columns) {
 		Map<String, List<String>> limits = all();
 		return new OfferedColumns(
-				columns().stream().map(column -> new OfferedColumns.Offered(column, limits.get(column.name())))
+				columns.stream().map(column -> new OfferedColumns.Offered(column, limits.get(column.name())))
 						.filter(offered -> offered.classes() == null || !offered.classes().isEmpty()).toList(),
 				false);
 	}
 
+	/**
+	 * The properties a search folder's rule can hold a condition on (the built-in property conditions design, section 8).
+	 * They're a list of their own, as no column, filter or search takes a built-in one. One read of the profile and one
+	 * of the properties' Classes.
+	 *
+	 * @param docClass the rule's Class; null for none, which offers the custom properties of every Class alone
+	 * @param emails whether the rule can list emails; false leaves out the properties only emails have
+	 * @return the built-in properties, then those of emails only, then the custom ones as {@link #offeredFor} gives
+	 *         them, each in the profile's order; a built-in one the profile hides or lacks is left out
+	 */
+	public List<RuleProperty> forRule(String docClass, boolean emails) {
+		List<PropertyColumn> columns = ruleColumns();
+		return withBuiltIn(emails, columns,
+				offeredFor(docClass == null ? List.of() : List.of(docClass), custom(columns)));
+	}
+
+	/**
+	 * @return the properties a rule of some Class and Kind can hold a condition on, in the order of {@link #forRule},
+	 *         the custom ones as {@link #allOffered} gives them
+	 */
+	public List<RuleProperty> forAnyRule() {
+		List<PropertyColumn> columns = ruleColumns();
+		return withBuiltIn(true, columns, allOffered(custom(columns)));
+	}
+
+	/** @return the built-in properties a rule can name and the custom ones, from one read of the profile, in its order */
+	private List<PropertyColumn> ruleColumns() {
+		return columns(name -> !schema.isBuiltIn(name) || ProfileSchema.isInRules(name));
+	}
+
+	private List<PropertyColumn> custom(List<PropertyColumn> columns) {
+		return columns.stream().filter(column -> !schema.isBuiltIn(column.name())).toList();
+	}
+
+	private List<RuleProperty> withBuiltIn(boolean emails, List<PropertyColumn> columns, OfferedColumns custom) {
+		List<RuleProperty> properties = new ArrayList<>();
+		List<PropertyColumn> builtIn = columns.stream().filter(column -> ProfileSchema.isInRules(column.name())).toList();
+		for (boolean emailsOnly : emails ? new boolean[] { false, true } : new boolean[] { false })
+			for (PropertyColumn column : builtIn)
+				if (ProfileSchema.isEmailOnly(column.name()) == emailsOnly)
+					properties.add(new RuleProperty(column, null, true, emailsOnly));
+		for (OfferedColumns.Offered offered : custom.columns())
+			properties.add(new RuleProperty(offered.column(), offered.classes(), false, false));
+		return properties;
+	}
+
 	/** @return every custom property that can be a list column, whatever its Classes, in the profile's order */
 	private List<PropertyColumn> columns() {
+		return columns(name -> !schema.isBuiltIn(name));
+	}
+
+	/** @return the profile's properties with these names, of a kind Healdan offers, that aren't hidden, in its order */
+	private List<PropertyColumn> columns(Predicate<String> named) {
 		return schema.template().getTemplateAttributes().entrySet().stream()
-				.filter(e -> !schema.isBuiltIn(e.getKey()) && !e.getValue().isHidden()
+				.filter(e -> named.test(e.getKey()) && !e.getValue().isHidden()
 						&& COLUMN_NAME.matcher(e.getKey()).matches() && PropertyKind.of(e.getValue()) != null)
 				.sorted(Comparator.comparingInt((Map.Entry<String, Attribute> e) -> e.getValue().getPosition())
 						.thenComparing(Map.Entry::getKey))

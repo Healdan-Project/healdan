@@ -10,6 +10,8 @@ might include some, for example:
 - **Recent Work:** documents anyone in the matter changed in the last 30 days.
 - **My Recent Work:** documents you changed in the last 30 days. Each person sees their own list.
 - **Unpaid Invoices:** documents of the Class Invoice with no Paid Date, whenever they changed.
+- **Priya's Documents:** documents whose Author is Priya Nair.
+- **Intake Emails:** emails whose Subject contains "Matter Intake:".
 
 ## Opening One
 
@@ -34,8 +36,9 @@ and the main area lists its documents, as a folder's list does, with their **Tit
 
 - **Only its own matter.** A search folder looks at its matter's workspace and everything in it.
 - **What its rule says.** A rule can go by when documents changed, whose changes count (anyone's, or only yours), their
-  Class and Subclass, whether they're emails, and your firm's own properties, such as a Status or a Paid Date. A document
-  has to meet all of it.
+  Class and Subclass, whether they're emails, who their Author or Typist is, their Comments, an email's details, such as
+  its Subject or the day it was sent, and your firm's own properties, such as a Status or a Paid Date. A document has to
+  meet all of it.
 - **Changes in a window, if it has one,** such as the last 30 days. A change is filing a document, a new version or
   snapshot, a property edit, a rename, or a move into the matter. Checking a document out or locking it doesn't count.
   A search folder with no window lists its documents however long ago they changed.

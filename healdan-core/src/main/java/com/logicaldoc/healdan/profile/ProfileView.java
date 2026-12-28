@@ -37,16 +37,12 @@ import com.logicaldoc.util.spring.Context;
  * nothing.
  * <p>
  * A custom property that doesn't apply to the object's Class ({@link PropertyScope}; the properties-by-Class design,
- * section 5.4) is answered empty here, so that no caller can show the value the object keeps for it.
+ * section 5.4) is answered empty here, so that no caller can show the value the object keeps for it. So is an email's
+ * property on a document that isn't an email ({@link ProfileSchema#isEmailOnly}; the built-in property conditions
+ * design, section 4).
  */
 @Component
 public class ProfileView {
-
-	/** The fields that come from an email message, never typed in (M1 spec section 6.8) */
-	private static final Set<String> FROM_MESSAGE = Set.of(HealdanConstants.ATTR_EMAILFROM,
-			HealdanConstants.ATTR_EMAILTO, HealdanConstants.ATTR_EMAILCC, HealdanConstants.ATTR_EMAILSUBJECT,
-			HealdanConstants.ATTR_EMAILSENT, HealdanConstants.ATTR_EMAILRECEIVED,
-			HealdanConstants.ATTR_EMAILMESSAGEID);
 
 	/** Where a value comes from */
 	public enum Source {
@@ -94,7 +90,8 @@ public class ProfileView {
 	 *        null for a built-in property and for one that applies to every
 	 *        Class
 	 * @param hidden true for a custom property that doesn't apply to the
-	 *        object's Class: its value, source, inheritedFrom and overrides
+	 *        object's Class, and for an email's property on a document that
+	 *        isn't an email: its value, source, inheritedFrom and overrides
 	 *        are null, whatever the object keeps, and the rest is as if it
 	 *        applied. For the server alone: no answer carries it
 	 */
@@ -193,7 +190,10 @@ public class ProfileView {
 			else
 				fields.add(inheritedField(name, definition.getValue(), value, steps));
 		}
-		return scoped(fields);
+		return scoped(ProfileSchema.isEmail(document.getType()) ? fields
+				: fields.stream()
+						.map(field -> ProfileSchema.isEmailOnly(field.name()) ? field.limitedTo(null, false) : field)
+						.toList());
 	}
 
 	/**
@@ -316,7 +316,7 @@ public class ProfileView {
 
 	private ProfileField field(String name, Attribute definition, Object value, Source source, Step from,
 			Step overridden) throws PersistenceException {
-		boolean editable = !schema.fixed().contains(name) && !FROM_MESSAGE.contains(name) && !definition.isReadonly();
+		boolean editable = !schema.fixed().contains(name) && !ProfileSchema.isEmailOnly(name) && !definition.isReadonly();
 		return new ProfileField(name, StringUtils.defaultIfBlank(definition.getLabel(), name), definition.getType(),
 				definition.isMandatory(), editable, value, source, from != null ? from.id() : null,
 				from != null ? from.name() : null, overridden != null ? overridden.id() : null,

@@ -50,6 +50,8 @@ import com.logicaldoc.core.folder.FolderHistory;
 import com.logicaldoc.core.metadata.AttributeOption;
 import com.logicaldoc.core.metadata.AttributeOptionDAO;
 import com.logicaldoc.core.metadata.AttributeSetDAO;
+import com.logicaldoc.core.metadata.Template;
+import com.logicaldoc.core.metadata.TemplateDAO;
 import com.logicaldoc.core.searchengine.SearchEngine;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Tenant;
@@ -66,6 +68,7 @@ import com.logicaldoc.healdan.admin.FieldRefusal;
 import com.logicaldoc.healdan.admin.properties.CustomProperties;
 import com.logicaldoc.healdan.matter.Client;
 import com.logicaldoc.healdan.matter.Matter;
+import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.profile.PropertyKind;
 import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule.Kind;
@@ -537,7 +540,7 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 		assertFields(rule(null, null, text(reference, "north")), "rule.conditions[0].property:not-an-option");
 		assertFields(rule(null, "Docs", text(reference, "north")), "rule.conditions[0].property:not-an-option");
 		assertFields(rule(null, "Letters", text(reference, "north"), text("nosuch", "x"),
-				text(HealdanConstants.ATTR_COMMENTS, "x")), "rule.conditions[1].property:not-an-option",
+				text(HealdanConstants.ATTR_MATTER, "x")), "rule.conditions[1].property:not-an-option",
 				"rule.conditions[2].property:not-an-option");
 		assertRefused("Reference isn't a property of Class Docs. Choose another.", () -> service
 				.create(documents.getId(), "Bad", rule(null, "Docs", text(reference, "north")), alice));
@@ -549,6 +552,60 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 		// A Class no list offers is refused as before, whatever the conditions
 		assertRefused("Class Nosuch isn't in the Class list any more. Choose another.", () -> service
 				.create(documents.getId(), "Bad", rule(null, "Nosuch", text(reference, "north")), alice));
+	}
+
+	/** Hidden in the profile, it's in no rule's reach, so neither a Kind nor a Class is the way out */
+	@Test
+	public void testAHiddenBuiltInPropertyIsRefusedWithoutBlamingTheKind() throws Exception {
+		Template template = ProfileSchema.get().template();
+		template.getAttribute("emailsubject").setHidden(true);
+		TemplateDAO.get().store(template);
+
+		for (Kind kind : Kind.values())
+			assertRefused("Subject can't be in a rule's conditions. Remove the condition.", () -> service
+					.create(documents.getId(), "Bad", new SearchFolderRule(0L, null, false, kind, null, null,
+							List.of(text("emailsubject", "x"))), alice));
+	}
+
+	/** The built-in property conditions design, section 5 */
+	@Test
+	public void testABuiltInConditionSavesWithAnyClass() throws Exception {
+		offerLetters();
+		RuleCondition[] conditions = { ticks("author", false, "bob"), text("comments", "urgent"),
+				text("emailsubject", "Matter Intake:"), ticks("emailcc", true),
+				days("emailsent", LocalDate.of(2026, 3, 1), null) };
+		for (String docClass : new String[] { null, "Letters" }) {
+			SearchFolderRule rule = rule(null, docClass, conditions);
+			Folder search = service.create(documents.getId(), "Search " + docClass, rule, alice);
+			assertEquals(rule.withFolderId(search.getId()), rules.find(search.getId()).orElseThrow());
+		}
+
+		// A new matter's copy keeps them
+		Folder template = fx.storeTemplate(store);
+		service.create(template.getId(), "Intake", rule(null, null, conditions), admin);
+		Folder copy = child(FolderDAO.get().findById(fx.matter(client, 2, "Second", store).getFolderId()), "Intake");
+		assertEquals(rule(null, null, conditions).withFolderId(copy.getId()), rules.find(copy.getId()).orElseThrow());
+	}
+
+	@Test
+	public void testAnEmailConditionIsRefusedWithDocumentsNotEmails() throws Exception {
+		SearchFolderRule emails = new SearchFolderRule(0L, null, false, Kind.EMAILS, null, null,
+				List.of(ticks("author", true), text("emailsubject", "x")));
+		service.create(documents.getId(), "Emails", emails, alice);
+		SearchFolderRule rule = new SearchFolderRule(0L, null, false, Kind.DOCUMENTS, null, null, emails.conditions());
+
+		assertFields(rule, "rule.conditions[1].property:not-an-option");
+		assertRefused("Subject is a property of emails only. Choose another Kind, or remove the condition.",
+				() -> service.create(documents.getId(), "Bad", rule, alice));
+	}
+
+	@Test
+	public void testOtherBuiltInPropertiesAreRefused() throws Exception {
+		for (String name : List.of("client", "matter", "docclass", "docsubclass", "emailmessageid")) {
+			String label = ProfileSchema.get().template().getAttribute(name).getLabel();
+			assertRefused(label + " can't be in a rule's conditions. Remove the condition.", () -> service
+					.create(documents.getId(), "Bad", rule(null, null, text(name, "x")), alice));
+		}
 	}
 
 	/** The form can change the Class and keep a condition only the old one offers */

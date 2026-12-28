@@ -749,6 +749,58 @@ public class AdminWorkspaceResourceTest extends ApiTestCase {
 		assertEquals(7, changed.json().path("rule").path("days").asInt());
 	}
 
+	/** The properties a rule can name (the built-in property conditions design, sections 5 and 8) */
+	@Test
+	public void testTheRuleProperties() throws Exception {
+		options();
+		property("Fee", PropertyKind.NUMBER, null, List.of("Letters"));
+		property("Status", PropertyKind.LIST, List.of("Open"), null);
+
+		ApiResponse answer = get("/api/v1/admin/search-folders/properties").webSession(web).send();
+
+		assertEquals(answer.toString(), 200, answer.status());
+		JsonNode properties = answer.json().path("properties");
+		List<String> ids = new ArrayList<>();
+		properties.forEach(property -> ids.add(property.path("id").textValue()));
+		assertEquals(List.of("p.author", "p.typist", "p.comments", "p.legacydocnum", "p.emailfrom", "p.emailto",
+				"p.emailcc", "p.emailsubject", "p.emailsent", "p.emailreceived", "p.fee", "p.status"), ids);
+		assertEquals("""
+				{"id":"p.author","label":"Author","type":"user","list":false,"builtIn":true,"emailsOnly":false}""",
+				properties.get(0).toString());
+		assertEquals("""
+				{"id":"p.emailsubject","label":"Subject","type":"string","list":false,"builtIn":true,"emailsOnly":true}""",
+				properties.get(7).toString());
+		assertEquals("""
+				{"id":"p.fee","label":"Fee","type":"decimal","list":false,"classes":["Letters"],\
+				"builtIn":false,"emailsOnly":false}""", properties.get(10).toString());
+		assertEquals("""
+				{"id":"p.status","label":"Status","type":"string","list":true,"builtIn":false,"emailsOnly":false}""",
+				properties.get(11).toString());
+	}
+
+	@Test
+	public void testARulesBuiltInConditions() throws Exception {
+		ApiResponse changed = changeMine(rule(null, false, "all", null, null).with("conditions", List.of(
+				condition("p.author").with("values", List.of("boss")),
+				condition("p.emailsubject").with("text", "Matter Intake:"),
+				condition("p.emailsent").with("from", "2026-03-01"))));
+
+		assertEquals(changed.toString(), 200, changed.status());
+		assertEquals("""
+				[{"property":"p.author","label":"Author","type":"user","list":false,"values":["boss"],\
+				"people":[{"username":"boss","displayName":"boss boss"}]},\
+				{"property":"p.emailsubject","label":"Subject","type":"string","list":false,"text":"Matter Intake:"},\
+				{"property":"p.emailsent","label":"Sent","type":"date","list":false,"from":"2026-03-01"}]""",
+				changed.json().path("rule").path("conditions").toString());
+	}
+
+	@Test
+	public void testAnEmailConditionWithDocumentsNotEmails() throws Exception {
+		assertFields(changeMine(rule(null, false, "documents", null, null).with("conditions",
+				List.of(condition("p.emailsubject").with("text", "Matter Intake:")))),
+				"rule.conditions[0].property:not-an-option");
+	}
+
 	@Test
 	public void testARuleWithoutConditionsInTheRequest() throws Exception {
 		property("Paid", PropertyKind.YES_NO, null, null);
@@ -955,7 +1007,7 @@ public class AdminWorkspaceResourceTest extends ApiTestCase {
 				post(one + "/move").json(new Body().with("folderId", workspace.getId())), get(one + "/properties"),
 				put(one + "/properties").json(new Body().with("values", Map.of())),
 				post(one + "/search-folders").json(new Body().with("name", "A").with("rule", rule)),
-				get("/api/v1/admin/search-folders/" + mine.getId()),
+				get("/api/v1/admin/search-folders/properties"), get("/api/v1/admin/search-folders/" + mine.getId()),
 				patch("/api/v1/admin/search-folders/" + mine.getId()).json(new Body().with("rule", rule))))
 			assertProblem(call.webSession(session).send(), 403, "admins-only");
 		assertProblem(get("/api/v1/admin/workspaces/" + workspace.getId() + "/tree").token(signInAdmin()).send(), 403,

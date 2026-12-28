@@ -195,6 +195,12 @@
   white-space: nowrap;
 }
 
+/* Beside the name of a built-in property only emails have */
+.emailsOnly {
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
 /* How many hold a value hidden, and the button that clears them */
 .hidden {
   display: flex;

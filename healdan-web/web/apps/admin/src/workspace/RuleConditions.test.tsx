@@ -9,11 +9,12 @@ import { describe, expect, it } from 'vitest'
 import { createQueryClient, createSignedOut, ServicesProvider } from '@healdan/shell'
 import { TYPING_DELAY_MS } from '../pickers/typing'
 import { expectNoAxeViolations } from '../test/axe'
-import { fakeApi, ruleColumns, userList, type Routes } from '../test/fakeApi'
+import { fakeApi, ruleBuiltIn, ruleColumns, userList, type Routes } from '../test/fakeApi'
 import { conditionOf, newCondition, type ConditionDraft, type RuleProperty } from './conditions'
 import { RuleConditions } from './RuleConditions'
 
 const offered: RuleProperty[] = ruleColumns.map((column) => (column.id === 'p.status' ? { ...column, options: ['Late', 'Open', 'Paid'] } : column))
+const everything: RuleProperty[] = [...ruleBuiltIn, ...offered]
 const users: Routes = { 'GET /v1/admin/users': ({ query }: { query?: Record<string, unknown> }) => userList(query) }
 
 /** The conditions as a form holds them, with what it would send of each: undefined for one that isn't right yet */
@@ -23,12 +24,14 @@ function open({
   docClass = '',
   classLabel = docClass,
   properties = offered,
-}: { start?: string[]; stored?: Partial<ConditionDraft>; docClass?: string; classLabel?: string; properties?: RuleProperty[] } = {}) {
+  kind = 'all',
+  offers = properties,
+}: { start?: string[]; stored?: Partial<ConditionDraft>; docClass?: string; classLabel?: string; properties?: RuleProperty[]; kind?: 'all' | 'documents' | 'emails'; offers?: RuleProperty[] } = {}) {
   let held: ConditionDraft[] = []
   function Form() {
     const [conditions, setConditions] = useState(() => properties.filter((one) => start.includes(one.id)).map((one) => ({ ...newCondition(one), ...stored })))
     held = conditions
-    return <RuleConditions conditions={conditions} docClass={docClass} classLabel={classLabel} offered={properties} refused={new Map()} onChange={setConditions} />
+    return <RuleConditions conditions={conditions} docClass={docClass} classLabel={classLabel} kind={kind} offered={offers} refused={new Map()} onChange={setConditions} />
   }
   const view = render(
     <ServicesProvider api={fakeApi(users)} signedOut={createSignedOut()}>
@@ -42,6 +45,7 @@ function open({
 
 const adder = () => screen.getByRole('combobox', { name: 'Add a Condition' }) as HTMLSelectElement
 const offers = () => [...adder().options].slice(1).map((option) => option.textContent)
+const groups = () => [...adder().querySelectorAll('optgroup')].map((group) => [group.label, ...[...group.children].map((option) => option.textContent)])
 const row = (label: string) => within(screen.getByRole('group', { name: `${label} Condition` }))
 const checked = (box: HTMLElement) => (box as HTMLInputElement).checked
 
@@ -50,7 +54,7 @@ describe('Add a Condition', () => {
     const { view } = open()
     expect(offers()).toEqual(['Status', 'Reference', 'Amount Due', 'Due', 'Paid', 'Approver'])
     expect(screen.getByText('A document has to meet every condition.', { exact: false })).toBeTruthy()
-    expect(screen.getByText(/the properties of every Class/)).toBeTruthy()
+    expect(screen.getByText(/Built-in properties can always be used\. With no Class chosen, custom ones have to be of every Class\.$/)).toBeTruthy()
     await userEvent.selectOptions(adder(), 'Reference')
     expect(offers()).toEqual(['Status', 'Amount Due', 'Due', 'Paid', 'Approver'])
     // The new condition's own field has the focus, and the list is ready for the next
@@ -59,7 +63,22 @@ describe('Add a Condition', () => {
     view.unmount()
     open({ docClass: 'Evidence' })
     expect(offers()).toEqual(['Status', 'Reference', 'Amount Due', 'Due', 'Paid', 'Approver', 'Exhibit No', 'Court'])
-    expect(screen.getByText(/those of Evidence/)).toBeTruthy()
+    expect(screen.getByText(/Built-in properties can always be used, and the custom ones of every Class and of Evidence\.$/)).toBeTruthy()
+  })
+
+  it("groups Healdan's own properties, an email's and the custom ones, and draws no empty group", async () => {
+    const { view } = open({ properties: everything })
+    const builtIn = ['Built In', 'Author', 'Typist', 'Comments', 'Legacy doc #']
+    const emails = ['Emails Only', 'From', 'To', 'CC', 'Subject', 'Sent', 'Received']
+    expect(groups()).toEqual([builtIn, emails, ['Custom', 'Status', 'Reference', 'Amount Due', 'Due', 'Paid', 'Approver']])
+    await expectNoAxeViolations(view.container)
+    view.unmount()
+    const documents = open({ properties: everything, kind: 'documents' })
+    expect(groups().map((group) => group[0])).toEqual(['Built In', 'Custom'])
+    documents.view.unmount()
+    // Whatever the Class, and with no custom property at all
+    open({ properties: ruleBuiltIn, kind: 'emails', docClass: 'Evidence', start: ruleBuiltIn.slice(0, 4).map((one) => one.id) })
+    expect(groups()).toEqual([emails])
   })
 
   it("puts the focus in a new Date's first part, and in a new Person's box", async () => {
@@ -71,7 +90,7 @@ describe('Add a Condition', () => {
   })
 
   it('takes ten at most, and says so', async () => {
-    const many: RuleProperty[] = Array.from({ length: 11 }, (_, i) => ({ id: `p.text${i}`, label: `Text ${i}`, type: 'string', list: false }))
+    const many: RuleProperty[] = Array.from({ length: 11 }, (_, i) => ({ id: `p.text${i}`, label: `Text ${i}`, type: 'string', list: false, builtIn: false, emailsOnly: false }))
     open({ properties: many, start: many.slice(0, 9).map((one) => one.id) })
     expect(adder().disabled).toBe(false)
     await userEvent.selectOptions(adder(), 'Text 9')
@@ -85,7 +104,7 @@ describe('Add a Condition', () => {
   it('is greyed once every property offered has a condition', () => {
     open({ properties: offered.slice(0, 1), start: ['p.status'] })
     expect(adder().disabled).toBe(true)
-    expect(screen.getByText('There are no more properties to choose from.')).toBeTruthy()
+    expect(screen.getByText("No other property applies to this Class and Kind. A custom property's Classes are set in Settings → Properties.")).toBeTruthy()
   })
 
   it('removes a condition, the focus going to the next one, then to Add a Condition', async () => {
@@ -135,6 +154,44 @@ describe("A condition's control", () => {
     await userEvent.click(row('Approver').getByRole('checkbox', { name: 'None' }))
     await userEvent.click(row('Approver').getByRole('button', { name: 'Remove Helen Ashcombe' }))
     expect(sent()).toEqual([{ property: 'p.approver', none: true }])
+  })
+
+  it("takes an Author by name and an email's Subject as text", async () => {
+    const { sent } = open({ properties: everything, start: ['p.author', 'p.emailsubject'] })
+    await userEvent.type(row('Author').getByRole('combobox', { name: 'Add a Person' }), 'hel')
+    await act(() => new Promise((resolve) => setTimeout(resolve, TYPING_DELAY_MS + 100)))
+    await userEvent.click(await screen.findByRole('option', { name: /Helen Ashcombe/ }))
+    await userEvent.type(row('Subject').getByRole('textbox', { name: 'Subject' }), 'Matter Intake:')
+    expect(sent()).toEqual([
+      { property: 'p.author', values: ['helen'] },
+      { property: 'p.emailsubject', text: 'Matter Intake:' },
+    ])
+  })
+
+  it('says only emails can meet a condition on what only they have, unless the Kind says it', () => {
+    const { view } = open({ properties: everything, start: ['p.author', 'p.emailsubject'] })
+    expect(row('Subject').getByText('Only emails can meet this condition.')).toBeTruthy()
+    expect(row('Author').queryByText('Only emails can meet this condition.')).toBeNull()
+    view.unmount()
+    open({ properties: everything, start: ['p.emailsubject'], kind: 'emails' })
+    expect(row('Subject').queryByText('Only emails can meet this condition.')).toBeNull()
+  })
+
+  it('says a property no rule can name has to go, whatever the Class', () => {
+    // Hidden in the profile since the rule was saved, so the server lists it for no rule
+    const { view } = open({ properties: everything, start: ['p.emailsubject'], offers: everything.filter((one) => one.id !== 'p.emailsubject') })
+    expect(row('Subject').getByText("Subject can't be used in a rule any more. Remove the condition.")).toBeTruthy()
+    expect(row('Subject').queryByText(/isn't a property of/)).toBeNull()
+    view.unmount()
+    open({ properties: everything, start: ['p.emailsubject'], offers: ruleBuiltIn.slice(0, 4), docClass: 'Evidence' })
+    expect(row('Subject').getByText("Subject can't be used in a rule any more. Remove the condition.")).toBeTruthy()
+  })
+
+  it("says when the rule's Kind leaves out what the property belongs to", () => {
+    open({ properties: everything, start: ['p.author', 'p.emailsubject'], kind: 'documents' })
+    expect(row('Subject').getByText('Subject is a property of emails only. Remove the condition, or choose another Kind.')).toBeTruthy()
+    expect(row('Subject').queryByText('Only emails can meet this condition.')).toBeNull()
+    expect(row('Author').queryByText(/is a property of emails only|isn't a property/)).toBeNull()
   })
 
   it('puts the focus back in the box after a pick, someone already there included', async () => {
@@ -270,7 +327,7 @@ describe("A condition's control", () => {
 
   it('calls the Class by its label', () => {
     open({ start: ['p.exhibit'], docClass: 'Pleadings', classLabel: 'Court Pleadings' })
-    expect(screen.getByText(/those of Court Pleadings\./)).toBeTruthy()
+    expect(screen.getByText(/ and of Court Pleadings\./)).toBeTruthy()
     expect(row('Exhibit No').getByText(/^Exhibit No isn't a property of Court Pleadings\./)).toBeTruthy()
   })
 

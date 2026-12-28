@@ -887,11 +887,83 @@ describe("A search folder's rule", () => {
       await waitFor(() => expect(sent()).toEqual([{ days: null, onlyMine: false, kind: 'all', docClass: 'Correspondence', docSubclass: null, conditions: [{ property: 'p.reference', text: 'north' }] }]))
     })
 
+    const author: A['SearchFolderCondition'] = { property: 'p.author', label: 'Author', type: 'user', list: false, none: true }
+    const subject: A['SearchFolderCondition'] = { property: 'p.emailsubject', label: 'Subject', type: 'string', list: false, text: 'Intake' }
+    const sentDate: A['SearchFolderCondition'] = { property: 'p.emailsent', label: 'Sent', type: 'date', list: false, from: '2026-03-01' }
+
+    it("asks before Documents, Not Emails drops an email's conditions: Cancel keeps the Kind, Change Kind drops them", async () => {
+      const { rule, save, sent, condition } = await openRule(ruleWith({ conditions: [author, subject, sentDate] }))
+      const kind = () => within(rule).getByRole('combobox', { name: 'Kind' }) as HTMLSelectElement
+      await userEvent.selectOptions(kind(), 'emails')
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+      expect(kind().value).toBe('emails')
+
+      await userEvent.selectOptions(kind(), 'documents')
+      let question = await screen.findByRole('alertdialog', { name: 'Change the Kind?' })
+      expect(within(question).getByText('Changing the Kind removes the conditions on Subject and Sent, which only emails have.')).toBeTruthy()
+      await userEvent.click(within(question).getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+      expect(kind().value).toBe('emails')
+      expect(condition('Subject')).toBeTruthy()
+
+      await userEvent.selectOptions(kind(), 'documents')
+      question = await screen.findByRole('alertdialog', { name: 'Change the Kind?' })
+      await userEvent.click(within(question).getByRole('button', { name: 'Change Kind' }))
+      await waitFor(() => expect(kind().value).toBe('documents'))
+      await userEvent.click(save)
+      await waitFor(() => expect(sent()).toEqual([{ days: null, onlyMine: false, kind: 'documents', docClass: null, docSubclass: null, conditions: [{ property: 'p.author', none: true }] }]))
+    })
+
+    it("names only the emails' conditions in the Kind's question, and keeps one the Class lacks for its own sentence", async () => {
+      const { rule, condition } = await openRule(ruleWith({ docClass: 'Pleadings', conditions: [exhibit, subject] }))
+      await userEvent.selectOptions(within(rule).getByRole('combobox', { name: 'Kind' }), 'documents')
+      const question = await screen.findByRole('alertdialog', { name: 'Change the Kind?' })
+      expect(within(question).getByText('Changing the Kind removes the conditions on Subject, which only emails have.')).toBeTruthy()
+      await userEvent.click(within(question).getByRole('button', { name: 'Change Kind' }))
+      await waitFor(() => expect(within(rule).queryByRole('group', { name: 'Subject Condition' })).toBeNull())
+      expect(within(condition('Exhibit No')).getByText(/^Exhibit No isn't a property of Pleadings\./)).toBeTruthy()
+    })
+
+    it('keeps the built-in conditions with any Class, and asks nothing', async () => {
+      const { rule, save, sent } = await openRule(ruleWith({ docClass: 'Evidence', conditions: [author, subject] }))
+      const docClass = within(rule).getByRole('combobox', { name: 'Class' }) as HTMLSelectElement
+      for (const next of ['Pleadings', '']) {
+        await userEvent.selectOptions(docClass, next)
+        expect(screen.queryByRole('alertdialog')).toBeNull()
+        expect(docClass.value).toBe(next)
+      }
+      await userEvent.click(save)
+      await waitFor(() => expect(sent()[0]?.conditions).toEqual([{ property: 'p.author', none: true }, { property: 'p.emailsubject', text: 'Intake' }]))
+    })
+
+    it('asks nothing about a condition no rule can name when the Class changes, and holds Save back', async () => {
+      // Subject is hidden in the profile since the rule was saved
+      const { rule, save, condition } = await openRule(ruleWith({ conditions: [subject] }), { 'GET /v1/admin/search-folders/properties': { properties: ruleColumns } })
+      await within(condition('Subject')).findByText("Subject can't be used in a rule any more. Remove the condition.")
+      const docClass = within(rule).getByRole('combobox', { name: 'Class' }) as HTMLSelectElement
+      await userEvent.selectOptions(docClass, 'Pleadings')
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+      expect(docClass.value).toBe('Pleadings')
+      expect(condition('Subject')).toBeTruthy()
+      expect(isDisabled(save)).toBe(true)
+    })
+
+    it('drops what the server said of a condition once the Kind changes', async () => {
+      const { ApiError } = await import('@healdan/api')
+      const fields = [{ field: 'rule.conditions[0].text', code: 'invalid', detail: 'No.' }]
+      const { rule, save, condition } = await openRule(ruleWith({ conditions: [reference] }), { [PATCH]: new ApiError(422, 'validation', 'No.', { code: 'validation', fields }) })
+      await userEvent.type(within(condition('Reference')).getByRole('textbox'), 'gate')
+      await userEvent.click(save)
+      expect(await within(condition('Reference')).findByRole('alert')).toBeTruthy()
+      await userEvent.selectOptions(within(rule).getByRole('combobox', { name: 'Kind' }), 'emails')
+      expect(within(rule).queryByRole('alert')).toBeNull()
+    })
+
     it('calls a Class by its label beside the conditions and in the question', async () => {
       const labelled = classOptions.map((one) => ({ ...one, label: `${one.label} Papers` }))
       const routes: Routes = { 'GET /v1/admin/folders/110/properties': folderProperties(110, { docclass: { options: labelled } }) }
       const { rule } = await openRule(ruleWith({ docClass: 'Evidence', conditions: [exhibit] }), routes, 'Evidence Papers')
-      expect(within(rule).getByText(/those of Evidence Papers\./)).toBeTruthy()
+      expect(within(rule).getByText(/ and of Evidence Papers\./)).toBeTruthy()
       await userEvent.selectOptions(within(rule).getByRole('combobox', { name: 'Class' }), 'Pleadings Papers')
       const question = await screen.findByRole('alertdialog', { name: 'Change the Class?' })
       expect(within(question).getByText("Changing the Class removes the conditions on Exhibit No, which Pleadings Papers doesn't have.")).toBeTruthy()
@@ -978,7 +1050,7 @@ describe("A search folder's rule", () => {
 
     it("keeps the rest of the form when the properties can't be read, with Try Again", async () => {
       let down = true
-      const { rule, save, sent } = await openRule(ruleWith({ conditions: [reference] }), { 'GET /v1/properties/columns': () => (down ? problem(500, 'server-error') : { columns: ruleColumns, limited: false }) })
+      const { rule, save, sent } = await openRule(ruleWith({ conditions: [reference] }), { 'GET /v1/admin/search-folders/properties': () => (down ? problem(500, 'server-error') : { properties: ruleColumns }) })
       const again = await within(rule).findByRole('button', { name: 'Try Again' })
       expect(within(rule).queryByRole('combobox', { name: 'Add a Condition' })).toBeNull()
       await userEvent.selectOptions(within(rule).getByRole('combobox', { name: 'Kind' }), 'emails')

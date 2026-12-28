@@ -13,7 +13,7 @@ import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.healdan.profile.PropertyColumn;
 
 /**
- * A filter on one custom property (the property filters design, section 4), in the one form its kind takes: ticks for a
+ * A filter on one property (the property filters design, section 4), in the one form its kind takes: ticks for a
  * List, a Person and a Yes or No, a text for a Text, a range for a Number and for a Date; or no value, alone, for these
  * three, which only a search folder's rule asks for. A value hidden from a document counts as none.
  *
@@ -24,7 +24,8 @@ import com.logicaldoc.healdan.profile.PropertyColumn;
  * @param text the text a value contains, ignoring case, without whitespace around it; null for none
  * @param min the least number, or null for no least
  * @param max the greatest number, or null for no greatest
- * @param from the first day, in UTC, as a list shows a date; null for no start
+ * @param from the first day, in UTC, as a list shows a date, or in the server's time zone for an email's Sent and
+ *        Received ({@link PropertySql}); null for no start
  * @param to the last day, included; null for no end
  */
 public record PropertyFilter(PropertyColumn property, Set<String> values, boolean none, String text, BigDecimal min,

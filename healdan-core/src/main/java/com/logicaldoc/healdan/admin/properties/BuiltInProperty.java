@@ -10,8 +10,9 @@ package com.logicaldoc.healdan.admin.properties;
  * @param label the name people see (Matter's follows the firm's word for a matter)
  * @param source the key of the sentence that says where its value comes from: one of this record's {@code SOURCE_}
  *        constants, which the Admin app's strings hold
+ * @param emailsOnly true for a property of emails only, which other documents never show
  */
-public record BuiltInProperty(String name, String label, String source) {
+public record BuiltInProperty(String name, String label, String source, boolean emailsOnly) {
 
 	/** Client and Matter: from the matter the document is filed in */
 	public static final String SOURCE_MATTER = "admin.properties.builtIn.source.matter";
