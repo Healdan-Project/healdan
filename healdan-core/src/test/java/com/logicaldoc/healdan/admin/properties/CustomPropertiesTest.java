@@ -851,6 +851,9 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		assertEquals(BuiltInProperty.SOURCE_LEGACY, sources.get(HealdanConstants.ATTR_LEGACYDOCNUM));
 		assertEquals(BuiltInProperty.SOURCE_EMAIL, sources.get(HealdanConstants.ATTR_EMAILMESSAGEID));
 		assertEquals(BuiltInProperty.SOURCE_EMAIL, sources.get(HealdanConstants.ATTR_EMAILSUBJECT));
+		assertEquals(
+				List.of("emailfrom", "emailto", "emailcc", "emailsubject", "emailsent", "emailreceived", "emailmessageid"),
+				builtIn.stream().filter(BuiltInProperty::emailsOnly).map(BuiltInProperty::name).toList());
 		Template template = ProfileSchema.get().template();
 		for (BuiltInProperty p : builtIn)
 			assertEquals(template.getAttribute(p.name()).getLabel(), p.label());

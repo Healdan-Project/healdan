@@ -5,6 +5,7 @@ package com.logicaldoc.healdan.profile;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
@@ -48,6 +49,15 @@ public class ProfileSchema {
 			HealdanConstants.ATTR_EMAILFROM, HealdanConstants.ATTR_EMAILTO, HealdanConstants.ATTR_EMAILCC,
 			HealdanConstants.ATTR_EMAILSUBJECT, HealdanConstants.ATTR_EMAILSENT, HealdanConstants.ATTR_EMAILRECEIVED,
 			HealdanConstants.ATTR_EMAILMESSAGEID);
+
+	/** Read from an email when it's filed, never typed in, and properties of emails only */
+	private static final Set<String> EMAIL_ONLY = Set.of(HealdanConstants.ATTR_EMAILFROM, HealdanConstants.ATTR_EMAILTO,
+			HealdanConstants.ATTR_EMAILCC, HealdanConstants.ATTR_EMAILSUBJECT, HealdanConstants.ATTR_EMAILSENT,
+			HealdanConstants.ATTR_EMAILRECEIVED, HealdanConstants.ATTR_EMAILMESSAGEID);
+
+	/** The dates that hold a moment, not a day */
+	private static final Set<String> MOMENTS = Set.of(HealdanConstants.ATTR_EMAILSENT,
+			HealdanConstants.ATTR_EMAILRECEIVED);
 
 	public static ProfileSchema get() {
 		return Context.get(ProfileSchema.class);
@@ -123,6 +133,32 @@ public class ProfileSchema {
 	 */
 	public boolean isBuiltIn(String name) {
 		return name != null && BUILT_IN.contains(name);
+	}
+
+	/**
+	 * @param name an attribute's name
+	 * @return true if it's a property of emails only (the built-in property conditions design, section 4): a value
+	 *         another document holds is kept but never shown, and meets no condition
+	 */
+	public static boolean isEmailOnly(String name) {
+		return name != null && EMAIL_ONLY.contains(name);
+	}
+
+	/**
+	 * @param name a date attribute's name
+	 * @return true if it holds a moment, an email's Sent or Received, whose day depends on the time zone; false for a
+	 *         date that is a day, kept as its midnight in UTC
+	 */
+	public static boolean isMoment(String name) {
+		return name != null && MOMENTS.contains(name);
+	}
+
+	/**
+	 * @param fileType a document's file type ({@code ld_type}), in any case; may be null
+	 * @return true if a document of it is an email, whatever its name or its Class
+	 */
+	public static boolean isEmail(String fileType) {
+		return fileType != null && HealdanConstants.EMAIL_EXTENSIONS.contains(fileType.toLowerCase(Locale.ROOT));
 	}
 
 	/**

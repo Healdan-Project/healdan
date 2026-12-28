@@ -423,6 +423,35 @@ public class ProfileViewTest extends AbstractHealdanTestCase {
 		assertEquals("INV-0042", field(ProfileView.get().forDocument(reload(copy)), INVOICE_NO).value());
 	}
 
+	/** The email properties belong to emails, by the file's type (built-in property conditions design, section 4) */
+	@Test
+	public void testAnEmailValueShowsOnAnEmailOnly() throws Exception {
+		Document letter = create(documents, "letter.txt", Map.of(HealdanConstants.ATTR_EMAILSUBJECT, "Lease"));
+
+		assertEmailValueHidden(letter);
+		// It's kept, and shows again once the file is an email, in any case
+		Document email = reload(letter);
+		assertEquals("Lease", email.getValue(HealdanConstants.ATTR_EMAILSUBJECT));
+		email.setType("MSG");
+		ProfileField shown = field(ProfileView.get().forDocument(email), HealdanConstants.ATTR_EMAILSUBJECT);
+		assertFalse(shown.hidden());
+		assertEquals("Lease", shown.value());
+		assertEquals(Source.LOCAL, shown.source());
+		// An email whose new version isn't one
+		email.setType("pdf");
+		assertHidden(field(ProfileView.get().forDocument(email), HealdanConstants.ATTR_EMAILSUBJECT));
+	}
+
+	@Test
+	public void testAnEmailValueIsHiddenWhateverIsLimited() throws Exception {
+		invoiceNumber();
+		Document invoice = create(documents, "invoice.txt",
+				Map.of(CLASS, "Invoice", INVOICE_NO, "INV-0042", HealdanConstants.ATTR_EMAILSUBJECT, "Lease"));
+
+		assertEmailValueHidden(invoice);
+		assertEquals("INV-0042", field(ProfileView.get().forDocument(reload(invoice)), INVOICE_NO).value());
+	}
+
 	@Test
 	public void testTheClassWhenBlankIsTheFoldersThenTheDefault() throws Exception {
 		Folder sub = fx.folder(documents, "Sub");
@@ -459,6 +488,14 @@ public class ProfileViewTest extends AbstractHealdanTestCase {
 		assertNull(field.inheritedFromName());
 		assertNull(field.overridesId());
 		assertNull(field.overridesName());
+	}
+
+	private static void assertEmailValueHidden(Document document) throws Exception {
+		ProfileField subject = field(ProfileView.get().forDocument(reload(document)),
+				HealdanConstants.ATTR_EMAILSUBJECT);
+		assertHidden(subject);
+		assertNull(subject.classes());
+		assertFalse(subject.editable());
 	}
 
 	/** @return the document's stored Invoice No, shown or not */
