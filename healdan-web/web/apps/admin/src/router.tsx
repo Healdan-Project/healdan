@@ -333,8 +333,9 @@ const routeTree = rootRoute.addChildren([
   settingsAboutRoute,
 ])
 
-// The parameters that can repeat, so they come as lists: the Audit Trail's kinds (?kind=document&kind=folder)
-const REPEATED = ['kind']
+// The parameters that can repeat, so they come as lists: the Audit Trail's kinds (?kind=document&kind=folder) and the Matters
+// list's Stores (?store=4&store=7)
+const REPEATED = ['kind', 'store']
 
 // The app lives under /admin (ADMIN_BASE), served by AdminAppServlet. Addresses carry plain strings, as the User app's do
 // (@healdan/shell's parseSearch), and those in REPEATED come as lists.

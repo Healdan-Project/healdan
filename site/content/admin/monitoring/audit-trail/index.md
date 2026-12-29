@@ -96,7 +96,14 @@ See [What Isn't Recorded](#what-isnt-recorded) for what the administration recor
 
 ## Filters
 
-The filters above the list all apply together:
+**Doc #, Name or Address**, above the list, takes a number or words. A number alone, or a number after `#`, as in
+`# 10388`, keeps the rows of the document with that doc #. Anything else keeps the rows whose file name, folder path,
+name of what a change was made to or address holds what you type, in any case, or whose person, as the row kept them,
+does: their username, and, in LogicalDOC's history, their name at the time. It isn't compared with a person's name
+now, which a **Person** finds, nor with what was typed at a failed sign-in for a username no account has. The list
+follows once you pause typing.
+
+The funnel beside it opens the rest of the filters (see [Filters](../../the-admin-app/#filters)):
 
 - **Kind** keeps the rows of the kinds you tick: **Sign-In**, **Document**, **Folder**, **User** and
   **Administration**. With none ticked, as it starts, every kind shows.
@@ -109,12 +116,6 @@ The filters above the list all apply together:
   keeps its rows (see [A Matter's Rows](#a-matters-rows)).
 - **From Date** and **To Date** keep the rows of those days, each day starting at midnight in your browser's time
   zone. A To Date before the From Date says so under it: "The To Date is before the From Date, so no row can match."
-- **Doc #, Name or Address:** a number alone, or a number after `#`, as in `# 10388`, keeps the rows of the document
-  with that doc #. Anything else keeps the rows whose file name, folder path, name of what a change was made to or
-  address holds what you type, in any case, or whose person, as the row kept them, does: their username, and, in
-  LogicalDOC's history, their name at the time. It isn't compared with a person's name now, which a **Person** finds,
-  nor with what was typed at a failed sign-in for a username no account has. The list follows once you pause typing.
-- **Clear Filters**, there while a filter is set, takes them all off.
 
 The page's address keeps the filters, so a reload or a copied link shows the same list. A link that names a person or
 a matter Healdan can't name any more shows them by number, as "Person 7", with the filter still set, so their rows

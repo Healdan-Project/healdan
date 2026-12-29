@@ -4,18 +4,20 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { ErrorPanel, idFrom, shownSort } from '@healdan/shell'
-import { Button, formatDateTime, Icon, PageHead, Table, type TableSort } from '@healdan/ui'
-import { matterHref, routes } from '../addresses'
+import { ErrorPanel, FiltersBeside, idFrom, shownSort, useFiltersBeside } from '@healdan/shell'
+import { Button, FilterChips, formatDateTime, formatList, Icon, PageHead, Table, TextField, type FilterChip, type TableSort } from '@healdan/ui'
+import { matterHref, routes, searchId } from '../addresses'
 import { matterColumns, matterRowOf } from '../matters/columns'
 import { MatterFilters } from '../matters/MatterFilters'
 import { NewMatterDialog } from '../matters/NewMatterDialog'
 import { isMatterSort, useMatterList, type MatterListQuery, type MatterSort, type SortOrder } from '../matters/useMatterList'
+import { ListTools } from '../lists/ListFilters'
 import { useChosen } from '../lists/useChosen'
 import { useListColumns } from '../lists/useListColumns'
 import { useWords } from '../lists/useWords'
+import { usePersonNamed } from '../pickers/named'
 import { typed } from '../pickers/typing'
-import { useClient } from '../queries'
+import { useClient, useStores } from '../queries'
 import { plural, t } from '../strings'
 import styles from '../matters/Matters.module.css'
 
@@ -25,7 +27,8 @@ type A = adminComponents['schemas']
 export interface MattersSearch {
   q?: string
   client?: number
-  store?: number
+  /** The Stores whose matters are kept (`?store=4&store=7`), each once; every Store without it */
+  store?: number[]
   owner?: number
   sort?: MatterSort
   order?: SortOrder
@@ -36,15 +39,14 @@ export interface MattersSearch {
  * router validates what it validated before too, as it builds the next address from it, so an id may come as a number.
  */
 export function mattersSearch(search: Record<string, unknown>): MattersSearch {
-  const id = (name: string) => {
-    const value = search[name]
-    return idFrom(typeof value === 'number' ? String(value) : typeof value === 'string' ? value : undefined)
-  }
+  const id = (name: string) => searchId(search[name])
   const q = typeof search.q === 'string' ? typed(search.q) : ''
+  const listed: unknown[] = Array.isArray(search.store) ? search.store : [search.store]
+  const stores = [...new Set(listed.map(searchId).filter((one) => one !== undefined))]
   return {
     q: q === '' ? undefined : q,
     client: id('client'),
-    store: id('store'),
+    store: stores.length === 0 ? undefined : stores,
     owner: id('owner'),
     sort: isMatterSort(search.sort) ? search.sort : undefined,
     order: search.order === 'asc' || search.order === 'desc' ? search.order : undefined,
@@ -53,8 +55,8 @@ export function mattersSearch(search: Record<string, unknown>): MattersSearch {
 
 /**
  * The Matters list, at /admin/matters (spec 8.3), the one place that lists every matter: each with its number, name,
- * client, Store, owner, template and figures, sorted by any column, filtered by the words typed, a client, a Store and an
- * owner, 100 rows at a time. The address keeps the order and the filters, by id, so Back from a matter's page comes back
+ * client, Store, owner, template and figures, sorted by any column, found by the words typed and filtered, in the Filters
+ * pane, by Stores, a client and an owner, 100 rows at a time. The address keeps the order and the filters, by id, so Back from a matter's page comes back
  * to the same list. Selecting a row opens the matter's page, and New Matter makes one, then opens its page.
  */
 export function MattersView({ search }: { search: MattersSearch }) {
@@ -79,8 +81,8 @@ export function MattersView({ search }: { search: MattersSearch }) {
 
   const words = useWords(search.q ?? '', (q) => change({ q: q === '' ? undefined : q }))
 
-  // The client and the owner the address filters by, by name: as picked here, else as a row names them, else (a client
-  // only) as the server does. Nothing names an owner the list has no row of, as the server has no person by id here.
+  // The client and the owner the address filters by, by name: as picked here, else as a row names them, else as the server
+  // does
   const [chosenClient, chooseClient] = useChosen<A['ClientBrief']>(search.client)
   const [chosenOwner, chooseOwner] = useChosen<A['PersonBrief']>(search.owner)
   const rowClient = search.client === undefined ? undefined : listing.matters.find((matter) => matter.client.id === search.client)?.client
@@ -88,12 +90,23 @@ export function MattersView({ search }: { search: MattersSearch }) {
   const asked = useClient(search.client, chosenClient === undefined && rowClient === undefined && !listing.isPending && !listing.isStale)
   const client =
     chosenClient !== undefined ? chosenClient : search.client === undefined ? null : (rowClient ?? (asked.data?.id === search.client ? asked.data : undefined) ?? null)
-  const owner =
-    chosenOwner !== undefined
-      ? chosenOwner
-      : search.owner === undefined
-        ? null
-        : (listing.matters.find((matter) => matter.owner?.id === search.owner)?.owner ?? null)
+  const rowOwner = search.owner === undefined ? undefined : listing.matters.find((matter) => matter.owner?.id === search.owner)?.owner
+  const namedOwner = usePersonNamed(search.owner, chosenOwner === undefined && !rowOwner && !listing.isPending && !listing.isStale)
+  const owner = chosenOwner !== undefined ? chosenOwner : (rowOwner ?? namedOwner)
+
+  const filters = useFiltersBeside()
+  const stores = useStores().data ?? []
+  const chips: FilterChip[] = []
+  if (search.store !== undefined)
+    chips.push({ id: 'store', name: t('admin.matters.store'), text: formatList(search.store.map((id) => stores.find((store) => store.id === id)?.name ?? String(id))) })
+  if (search.client !== undefined) chips.push({ id: 'client', name: t('admin.client.field'), text: client?.name ?? '…' })
+  if (search.owner !== undefined) chips.push({ id: 'owner', name: t('admin.matters.owner'), text: owner?.name ?? '…' })
+
+  function remove(ids: readonly string[]) {
+    if (ids.includes('client')) chooseClient(null)
+    if (ids.includes('owner')) chooseOwner(null)
+    change(Object.fromEntries(ids.map((id) => [id, undefined])))
+  }
 
   const rows = useMemo(() => listing.matters.map(matterRowOf), [listing.matters])
   const shown: TableSort = { column: sort ?? 'number', direction: order === 'desc' ? 'descending' : 'ascending' }
@@ -105,70 +118,66 @@ export function MattersView({ search }: { search: MattersSearch }) {
 
   const empty = listing.isPending ? t('common.loading') : <p className={styles.empty}>{t(filtered ? 'admin.matters.noneMatch' : 'admin.matters.none')}</p>
 
+  const controls = (
+    <MatterFilters
+      client={client}
+      onClientChange={(next) => {
+        chooseClient(next)
+        change({ client: next?.id })
+      }}
+      stores={stores}
+      storeIds={search.store ?? []}
+      onStoresChange={(ids) => change({ store: ids.length === 0 ? undefined : ids })}
+      owner={owner}
+      onOwnerChange={(next) => {
+        chooseOwner(next)
+        change({ owner: next?.id })
+      }}
+    />
+  )
+
   return (
-    <div className={styles.view}>
-      <PageHead
-        title={t('admin.matters.title')}
-        titleId={headingId}
-        count={!listing.isStale && listing.total !== undefined && plural('matters', listing.total)}
-        actions={
-          <Button variant="default" onPress={() => setAdding(true)}>
-            <Icon name="plus" size={14} /> {t('admin.matters.new')}
-          </Button>
-        }
-      />
-      {listing.figuresAt !== undefined && (
-        <p className={styles.figures}>{listing.figuresAt === null ? t('admin.matters.figuresPending') : t('admin.matters.figuresAt', { when: formatDateTime(listing.figuresAt) })}</p>
-      )}
-      <MatterFilters
-        text={words.text}
-        onTextChange={words.type}
-        client={client}
-        onClientChange={(next) => {
-          chooseClient(next)
-          change({ client: next?.id })
-        }}
-        storeId={search.store}
-        onStoreChange={(store) => change({ store })}
-        owner={owner}
-        onOwnerChange={(next) => {
-          chooseOwner(next)
-          change({ owner: next?.id })
-        }}
-        onClear={
-          filtered
-            ? () => {
-                words.clear()
-                chooseClient(null)
-                chooseOwner(null)
-                change({ q: undefined, client: undefined, store: undefined, owner: undefined })
-              }
-            : undefined
-        }
-      />
-      {listing.isError ? (
-        <ErrorPanel error={listing.error} onRetry={listing.refetch} />
-      ) : (
-        <Table
-          aria-labelledby={headingId}
-          columns={columns}
-          {...columnProps}
-          rows={rows}
-          selectionMode="none"
-          sort={shown}
-          onSort={sortBy}
-          onOpen={(key) => {
-            const id = idFrom(key)
-            if (id !== undefined) void navigate({ href: matterHref(id) })
-          }}
-          loadMore={listing.loadMore}
-          isLoadingMore={listing.isLoadingMore}
-          total={listing.total}
-          empty={empty}
-          busy={listing.isStale}
+    <FiltersBeside filters={filters} controls={controls}>
+      <div className={styles.view}>
+        <PageHead
+          title={t('admin.matters.title')}
+          titleId={headingId}
+          count={!listing.isStale && listing.total !== undefined && plural('matters', listing.total)}
+          actions={
+            <Button variant="default" onPress={() => setAdding(true)}>
+              <Icon name="plus" size={14} /> {t('admin.matters.new')}
+            </Button>
+          }
         />
-      )}
-      {adding && <NewMatterDialog onClose={() => setAdding(false)} />}
-    </div>
+        {listing.figuresAt !== undefined && (
+          <p className={styles.figures}>{listing.figuresAt === null ? t('admin.matters.figuresPending') : t('admin.matters.figuresAt', { when: formatDateTime(listing.figuresAt) })}</p>
+        )}
+        <ListTools find={<TextField label={t('admin.matters.text')} value={words.text} onChange={words.type} />} filters={filters} active={chips.length} />
+        <FilterChips chips={chips} onRemove={(id) => remove([id])} onClear={() => remove(['store', 'client', 'owner'])} onEmpty={filters.focusButton} />
+        {listing.isError ? (
+          <ErrorPanel error={listing.error} onRetry={listing.refetch} />
+        ) : (
+          <Table
+            aria-labelledby={headingId}
+            columns={columns}
+            {...columnProps}
+            rows={rows}
+            selectionMode="none"
+            sort={shown}
+            onSort={sortBy}
+            onOpen={(key) => {
+              const id = idFrom(key)
+              if (id !== undefined) void navigate({ href: matterHref(id) })
+            }}
+            loadMore={listing.loadMore}
+            isLoadingMore={listing.isLoadingMore}
+            total={listing.total}
+            empty={empty}
+            busy={listing.isStale}
+          />
+        )}
+        {adding && <NewMatterDialog onClose={() => setAdding(false)} />}
+      </div>
+    </FiltersBeside>
   )
 }

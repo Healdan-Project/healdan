@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useNavigate } from '@tanstack/react-router'
-import { useCallback, useEffect, useId, useMemo, useRef } from 'react'
+import { useEffect, useId, useMemo, useRef } from 'react'
 import type { adminComponents, adminPaths } from '@healdan/api'
-import { ErrorPanel, idFrom } from '@healdan/shell'
-import { Button, CheckField, PageHead, SelectField, Table, TextField, ToggleButtons } from '@healdan/ui'
+import { ErrorPanel, FiltersBeside, idFrom, useFiltersBeside } from '@healdan/shell'
+import { CheckField, FilterChips, FiltersGroup, PageHead, RadioChoices, Table, TextField, ToggleButtons, type FilterChip } from '@healdan/ui'
 import { routes, searchId } from '../addresses'
 import { focusLost, useFocusWhenGone } from '../focus'
 import { useListWidths } from '../lists/useListColumns'
+import { ListTools } from '../lists/ListFilters'
 import { useWords } from '../lists/useWords'
 import { errorColumns, errorRowOf } from '../monitoring/errorColumns'
 import { ErrorDetails } from '../monitoring/ErrorDetails'
@@ -63,7 +64,7 @@ const DEFAULT_WINDOW: ErrorWindow = '24h'
 /**
  * Errors, at /admin/errors (spec 8.8; the owner's A, grouped and kept): one row for each kind of fault the server logged,
  * the one last seen first, with What Happened, Area, Times, First Seen and Last Seen, for the last hour, 24 hours, 7 days
- * or 30 days, filtered by the words typed, an area and Unresolved, 100 rows at a time. The address keeps the window, the
+ * or 30 days, found by the words typed and filtered, in the Filters pane, by an area and Unresolved, 100 rows at a time. The address keeps the window, the
  * filters and the open fault, so a reload or a link opens the same. Selecting a row opens its details in a region below
  * the list (ErrorDetails), as the rows keep their height; Enter there takes the focus into it. The list, the open fault and
  * the left pane's counts are asked again every 30 seconds while the page is visible (issue #336). While a new read fails, the
@@ -93,12 +94,6 @@ export function ErrorsView({ search }: { search: ErrorsSearch }) {
 
   const words = useWords(search.q ?? '', (q) => change({ q: q === '' ? undefined : q }))
 
-  // Clear Filters goes once nothing is filtered, so the focus it had goes to the words
-  const wordsInput = useRef<HTMLInputElement | null>(null)
-  const wordsBox = useCallback((element: HTMLDivElement | null) => {
-    wordsInput.current = element?.querySelector('input') ?? null
-  }, [])
-  useFocusWhenGone(!filtered, wordsInput)
   // A fault shown, then found gone, takes the details' buttons with it, so the focus they had goes to the details, which say
   // so; one the address names that's gone from the start takes no focus
   useFocusWhenGone(search.id !== undefined && isGone(detail.error) && detail.data !== undefined, region)
@@ -145,91 +140,95 @@ export function ErrorsView({ search }: { search: ErrorsSearch }) {
   const total = listing.total
   const errors = listing.errors
 
-  return (
-    <div className={listStyles.view}>
-      <PageHead
-        title={t('admin.errors.title')}
-        titleId={headingId}
-        count={!listing.isStale && total !== undefined && total > 0 && errors !== undefined && t('admin.errors.count', { errors: plural('admin.errors.errors', errors), kinds: plural('admin.errors.kinds', total) })}
-        actions={
-          <ToggleButtons
-            label={t('admin.errors.window')}
-            choices={errorWindows.map((one) => ({ value: one, label: t(`admin.errors.window.${one}`) }))}
-            value={span}
-            onChange={(value) => {
-              const next = errorWindows.find((one) => one === value)
-              if (next !== undefined) change({ window: next === DEFAULT_WINDOW ? undefined : next })
-            }}
-          />
-        }
-      />
-      <StaleNote
-        failed={stale}
-        onRetry={() => {
-          listing.refetch()
-          if (search.id !== undefined) void detail.refetch()
-        }}
-      />
-      <div role="group" aria-label={t('admin.errors.filters')} className={listStyles.filters}>
-        <div ref={wordsBox} className={`${listStyles.filter} ${listStyles.words}`}>
-          <TextField label={t('admin.errors.text')} value={words.text} onChange={words.type} />
-        </div>
-        <div className={listStyles.filter}>
-          <SelectField
-            label={t('admin.errors.area')}
-            value={search.area ?? ''}
-            onChange={(value) => change({ area: errorAreas.find((one) => one === value) })}
-            options={errorAreas.map((area) => ({ value: area, label: areaWords(area) }))}
-            empty={t('admin.errors.allAreas')}
-          />
-        </div>
+  const filters = useFiltersBeside()
+  const chips: FilterChip[] = []
+  if (search.area !== undefined) chips.push({ id: 'area', name: t('admin.errors.area'), text: areaWords(search.area) })
+  if (search.unresolved === true) chips.push({ id: 'unresolved', name: t('admin.errors.unresolved') })
+  const controls = (
+    <>
+      <FiltersGroup>
         <CheckField label={t('admin.errors.unresolved')} checked={search.unresolved === true} onChange={(checked) => change({ unresolved: checked ? true : undefined })} />
-        {filtered && (
-          <Button
-            onPress={() => {
-              words.clear()
-              change({ q: undefined, area: undefined, unresolved: undefined })
+      </FiltersGroup>
+      <FiltersGroup>
+        <RadioChoices
+          label={t('admin.errors.area')}
+          choices={[{ value: '', label: t('admin.errors.allAreas') }, ...errorAreas.map((area) => ({ value: area, label: areaWords(area) }))]}
+          value={search.area ?? ''}
+          onChange={(value) => change({ area: errorAreas.find((one) => one === value) })}
+        />
+      </FiltersGroup>
+    </>
+  )
+
+  return (
+    <FiltersBeside filters={filters} controls={controls}>
+      <div className={listStyles.view}>
+        <PageHead
+          title={t('admin.errors.title')}
+          titleId={headingId}
+          count={!listing.isStale && total !== undefined && total > 0 && errors !== undefined && t('admin.errors.count', { errors: plural('admin.errors.errors', errors), kinds: plural('admin.errors.kinds', total) })}
+          actions={
+            <ToggleButtons
+              label={t('admin.errors.window')}
+              choices={errorWindows.map((one) => ({ value: one, label: t(`admin.errors.window.${one}`) }))}
+              value={span}
+              onChange={(value) => {
+                const next = errorWindows.find((one) => one === value)
+                if (next !== undefined) change({ window: next === DEFAULT_WINDOW ? undefined : next })
+              }}
+            />
+          }
+        />
+        <StaleNote
+          failed={stale}
+          onRetry={() => {
+            listing.refetch()
+            if (search.id !== undefined) void detail.refetch()
+          }}
+        />
+        <ListTools find={<TextField label={t('admin.errors.text')} value={words.text} onChange={words.type} />} filters={filters} active={chips.length} />
+        <FilterChips
+          chips={chips}
+          onRemove={(id) => change({ [id]: undefined })}
+          onClear={() => change({ area: undefined, unresolved: undefined })}
+          onEmpty={filters.focusButton}
+        />
+        <div ref={list} className={styles.list}>
+          {listing.isError && !kept ? (
+            <ErrorPanel error={listing.error} onRetry={listing.refetch} />
+          ) : (
+            <Table
+              aria-labelledby={headingId}
+              columns={columns}
+              {...widths}
+              rows={rows}
+              selectionMode="single"
+              selection={open}
+              onSelectionChange={(keys) => {
+                const [key] = [...keys]
+                if (key === undefined) change({ id: undefined })
+                else openFault(key, false)
+              }}
+              onOpen={(key) => openFault(key, true)}
+              loadMore={listing.loadMore}
+              isLoadingMore={listing.isLoadingMore}
+              total={listing.total}
+              empty={empty}
+              busy={listing.isStale}
+            />
+          )}
+        </div>
+        {search.id !== undefined && (
+          <ErrorDetails
+            query={detail}
+            onClose={() => {
+              closed.current = search.id
+              change({ id: undefined })
             }}
-          >
-            {t('admin.errors.clear')}
-          </Button>
-        )}
-      </div>
-      <div ref={list} className={styles.list}>
-        {listing.isError && !kept ? (
-          <ErrorPanel error={listing.error} onRetry={listing.refetch} />
-        ) : (
-          <Table
-            aria-labelledby={headingId}
-            columns={columns}
-            {...widths}
-            rows={rows}
-            selectionMode="single"
-            selection={open}
-            onSelectionChange={(keys) => {
-              const [key] = [...keys]
-              if (key === undefined) change({ id: undefined })
-              else openFault(key, false)
-            }}
-            onOpen={(key) => openFault(key, true)}
-            loadMore={listing.loadMore}
-            isLoadingMore={listing.isLoadingMore}
-            total={listing.total}
-            empty={empty}
-            busy={listing.isStale}
+            regionRef={region}
           />
         )}
       </div>
-      {search.id !== undefined && (
-        <ErrorDetails
-          query={detail}
-          onClose={() => {
-            closed.current = search.id
-            change({ id: undefined })
-          }}
-          regionRef={region}
-        />
-      )}
-    </div>
+    </FiltersBeside>
   )
 }

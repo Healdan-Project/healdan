@@ -5,7 +5,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useState, type ReactNode } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom } from '@healdan/shell'
-import { Button, formatCount, formatDateTime, formatSize, Icon, PageHead, Tabs } from '@healdan/ui'
+import { Button, formatCount, formatDateTime, formatSize, Icon, PageHead, SectionHeading, Tabs } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { reindexHref, routes, userAppFolderHref } from '../addresses'
 import { Fact } from '../facts/Fact'
@@ -161,7 +161,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId()
   return (
     <section aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
+      <SectionHeading id={id}>{title}</SectionHeading>
       {children}
     </section>
   )

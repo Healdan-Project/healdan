@@ -5,10 +5,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, Dialog, DialogButtons, formatCount, TextField, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, formatCount, Note, TextField, toast, typedNumber } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { t } from '../strings'
-import { fieldSentences, typedNumber } from './checks'
+import { fieldSentences } from './checks'
 import { settingsKeys } from './queries'
 import formStyles from '../forms/Form.module.css'
 
@@ -77,7 +77,7 @@ export function RaiseNumberDialog({ current, onClose }: RaiseNumberDialogProps) 
             if (ready && !busy) void raise()
           }}
         >
-          <p className={formStyles.note}>{t('admin.raiseNumber.now', { number: formatCount(current) })}</p>
+          <Note>{t('admin.raiseNumber.now', { number: formatCount(current) })}</Note>
           <TextField
             label={t('admin.raiseNumber.to')}
             autoFocus
@@ -90,7 +90,7 @@ export function RaiseNumberDialog({ current, onClose }: RaiseNumberDialogProps) 
               setFailure(undefined)
             }}
           />
-          <p className={formStyles.note}>{t('admin.raiseNumber.what')}</p>
+          <Note>{t('admin.raiseNumber.what')}</Note>
           <Refusal failure={refusal} />
           <DialogButtons>
             <Button onPress={close} isDisabled={busy}>

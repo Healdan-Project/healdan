@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState, type RefObject } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, Dialog, DialogButtons, Icon, Notice, PlainTable, TableBox, toast, VisuallyHidden } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, Icon, Note, Notice, PlainTable, TableBox, toast, VisuallyHidden } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { useFocusWhenGone } from '../focus'
 import { Refusal } from '../forms/Refusal'
@@ -46,12 +46,12 @@ export function ImpersonatorsPanel({ person, heading }: { person: A['User']; hea
 
   if (provider !== undefined) return <p className={styles.line}>{t('admin.impersonators.provider', { provider: provider.label })}</p>
   if (asked.data === undefined) {
-    return asked.isError ? <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} /> : <p className={styles.note}>{t('common.loading')}</p>
+    return asked.isError ? <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} /> : <Note>{t('common.loading')}</Note>
   }
   const people = asked.data
   return (
     <>
-      <p className={styles.note}>{t('admin.impersonators.about', { name: person.name })}</p>
+      <Note>{t('admin.impersonators.about', { name: person.name })}</Note>
       <StaleNote failed={asked.isError} onRetry={() => void asked.refetch()} />
       {people.length === 0 ? (
         <p className={styles.line}>{t('admin.impersonators.none', { name: person.name })}</p>
@@ -161,7 +161,7 @@ function AddImpersonatorDialog({ person, people, onClose }: { person: A['User'];
                   setFailure(undefined)
                 }}
               />
-              <p className={formStyles.note}>{t('admin.impersonators.addLine', { person: person.name })}</p>
+              <Note>{t('admin.impersonators.addLine', { person: person.name })}</Note>
             </div>
             {person.admin && (
               <Notice tone="caution" icon>

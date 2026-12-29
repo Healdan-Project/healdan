@@ -232,3 +232,76 @@
   padding-top: var(--hd-space-4);
   border-top: 1px solid var(--hd-line);
 }
+
+/* The chooser on a page (`layout="page"`): its two lists side by side, one above the other where there's no room for both,
+   each at its full height, as the page is what scrolls */
+.page .columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: var(--hd-space-5) var(--hd-space-6);
+  align-items: start;
+  max-height: none;
+  overflow: visible;
+}
+
+/* The legends in the page's own case, as they are headings of what stands beside them */
+.page .legend {
+  padding: 0;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.page .group {
+  margin-top: var(--hd-space-4);
+  padding: 0;
+}
+
+.page .row {
+  min-height: 32px;
+  border-bottom: 1px solid var(--hd-line);
+  border-radius: 0;
+}
+
+/* Every shown column that drags says so, not only the one under the pointer */
+.page .row[draggable='true'] .grip {
+  visibility: visible;
+}
+
+/* Title has a lock where the others have a grip, and an available column its + there, so neither has a grip */
+.page .grip:empty {
+  display: none;
+}
+
+.page .row[draggable='true'] .grip {
+  width: 30px;
+}
+
+/* A shown column's × is at its row's end, after Move Up and Move Down */
+.page .row[draggable='true'] .tick {
+  order: 1;
+}
+
+.page .tick {
+  padding: 0 3px;
+}
+
+/* The tick box drawn as a button that says what pressing it does */
+.page .tick .box,
+.page .tick[data-selected] .box,
+.page .tick[data-readonly] .box {
+  width: 24px;
+  height: 24px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--hd-text-secondary);
+}
+
+.page .row:hover .tick:not([data-readonly]) .box,
+.page .row[data-chosen] .tick .box {
+  color: var(--hd-text);
+}
+
+.page .tick:not([data-readonly]):hover .box {
+  border-color: var(--hd-field-line);
+  background: var(--hd-field);
+}

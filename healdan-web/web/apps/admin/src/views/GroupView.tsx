@@ -6,7 +6,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useState, type ReactNode } from 'react'
 import { ApiError, apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, formatCount, Icon, type IconName, PageHead, toast } from '@healdan/ui'
+import { Button, formatCount, Icon, Note, PageHead, Tag, toast, type IconName } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { groupIdFrom, routes } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
@@ -113,7 +113,7 @@ function Group({ group, stale, onRetry }: { group: A['GroupDetail']; stale: bool
           </>
         }
       >
-        {group.fixed && <span className={styles.tag}>{t('admin.groups.fixed')}</span>}
+        {group.fixed && <Tag>{t('admin.groups.fixed')}</Tag>}
       </PageHead>
       <StaleNote failed={stale} onRetry={onRetry} />
       {refused.length > 0 && (
@@ -128,10 +128,10 @@ function Group({ group, stale, onRetry }: { group: A['GroupDetail']; stale: bool
         {mapped && <Fact term="admin.group.mappedBy">{mappersOf(group)}</Fact>}
       </dl>
       <div className={groupStyles.notes}>
-        {group.admin && <p className={styles.note}>{t('admin.group.adminNote')}</p>}
-        {isEveryone(group) && <p className={styles.note}>{t('admin.group.everyoneNote')}</p>}
-        {isGuest(group) && <p className={styles.note}>{t('admin.group.guestNote')}</p>}
-        {mapped && <p className={styles.note}>{plural('admin.group.mappedNote', group.mappedBy.length, { providers: mappersOf(group), name: group.name })}</p>}
+        {group.admin && <Note>{t('admin.group.adminNote')}</Note>}
+        {isEveryone(group) && <Note>{t('admin.group.everyoneNote')}</Note>}
+        {isGuest(group) && <Note>{t('admin.group.guestNote')}</Note>}
+        {mapped && <Note>{plural('admin.group.mappedNote', group.mappedBy.length, { providers: mappersOf(group), name: group.name })}</Note>}
       </div>
       <div className={groupStyles.members}>
         <MembersPanel group={group} />

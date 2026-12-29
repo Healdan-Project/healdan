@@ -6,7 +6,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ApiError, apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, fieldErrors, useApi } from '@healdan/shell'
-import { Button, formatDateTime, Icon, type IconName, PageHead, StatusDot, Tabs, toast } from '@healdan/ui'
+import { Button, formatDateTime, Icon, Note, PageHead, StatusDot, Tabs, toast, type IconName } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { providerIdFrom, routes } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
@@ -70,7 +70,7 @@ function StoredProvider({ id, tab }: { id: string; tab: ProviderTab }) {
   const asked = useProvider(id)
   if (asked.isError && asked.error instanceof ApiError && asked.error.status === 404) return <ProviderNotFound />
   if (asked.data === undefined) {
-    return <div className={styles.page}>{asked.isError ? <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} /> : <p className={styles.note}>{t('common.loading')}</p>}</div>
+    return <div className={styles.page}>{asked.isError ? <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} /> : <Note>{t('common.loading')}</Note>}</div>
   }
   // By its id, so another provider's page, by Back or Forward too, starts afresh: no change or answer carried over
   return <Provider key={`${id}:stored`} provider={asked.data} tab={tab} isNew={false} stale={asked.isError} onRetry={() => void asked.refetch()} />
@@ -91,7 +91,7 @@ function NewProvider({ id, preset, tab }: { id: string; preset: A['SignInPreset'
   if (asked.data === undefined) {
     return (
       <div className={styles.page}>
-        <p className={styles.note}>{t('common.loading')}</p>
+        <Note>{t('common.loading')}</Note>
       </div>
     )
   }

@@ -145,16 +145,6 @@
   margin-bottom: var(--hd-space-3);
 }
 
-/* As the left pane's headings */
-.partTitle {
-  margin: 0;
-  color: var(--hd-text-secondary);
-  font-size: 11px;
-  font-weight: var(--hd-weight-bold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .partHead .partTitle {
   margin: 0;
 }
@@ -292,8 +282,6 @@
 
 .cardTitle {
   margin: 0 0 var(--hd-space-3);
-  font-size: var(--hd-font-size);
-  font-weight: var(--hd-weight-bold);
 }
 
 .stores,

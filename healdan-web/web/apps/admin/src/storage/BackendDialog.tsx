@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { fieldErrors, useApi } from '@healdan/shell'
-import { Button, CheckField, Dialog, DialogButtons, RadioChoices, TextField, toast } from '@healdan/ui'
+import { Button, CheckField, Dialog, DialogButtons, Note, RadioChoices, TextField, toast } from '@healdan/ui'
 import { Problems } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
 import { plural, t } from '../strings'
@@ -82,7 +82,7 @@ function Fixed({ label, value, why }: { label: string; value: string; why?: stri
       <dt>{label}</dt>
       <dd>
         <span>{value}</span>
-        {why !== undefined && <span className={styles.note}>{why}</span>}
+        {why !== undefined && <Note as="span">{why}</Note>}
       </dd>
     </dl>
   )

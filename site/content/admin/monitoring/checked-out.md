@@ -29,6 +29,8 @@ from Word, so an old date means nothing has been saved for that long.
 
 ## Filters
 
+The funnel at the right of the title's line opens the filters (see [Filters](../../the-admin-app/#filters)):
+
 - **Person:** type part of a name or username, and choose the person. Anyone the Users list lists is offered, those
   who have left too.
 - **Matter:** type part of a matter's number, its name or its client's name, and choose the matter. The field takes
@@ -36,7 +38,7 @@ from Word, so an old date means nothing has been saved for that long.
 - **Older Than:** **7 Days**, **30 Days** or **90 Days** keeps the check-outs older than that; **Any Age** keeps them
   all.
 
-**Clear Filters** takes them all off. The page's address keeps the filters and the order, so a link to it, or Back from
+The page's address keeps the filters and the order, so a link to it, or Back from
 a person's page, opens the same list. With nothing checked out the list says "Nothing is checked out.", and with
 nothing matching the filters, "No check-out matches these filters."
 

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { createContext, useContext, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
-import { useNarrow } from '@healdan/shell'
+import { createContext, useContext, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useNarrow, useWindowWidth } from '@healdan/shell'
 import { Splitter } from '@healdan/ui'
 import { forget, keepNumber, readNumber } from '../preferences'
 import { layoutFor, type Chosen, type PaneLayout, type PaneName } from './paneLayout'
@@ -34,19 +34,6 @@ function remembered(): Chosen {
     if (width !== undefined) chosen[name] = width
   }
   return chosen
-}
-
-function subscribe(onChange: () => void): () => void {
-  window.addEventListener('resize', onChange)
-  return () => window.removeEventListener('resize', onChange)
-}
-
-/**
- * The width the page is laid out in, as it changes: the layout viewport's, which the frame's grid has. Not innerWidth, which
- * mobile Safari gives as the visual viewport's, smaller while the page is pinch-zoomed.
- */
-function useWindowWidth(): number {
-  return useSyncExternalStore(subscribe, () => document.documentElement.clientWidth, () => 1280)
 }
 
 const NOT_RESIZABLE: PaneWidths = {

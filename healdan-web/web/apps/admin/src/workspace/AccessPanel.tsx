@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { apiPath, type adminComponents, type components } from '@healdan/api'
 import { AccessRows, AddPersonOrGroup, ErrorPanel, grantOf, sameGrants, sortGrants, takenBy, useApi, type Grant, type PageOf, type Search } from '@healdan/shell'
-import { Button, Icon, toast } from '@healdan/ui'
+import { Button, Icon, Note, SectionHeading, toast } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { plural, t } from '../strings'
 import { useEditState } from './edits'
@@ -49,17 +49,17 @@ export function AccessPanel(props: AccessPanelProps) {
     <section aria-labelledby={headingId} className={styles.section}>
       {asked.isError ? (
         <>
-          <h3 id={headingId} className={styles.sectionTitle}>
+          <SectionHeading level={3} look="panel" id={headingId} className={styles.sectionTitle}>
             {t('admin.access.title')}
-          </h3>
+          </SectionHeading>
           <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} />
         </>
       ) : asked.data === undefined ? (
         <>
-          <h3 id={headingId} className={styles.sectionTitle}>
+          <SectionHeading level={3} look="panel" id={headingId} className={styles.sectionTitle}>
             {t('admin.access.title')}
-          </h3>
-          <p className={styles.note}>{t('common.loading')}</p>
+          </SectionHeading>
+          <Note>{t('common.loading')}</Note>
         </>
       ) : (
         <AccessEditor {...props} access={asked.data} headingId={headingId} />
@@ -156,9 +156,9 @@ function AccessEditor({ node, root, parent, kind, warnings, access, headingId }:
   return (
     <>
       <div className={styles.sectionHead}>
-        <h3 id={headingId} className={styles.sectionTitle}>
+        <SectionHeading level={3} look="panel" id={headingId} className={styles.sectionTitle}>
           {t('admin.access.title')}
-        </h3>
+        </SectionHeading>
         {editable && (
           <Button ref={addButton} isDisabled={busy} onPress={() => setAsking('add')}>
             <span className={styles.withIcon}>
@@ -187,7 +187,7 @@ function AccessEditor({ node, root, parent, kind, warnings, access, headingId }:
           onRemove={remove}
           afterLastRemoved={() => addButton.current?.focus()}
         />
-        {rows.length === 0 && <p className={styles.note}>{t('admin.access.none')}</p>}
+        {rows.length === 0 && <Note>{t('admin.access.none')}</Note>}
         {empty && <p className={styles.problem}>{t('admin.access.empty', { name: empty.name })}</p>}
         {every && <EveryPermission rows={rows} editable={editable} locked={locked} onChange={setPermissions} />}
       </fieldset>
@@ -227,9 +227,9 @@ function AccessEditor({ node, root, parent, kind, warnings, access, headingId }:
         )}
       </div>
       <Refusal failure={failure} />
-      {access.canApplyToSubfolders && dirty && <p className={styles.note}>{t('admin.access.applySaveFirst')}</p>}
-      {ownerStays && editable && <p className={styles.note}>{t('admin.access.ownerStays')}</p>}
-      {kind === 'matter' && editable && <p className={styles.note}>{t('access.narrows')}</p>}
+      {access.canApplyToSubfolders && dirty && <Note>{t('admin.access.applySaveFirst')}</Note>}
+      {ownerStays && editable && <Note>{t('admin.access.ownerStays')}</Note>}
+      {kind === 'matter' && editable && <Note>{t('access.narrows')}</Note>}
       {warnings.length > 0 && (
         <div role="note" className={styles.warning}>
           <Icon name="alertTriangle" />

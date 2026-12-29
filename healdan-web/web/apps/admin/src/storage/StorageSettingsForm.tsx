@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { fieldErrors, useApi } from '@healdan/shell'
-import { Button, formatCount, TextField, toast } from '@healdan/ui'
+import { Button, formatCount, SectionHeading, TextField, toast } from '@healdan/ui'
 import { t } from '../strings'
 import type { AdminStringKey } from '../strings/en-US'
 import { useRefusalFor } from '../strings/refusals'
@@ -76,7 +76,7 @@ export function StorageSettingsForm({ settings }: { settings: A['StorageSettings
 
   return (
     <section aria-labelledby={headingId} className={styles.section}>
-      <h2 id={headingId}>{t('admin.storageSettings.title')}</h2>
+      <SectionHeading id={headingId}>{t('admin.storageSettings.title')}</SectionHeading>
       <form
         onSubmit={(event) => {
           event.preventDefault()

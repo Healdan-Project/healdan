@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { appliesTo, useApi } from '@healdan/shell'
-import { Button, CheckGroup, Dialog, DialogButtons, Icon, IconButton, Notice, RadioChoices, SelectField, TextField, toast } from '@healdan/ui'
+import { Button, CheckGroup, Dialog, DialogButtons, Icon, IconButton, Note, Notice, RadioChoices, SelectField, TextField, toast } from '@healdan/ui'
 import { Problems } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
 import { fieldSentences } from '../settings/checks'
@@ -195,7 +195,7 @@ export function PropertyDialog({ property, classes, onClose, onRemove }: Propert
                 error={labelProblem}
               />
               {editing ? (
-                <p className={formStyles.note}>{t('admin.settings.properties.property.kindFixed', { kind: kindLabel(property.kind) })}</p>
+                <Note>{t('admin.settings.properties.property.kindFixed', { kind: kindLabel(property.kind) })}</Note>
               ) : (
                 <SelectField
                   label={t('admin.settings.properties.custom.kind')}
@@ -212,7 +212,7 @@ export function PropertyDialog({ property, classes, onClose, onRemove }: Propert
               {list && (
                 <fieldset className={styles.choiceSet}>
                   <legend className={styles.legend}>{t('admin.settings.properties.custom.choices')}</legend>
-                  <p className={formStyles.note}>{t('admin.settings.properties.property.choicesNote')}</p>
+                  <Note>{t('admin.settings.properties.property.choicesNote')}</Note>
                   {choices.map((choice, index) => {
                     const stored = storedChoice(choice)
                     return (
@@ -310,7 +310,7 @@ export function PropertyDialog({ property, classes, onClose, onRemove }: Propert
                   }}
                 />
               )}
-              {noneTicked && opened?.classes?.length === 0 && <p className={formStyles.note}>{t('admin.settings.properties.property.noClassHint')}</p>}
+              {noneTicked && opened?.classes?.length === 0 && <Note>{t('admin.settings.properties.property.noClassHint')}</Note>}
               {noneTicked && opened?.classes?.length !== 0 && <Problems problems={[t('admin.settings.properties.property.pickAClass')]} />}
               {fields.get('classes') !== undefined && <Notice>{fields.get('classes')}</Notice>}
               <p role="status" className={styles.working}>

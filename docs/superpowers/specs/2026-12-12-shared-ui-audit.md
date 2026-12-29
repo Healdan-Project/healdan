@@ -6,6 +6,11 @@
   pull request after it, with refusals in the danger text's red (§6.3). Step 4 is done on the helper's Save page's branch
   (#383): the properties form, the place queries and the left pane's sections (`PlacesNav`, with a `browse` and a `pick`
   mode) are `@healdan/shell`'s.
+- **Since (2026-12-29), before M7:** the filter pane, its chips and funnel, the Settings rows, one heading, note and tag
+  are `@healdan/ui`'s, and the region beside a list is `@healdan/shell`'s. The Admin app's folder values
+  (`workspace/PropertiesPanel.tsx`) use the shell's value conversions, but keep their own controls, as a folder inherits
+  and its people are picked from the enabled accounts. Step 5, the pickers and the list toolkit, still waits for the
+  Walls app.
 
 **(owner)** marks what the owner decided, and **(call)** marks Claude's proposal.
 

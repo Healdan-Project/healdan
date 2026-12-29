@@ -1,0 +1,22 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* Above a list with a Filters pane: the box that finds rows by words, and the funnel level with it */
+.listTools {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--hd-space-4);
+  padding-bottom: var(--hd-space-3);
+  border-bottom: 1px solid var(--hd-line);
+}
+
+.listFind {
+  flex: 1;
+  min-width: 0;
+}
+
+.filterStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-3);
+}

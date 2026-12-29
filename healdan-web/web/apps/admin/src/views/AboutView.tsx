@@ -5,7 +5,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useId, type ReactNode } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, formatSize, Icon, PageHead, PlainTable, TableBox, Tabs } from '@healdan/ui'
+import { Button, formatSize, Icon, Note, PageHead, PlainTable, SectionHeading, TableBox, Tabs } from '@healdan/ui'
 import { routes, type AboutSearch, type AboutTab } from '../addresses'
 import { useDownload } from '../download'
 import { Refusal } from '../forms/Refusal'
@@ -24,9 +24,9 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   const id = useId()
   return (
     <section aria-labelledby={id} className={styles.card}>
-      <h2 id={id} className={styles.cardTitle}>
+      <SectionHeading look="panel" id={id} className={styles.cardTitle}>
         {title}
-      </h2>
+      </SectionHeading>
       <dl className={styles.facts}>{children}</dl>
     </section>
   )
@@ -126,11 +126,11 @@ function Notices() {
         </pre>
       ) : notices.isError ? (
         <div>
-          <p className={settingsStyles.note}>{t('admin.about.noticesFailed')}</p>
+          <Note>{t('admin.about.noticesFailed')}</Note>
           <Button onPress={() => void notices.refetch()}>{t('common.tryAgain')}</Button>
         </div>
       ) : (
-        <p className={settingsStyles.note}>{t('common.loading')}</p>
+        <Note>{t('common.loading')}</Note>
       )}
     </>
   )
@@ -167,7 +167,7 @@ export function AboutView({ search }: { search: AboutSearch }) {
         asked.isError ? (
           <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} />
         ) : (
-          <p className={settingsStyles.note}>{t('common.loading')}</p>
+          <Note>{t('common.loading')}</Note>
         )
       ) : (
         <>

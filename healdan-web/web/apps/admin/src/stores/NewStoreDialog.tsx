@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { fieldErrors, useApi } from '@healdan/shell'
-import { Button, Dialog, DialogButtons, SelectField, TextField, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, Note, SelectField, TextField, toast } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { GroupsField } from '../pickers/GroupsField'
 import { isStorageUnavailable, useBackends } from '../storage/queries'
@@ -146,10 +146,10 @@ export function NewStoreDialog({ onSaved, onClose }: NewStoreDialogProps) {
                   change()
                 }}
               />
-              <p className={formStyles.note}>{t('admin.newStore.backendNote')}</p>
+              <Note>{t('admin.newStore.backendNote')}</Note>
             </div>
           )}
-          {unread && <p className={formStyles.note}>{t('admin.newStore.backendsUnread')}</p>}
+          {unread && <Note>{t('admin.newStore.backendsUnread')}</Note>}
           <Refusal>{refusal}</Refusal>
           <DialogButtons>
             <Button onPress={close} isDisabled={busy}>

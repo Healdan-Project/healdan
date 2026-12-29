@@ -32,6 +32,10 @@
   list-style: none;
 }
 
+.previewTitle {
+  margin-bottom: var(--hd-space-2);
+}
+
 .item {
   display: flex;
   flex-wrap: wrap;
@@ -73,13 +77,6 @@
 
 .messageTitle {
   margin: 0 0 var(--hd-space-1);
-  font-size: 16px;
-  font-weight: var(--hd-weight-bold);
-}
-
-.messageTitle:focus-visible {
-  outline: var(--hd-focus-outline);
-  outline-offset: var(--hd-focus-offset);
 }
 
 /* The fields, held while the save is on its way: a fieldset that draws nothing of its own */

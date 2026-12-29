@@ -18,15 +18,6 @@
   color: var(--hd-text-secondary);
 }
 
-/* What's said after a name: Read-Only, or what admin gives */
-.tag {
-  padding: 0 var(--hd-space-2);
-  border-radius: var(--hd-radius-small);
-  background: var(--hd-pill);
-  color: var(--hd-text);
-  font-size: var(--hd-font-size-small);
-}
-
 .warning {
   color: var(--hd-caution-text);
   font-size: var(--hd-font-size-small);
@@ -52,12 +43,6 @@
   margin: 0;
 }
 
-.note {
-  margin: 0;
-  color: var(--hd-text-secondary);
-  font-size: var(--hd-font-size-small);
-}
-
 /* The page's sections: two to a row where there's room, each its own panel */
 .sections {
   display: grid;
@@ -81,12 +66,6 @@
 /* A section that holds a table takes the whole row */
 .wide {
   grid-column: 1 / -1;
-}
-
-.sectionTitle {
-  margin: 0;
-  font-size: var(--hd-font-size);
-  font-weight: var(--hd-weight-bold);
 }
 
 /* The details: each name over what it says, in two columns */

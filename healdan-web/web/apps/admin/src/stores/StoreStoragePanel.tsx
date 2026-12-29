@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel } from '@healdan/shell'
-import { Button, formatSize } from '@healdan/ui'
+import { Button, formatSize, SectionHeading } from '@healdan/ui'
 import { Fact } from '../facts/Fact'
 import { useFocusWhenGone } from '../focus'
 import { isStorageUnavailable } from '../storage/queries'
@@ -72,9 +72,9 @@ function Stuck({ store, stuck, onRetried }: { store: Pick<A['StoreInfo'], 'id' |
 
   return (
     <section aria-labelledby={headingId} className={styles.section}>
-      <h2 id={headingId} ref={heading} tabIndex={-1}>
+      <SectionHeading id={headingId} ref={heading}>
         {t('admin.storeStorage.stuckTitle')}
-      </h2>
+      </SectionHeading>
       {stuck > 0 && <p className={styles.muted}>{t('admin.stuck.about')}</p>}
       <StuckFiles list={routes.list} stuck={stuck} />
       {stuck > 0 && (

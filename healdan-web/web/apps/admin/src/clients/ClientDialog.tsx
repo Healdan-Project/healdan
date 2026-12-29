@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { fieldErrors, idFrom, useApi } from '@healdan/shell'
-import { Button, Dialog, DialogButtons, TextField, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, Note, TextField, toast } from '@healdan/ui'
 import { clientLabel } from '../pickers/ClientPicker'
 import { useDebounced } from '../pickers/typing'
 import { CLIENT_SEARCH_LIMIT } from '../pickers/useClientSearch'
@@ -152,10 +152,10 @@ export function ClientDialog({ client, initialName = '', onSaved, onClose }: Cli
                   setFailure(undefined)
                 }}
               />
-              <p className={styles.note}>{t('admin.clientDialog.numberNote')}</p>
+              <Note>{t('admin.clientDialog.numberNote')}</Note>
             </>
           ) : (
-            <p className={styles.note}>{t('admin.clientDialog.numberFixed', { number: client.number })}</p>
+            <Note>{t('admin.clientDialog.numberFixed', { number: client.number })}</Note>
           )}
           <TextField
             label={t('admin.clientDialog.name')}

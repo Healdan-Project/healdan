@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, CheckField, Dialog, DialogButtons, formatList, TextField } from '@healdan/ui'
+import { Button, CheckField, Dialog, DialogButtons, formatList, Note, TextField } from '@healdan/ui'
 import { useFocusWhenGone } from '../focus'
 import { Problems } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
@@ -195,7 +195,7 @@ export function NewUserDialog({ onCreated, onClose }: NewUserDialogProps) {
             }}
           >
             {options !== undefined && options.providers.length > 0 && (
-              <p className={formStyles.note}>{t('admin.newUser.providers', { providers: formatList(options.providers.map((provider) => provider.label)) })}</p>
+              <Note>{t('admin.newUser.providers', { providers: formatList(options.providers.map((provider) => provider.label)) })}</Note>
             )}
             <fieldset disabled={busy} className={formStyles.hold}>
               <TextField
@@ -238,13 +238,13 @@ export function NewUserDialog({ onCreated, onClose }: NewUserDialogProps) {
                   change()
                 }}
               >
-                <p className={formStyles.note}>{t('admin.newUser.everyone')}</p>
+                <Note>{t('admin.newUser.everyone')}</Note>
               </GroupsField>
               {options !== undefined &&
                 (canEmail ? (
                   <CheckField label={t('admin.password.email')} description={t('admin.password.emailTo', { email })} checked={emailTicked} onChange={setEmailTicked} />
                 ) : (
-                  <p className={formStyles.note}>{t(options.outgoingEmail ? 'admin.password.noEmail' : 'admin.password.notSetUp')}</p>
+                  <Note>{t(options.outgoingEmail ? 'admin.password.noEmail' : 'admin.password.notSetUp')}</Note>
                 ))}
             </fieldset>
             {/* There before it has words, so a screen reader says them as they come */}

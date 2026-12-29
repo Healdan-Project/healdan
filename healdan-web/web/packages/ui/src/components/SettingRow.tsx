@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useId, useState, type ReactNode } from 'react'
-import { typedNumber } from './checks'
-import styles from './Settings.module.css'
+import { typedNumber } from '../typedNumber'
+import { InputBox, SelectBox, TextAreaBox } from './FieldBoxes'
+import { SectionHeading } from './SectionHeading'
+import styles from './SettingRow.module.css'
 
 /** What a row gives its control: the id its label names, and the ids that describe it */
 export interface SettingControl {
@@ -43,34 +45,34 @@ export function SettingRow({ label, hint, unit, error, group = false, children }
   const describedBy = [unit !== undefined ? ids.unit : undefined, hint !== undefined ? ids.hint : undefined, error !== undefined ? ids.error : undefined].filter((one) => one !== undefined).join(' ')
   const control: SettingControl = { id, labelId: ids.label, describedBy: describedBy || undefined, invalid: error !== undefined }
   return (
-    <div className={styles.row}>
-      <div className={styles.name}>
+    <div className={styles.settingRow}>
+      <div className={styles.settingName}>
         {group ? (
-          <span id={ids.label} className={styles.label}>
+          <span id={ids.label} className={styles.settingLabel}>
             {label}
           </span>
         ) : (
-          <label id={ids.label} htmlFor={id} className={styles.label}>
+          <label id={ids.label} htmlFor={id} className={styles.settingLabel}>
             {label}
           </label>
         )}
         {hint !== undefined && (
-          <span id={ids.hint} className={styles.hint}>
+          <span id={ids.hint} className={styles.settingHint}>
             {hint}
           </span>
         )}
       </div>
-      <div className={styles.control}>
-        <span className={styles.withUnit}>
+      <div className={styles.settingControl}>
+        <span className={styles.settingWithUnit}>
           {children(control)}
           {unit !== undefined && (
-            <span id={ids.unit} className={styles.unit}>
+            <span id={ids.unit} className={styles.settingUnit}>
               {unit}
             </span>
           )}
         </span>
         {error !== undefined && (
-          <span id={ids.error} className={styles.error}>
+          <span id={ids.error} className={styles.settingError}>
             {error}
           </span>
         )}
@@ -83,10 +85,10 @@ export function SettingRow({ label, hint, unit, error, group = false, children }
 export function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
   const id = useId()
   return (
-    <section aria-labelledby={id} className={styles.section}>
-      <h2 id={id} className={styles.sectionTitle}>
+    <section aria-labelledby={id} className={styles.settingsSection}>
+      <SectionHeading id={id} className={styles.settingsSectionTitle}>
         {title}
-      </h2>
+      </SectionHeading>
       {children}
     </section>
   )
@@ -99,7 +101,7 @@ const controlProps = (control: SettingControl) => ({
 })
 
 /**
- * A number as typed (`checks.ts`' `typedNumber`): NaN for nothing, or for what isn't digits with at most one decimal
+ * A number as typed (`typedNumber`): NaN for nothing, or for what isn't digits with at most one decimal
  * point. A decimal point is taken in any unit, so a fraction where the server's unit is whole is said to need a whole
  * number, not to be no number.
  */
@@ -135,11 +137,11 @@ export function SettingNumber({ control, value, onChange, scale = 1 }: SettingNu
   const fromText = inUnit(typed, scale)
   const shown = Object.is(fromText, value) || (Number.isNaN(value) && Number.isNaN(fromText)) ? text : Number.isNaN(value) ? '' : shownNumber(value / scale)
   return (
-    <input
+    <InputBox
       {...controlProps(control)}
       type="text"
       inputMode={scale === 1 ? 'numeric' : 'decimal'}
-      className={`${styles.input} ${styles.number}`}
+      className={styles.settingNumber}
       value={shown}
       onChange={(event) => {
         setText(event.target.value)
@@ -160,12 +162,12 @@ export interface SettingTextProps {
 /** A line of text */
 export function SettingText({ control, value, onChange, type = 'text' }: SettingTextProps) {
   return (
-    <input
+    <InputBox
       {...controlProps(control)}
       type={type}
       autoComplete={type === 'password' ? 'new-password' : 'off'}
       spellCheck={false}
-      className={`${styles.input} ${styles.text}`}
+      className={styles.settingText}
       value={value}
       onChange={(event) => onChange(event.target.value)}
     />
@@ -204,9 +206,9 @@ export function SettingList({ control, value, onChange, by }: SettingListProps) 
     onChange(listOf(next, by))
   }
   return by === 'lines' ? (
-    <textarea {...controlProps(control)} rows={3} spellCheck={false} className={`${styles.input} ${styles.lines}`} value={shown} onChange={(event) => change(event.target.value)} />
+    <TextAreaBox {...controlProps(control)} rows={3} spellCheck={false} className={styles.settingLines} value={shown} onChange={(event) => change(event.target.value)} />
   ) : (
-    <input {...controlProps(control)} type="text" autoComplete="off" spellCheck={false} className={`${styles.input} ${styles.text}`} value={shown} onChange={(event) => change(event.target.value)} />
+    <InputBox {...controlProps(control)} type="text" autoComplete="off" spellCheck={false} className={styles.settingText} value={shown} onChange={(event) => change(event.target.value)} />
   )
 }
 
@@ -226,14 +228,14 @@ export function SettingSwitch({ control, label, checked, onChange }: SettingSwit
       {...(control === undefined ? {} : controlProps(control))}
       type="checkbox"
       role="switch"
-      className={styles.switch}
+      className={styles.settingSwitch}
       checked={checked}
       onChange={(event) => onChange(event.target.checked)}
     />
   )
   if (label === undefined) return input
   return (
-    <label className={styles.choice}>
+    <label className={styles.settingChoice}>
       {input}
       <span>{label}</span>
     </label>
@@ -251,13 +253,13 @@ export interface SettingSelectProps {
 export function SettingSelect({ control, value, onChange, options }: SettingSelectProps) {
   const known = options.some((option) => option.value === value)
   return (
-    <select {...controlProps(control)} className={`${styles.input} ${styles.select}`} value={value} onChange={(event) => onChange(event.target.value)}>
+    <SelectBox {...controlProps(control)} className={styles.settingSelect} value={value} onChange={(event) => onChange(event.target.value)}>
       {!known && <option value={value}>{value}</option>}
       {options.map((option) => (
         <option key={option.value} value={option.value}>
           {option.label}
         </option>
       ))}
-    </select>
+    </SelectBox>
   )
 }

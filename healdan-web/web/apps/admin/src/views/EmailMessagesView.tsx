@@ -5,7 +5,7 @@ import { Link, Navigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel } from '@healdan/shell'
-import { PageHead } from '@healdan/ui'
+import { Note, PageHead } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { routes } from '../addresses'
 import { StaleNote } from '../people/StaleNote'
@@ -36,12 +36,12 @@ export function EmailMessagesView({ messageKey }: { messageKey?: string }) {
     <div className={settings.page}>
       <Crumbs crumbs={[{ text: t('admin.nav.settings') }, { text: t('admin.settings.email.title'), to: routes.settingsEmail }, { text: t('admin.settings.messages.title') }]} />
       <PageHead title={t('admin.settings.messages.title')} below="large" />
-      <p className={`${settings.note} ${styles.about}`}>{t('admin.settings.messages.about')}</p>
+      <Note className={styles.about}>{t('admin.settings.messages.about')}</Note>
       {items === undefined ? (
         list.isError ? (
           <ErrorPanel error={list.error} onRetry={() => void list.refetch()} />
         ) : (
-          <p className={settings.note}>{t('common.loading')}</p>
+          <Note>{t('common.loading')}</Note>
         )
       ) : (
         <>
@@ -62,12 +62,12 @@ export function EmailMessagesView({ messageKey }: { messageKey?: string }) {
             </nav>
             <div className={styles.editor}>
               {chosen === undefined ? (
-                <p className={settings.note}>{t('admin.settings.messages.none')}</p>
+                <Note>{t('admin.settings.messages.none')}</Note>
               ) : message.data === undefined ? (
                 message.isError ? (
                   <ErrorPanel error={message.error} onRetry={() => void message.refetch()} />
                 ) : (
-                  <p className={settings.note}>{t('common.loading')}</p>
+                  <Note>{t('common.loading')}</Note>
                 )
               ) : (
                 <EditsContext.Provider value={report}>

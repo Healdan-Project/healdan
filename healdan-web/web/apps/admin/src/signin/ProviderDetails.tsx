@@ -3,7 +3,7 @@
 
 import { useId, type ReactNode } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { CheckField, CopyButton, TextField } from '@healdan/ui'
+import { CheckField, CopyButton, Note, SectionHeading, TextField } from '@healdan/ui'
 import { t } from '../strings'
 import type { Draft, Field } from './draft'
 import { providerName } from './text'
@@ -33,10 +33,10 @@ function RedirectAddress({ provider }: { provider: A['SignInProvider'] }) {
   return (
     <Fixed label={t('admin.provider.redirect')} value={provider.redirect}>
       <span className={styles.withCopy}>
-        <span className={styles.note}>{t('admin.provider.redirectNote', { provider: providerName(provider.label) })}</span>
+        <Note as="span">{t('admin.provider.redirectNote', { provider: providerName(provider.label) })}</Note>
         <CopyButton text={provider.redirect} label={t('admin.provider.copy')} name={t('admin.provider.copyName')} copied={t('admin.provider.copied')} refused={t('admin.provider.copyFailed')} />
       </span>
-      {provider.redirectGuessed && <span className={styles.note}>{t('admin.provider.redirectGuessed')}</span>}
+      {provider.redirectGuessed && <Note as="span">{t('admin.provider.redirectGuessed')}</Note>}
     </Fixed>
   )
 }
@@ -66,11 +66,11 @@ export function ProviderDetails({ provider, draft, onChange, errors }: ProviderD
   return (
     <>
       <section aria-labelledby={connectionId} className={styles.section}>
-        <h2 id={connectionId}>{t('admin.provider.connection')}</h2>
+        <SectionHeading id={connectionId}>{t('admin.provider.connection')}</SectionHeading>
         {field('label', t('admin.provider.label'))}
         {locked ? (
           <Fixed label={t('admin.provider.issuer')} value={provider.issuer ?? ''}>
-            <span className={styles.note}>{t('admin.provider.locked')}</span>
+            <Note as="span">{t('admin.provider.locked')}</Note>
           </Fixed>
         ) : (
           field('issuer', t('admin.provider.issuer'), t('admin.provider.issuerNote'))
@@ -89,10 +89,10 @@ export function ProviderDetails({ provider, draft, onChange, errors }: ProviderD
         <RedirectAddress provider={provider} />
       </section>
       <section aria-labelledby={whoId} className={styles.section}>
-        <h2 id={whoId}>{t('admin.provider.who')}</h2>
+        <SectionHeading id={whoId}>{t('admin.provider.who')}</SectionHeading>
         {locked ? (
           <Fixed label={t('admin.provider.identityClaim')} value={provider.identityClaim}>
-            <span className={styles.note}>{t('admin.provider.locked')}</span>
+            <Note as="span">{t('admin.provider.locked')}</Note>
           </Fixed>
         ) : (
           field('identityClaim', t('admin.provider.identityClaim'), t('admin.provider.identityNote'))

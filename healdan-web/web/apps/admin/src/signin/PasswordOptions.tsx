@@ -6,7 +6,7 @@ import { Link } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, CheckField, TextField, toast } from '@healdan/ui'
+import { Button, CheckField, Note, SectionHeading, TextField, toast } from '@healdan/ui'
 import { routes } from '../addresses'
 import { Problems } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
@@ -78,7 +78,7 @@ export function PasswordOptions({ screen }: { screen: A['SignInScreen'] }) {
 
   return (
     <section aria-labelledby={headingId} className={styles.section}>
-      <h2 id={headingId}>{t('admin.signIn.password.title')}</h2>
+      <SectionHeading id={headingId}>{t('admin.signIn.password.title')}</SectionHeading>
       <form
         onSubmit={(event) => {
           event.preventDefault()
@@ -96,18 +96,18 @@ export function PasswordOptions({ screen }: { screen: A['SignInScreen'] }) {
           />
           <CheckField label={t('admin.signIn.alert.label')} description={t('admin.signIn.alert.note')} checked={options.adminAlert} onChange={(adminAlert) => change({ adminAlert })} />
           {!screen.outgoingEmail && (
-            <p className={styles.note}>
+            <Note>
               {t('admin.signIn.alert.noEmail')}{' '}
               <Link to={routes.settingsEmail} className={styles.link}>
                 {t('admin.settings.setUpEmail')}
               </Link>
-            </p>
+            </Note>
           )}
           <p id={toId} className={styles.listLabel}>
             {t('admin.signIn.alert.to')}
           </p>
           <ul aria-labelledby={toId} className={styles.chips}>
-            {options.recipients.length === 0 && <li className={styles.note}>{t('admin.signIn.alert.nobody')}</li>}
+            {options.recipients.length === 0 && <Note as="li">{t('admin.signIn.alert.nobody')}</Note>}
             {options.recipients.map((username) => (
               <li key={username} className={styles.chip}>
                 <span>{username}</span>

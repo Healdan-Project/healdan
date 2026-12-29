@@ -42,7 +42,10 @@ export { PlacesNav, type MenuSection, type NavPlace, type PlacesNavBrowse, type 
 export { fieldErrors, isLostRequest, isStorageUnreachable, messageFor } from './frame/errors'
 export { FRAME_KEPT, launchDownload } from './download'
 export { MessagesProvider, useMessageFor } from './frame/messages'
-export { NARROW, focusInto, isInnermost, openLayer, useNarrow } from './frame/narrow'
+export { NARROW, focusInto, isInnermost, openLayer, useLayerEsc, useNarrow } from './frame/narrow'
+export { SideRegion, SideRegionEmpty, type SideRegionProps } from './frame/SideRegion'
+export { MAIN_MIN, RIGHT, rightLimits, useWindowWidth, within, type Limits } from './frame/sideWidths'
+export { FiltersBeside, FiltersFunnel, FiltersProvider, useFiltersBeside, type FiltersBesideProps, type FiltersBesideState, type FiltersProviderProps } from './frame/FiltersBeside'
 export { Mark } from './frame/Mark'
 export { NAVIGATION_BUTTON, TopBar, type BrandLinkProps, type NavigationButton, type TopBarProps } from './frame/TopBar'
 export { FrameLayout, type FrameLayoutProps, type FrameRootProps } from './frame/FrameLayout'
@@ -66,6 +69,7 @@ export { LevelPicker, levelLabel, type LevelPickerProps } from './access/LevelPi
 export { AddPersonOrGroup, type AddPersonOrGroupProps, type Found, type Search } from './access/AddPersonOrGroup'
 export { TYPED_MAX, TYPING_DELAY_MS, typed, useDebounced } from './access/typing'
 export {
+  type FieldsPage,
   appliesTo,
   changedValues,
   choicesOf,
@@ -73,15 +77,17 @@ export {
   clientLine,
   formClass,
   isEditable,
+  isNumber,
   notNumbers,
+  numberOk,
   peopleOf,
+  personOf,
   propertyDraft,
   propertyValue,
   shownAtOpening,
   shownFields,
   subclassOutside,
   textOf,
-  type FieldsPage,
 } from './properties/propertyValues'
 export {
   filterKind,

@@ -4,7 +4,7 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useId, type ReactNode } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { formatCount, formatDateTime, formatSize, plural as sharedPlural } from '@healdan/ui'
+import { formatCount, formatDateTime, formatSize, plural as sharedPlural, SectionHeading } from '@healdan/ui'
 import type { UsageAnswer } from '../queries'
 import { plural, t } from '../strings'
 import { BarChart } from './BarChart'
@@ -50,9 +50,9 @@ function Card({ title, children }: { title: string; children: (titleId: string) 
   const id = useId()
   return (
     <div className={styles.card}>
-      <h3 id={id} className={styles.cardTitle}>
+      <SectionHeading level={3} look="panel" id={id} className={styles.cardTitle}>
         {title}
-      </h3>
+      </SectionHeading>
       {children(id)}
     </div>
   )
@@ -119,9 +119,9 @@ export function Usage({ usage }: { usage: UseQueryResult<UsageAnswer> }) {
   return (
     <section aria-labelledby={id} className={styles.part}>
       <div className={styles.partHead}>
-        <h2 id={id} className={styles.partTitle}>
+        <SectionHeading look="group" id={id} className={styles.partTitle}>
           {t('admin.usage.title')}
-        </h2>
+        </SectionHeading>
         {data && asOf(data)}
       </div>
       <PartState query={usage}>

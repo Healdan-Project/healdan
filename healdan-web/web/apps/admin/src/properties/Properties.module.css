@@ -57,8 +57,6 @@
 
 .heading {
   margin: 0 auto 0 0;
-  font-size: var(--hd-font-size-title);
-  font-weight: var(--hd-weight-bold);
 }
 
 .table tbody tr {
@@ -127,15 +125,6 @@
   outline: var(--hd-focus-outline);
   outline-offset: var(--hd-focus-offset);
   border-radius: var(--hd-radius-small);
-}
-
-.tag {
-  margin-inline-start: var(--hd-space-2);
-  padding: 0 var(--hd-space-2);
-  border-radius: var(--hd-radius-small);
-  background: var(--hd-pill);
-  color: var(--hd-text);
-  font-size: var(--hd-font-size-small);
 }
 
 .link {
@@ -215,15 +204,25 @@
   margin: 0;
 }
 
-/* List Columns: the chosen Class's chooser, then its preview of the headings */
-.preview {
-  margin: var(--hd-space-3) 0 0;
-  color: var(--hd-text-secondary);
-  font-size: var(--hd-font-size-small);
-  overflow-wrap: anywhere;
+/* List Columns: the Classes take only the room they need, and the chosen Class's two lists and preview the rest */
+.classes {
+  flex: 1 1 240px;
 }
 
-.previewName {
-  margin-inline-end: var(--hd-space-2);
-  font-weight: var(--hd-weight-bold);
+.layout {
+  flex: 4 1 440px;
+}
+
+/* The preview, under the lists: the headings over one made-up document, framed as a list is */
+.previewHeading {
+  margin: var(--hd-space-6) 0 0;
+}
+
+.preview {
+  border: 1px solid var(--hd-line);
+  border-radius: var(--hd-radius);
+}
+
+.preview tbody tr:last-child td {
+  border-bottom: 0;
 }

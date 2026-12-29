@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { adminComponents } from '@healdan/api'
-import { formatCount, type TableColumn, type TableRow } from '@healdan/ui'
+import { formatCount, Tag, type TableColumn, type TableRow } from '@healdan/ui'
 import { t } from '../strings'
 import { isGroupSort } from './groupQueries'
 import { mappersOf } from './groupText'
@@ -27,13 +27,13 @@ function GroupName({ group }: { group: A['Group'] }) {
       {group.fixed && (
         <>
           {' '}
-          <span className={styles.tag}>{t('admin.groups.fixed')}</span>
+          <Tag>{t('admin.groups.fixed')}</Tag>
         </>
       )}
       {group.mappedBy.length > 0 && (
         <>
           {' '}
-          <span className={styles.tag}>{t('admin.groups.mapped', { providers: mappersOf(group) })}</span>
+          <Tag>{t('admin.groups.mapped', { providers: mappersOf(group) })}</Tag>
         </>
       )}
     </span>

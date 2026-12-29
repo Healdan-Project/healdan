@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test'
-import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, USERNAME, apiContext, authorized, call, deviceToken, escape, fileDocument, matterFolders, sessionApi, signIn, specsFolder } from './helpers'
+import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, USERNAME, apiContext, authorized, call, deviceToken, escape, fileDocument, matterFolders, openFilters, sessionApi, signIn, specsFolder } from './helpers'
 
 // Healdan Admin's Stage 2 Phase 5 end to end (Stage 2 spec 7.10 to 7.12, 14.2 rows 8 to 10), as the stack's admin, beside
 // webuser in a browser context of the spec's own. webuser checks a document of this run's own out in the User app; admin
@@ -146,7 +146,13 @@ test("Checked Out lists webuser's check-out, held by the browser; Release… ask
   await admin.getByRole('navigation', { name: 'Navigation' }).getByRole('region', { name: 'Monitoring' }).getByRole('link', { name: 'Checked Out', exact: true }).click()
   await expect(main(admin).getByRole('heading', { level: 1, name: 'Checked Out' })).toBeVisible()
   await admin.goto(`/admin/checked-out?user=${webuser.id}`)
-  await expect(main(admin).getByRole('combobox', { name: 'Person' })).toHaveValue(webuser.name)
+  const filters = await openFilters(admin)
+  await expect(filters.getByRole('combobox', { name: 'Person' })).toHaveValue(webuser.name)
+  // Closed again, the filter staying: beside the pane, the list at this width scrolls sideways to Release…, and React
+  // Aria takes no press on a list still scrolling, which Playwright's scroll and click at once would be
+  await filters.getByRole('button', { name: 'Close Filters' }).click()
+  await expect(filters).toHaveCount(0)
+  await expect(main(admin).getByRole('button', { name: 'Remove Person Filter' })).toBeVisible()
   const list = main(admin).getByRole('grid', { name: 'Checked Out' })
   const row = list.getByRole('row', { name: escape(FILE) })
   await expect(row).toBeVisible()

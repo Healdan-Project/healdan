@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { adminComponents } from '@healdan/api'
-import { CopyButton } from '@healdan/ui'
+import { CopyButton, Note } from '@healdan/ui'
 import { t } from '../strings'
 import styles from './People.module.css'
 
@@ -56,7 +56,7 @@ export function PasswordShown({ person, answer, asked }: PasswordShownProps) {
         {asked ? t('admin.password.notEmailed', { reason: whyNotEmailed(answer.notEmailed), name: person.name }) : t('admin.password.give', { name: person.name })}
       </p>
       <PasswordText password={answer.temporaryPassword} />
-      <p className={styles.note}>{t('admin.password.onlyHere')}</p>
+      <Note>{t('admin.password.onlyHere')}</Note>
     </>
   )
 }

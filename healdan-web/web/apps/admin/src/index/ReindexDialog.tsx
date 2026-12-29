@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { fieldErrors, useApi } from '@healdan/shell'
-import { Button, Dialog, DialogButtons, ToggleButtons } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, Note, ToggleButtons } from '@healdan/ui'
 import type { ReindexKind } from '../addresses'
 import { Problems } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
@@ -244,7 +244,7 @@ export function ReindexDialog({ kind: opening, id, matter: matterParam, onStarte
               </p>
             )}
             {scope !== undefined && preview !== undefined && preview.skipped > 0 && kind !== 'documents' && (
-              <p className={formStyles.note}>{plural('admin.reindex.leftOut', preview.skipped)}</p>
+              <Note>{plural('admin.reindex.leftOut', preview.skipped)}</Note>
             )}
           </div>
           {/* What a start would be refused with now, before the button, which it describes */}

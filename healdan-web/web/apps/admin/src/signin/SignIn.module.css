@@ -82,12 +82,6 @@
   max-width: none;
 }
 
-.section h2 {
-  margin: 0;
-  font-size: var(--hd-font-size-title);
-  font-weight: var(--hd-weight-bold);
-}
-
 /* Its fields, held while its save is on its way: a fieldset that draws nothing of its own */
 .hold {
   display: flex;
@@ -101,12 +95,6 @@
 
 .line {
   margin: 0;
-}
-
-.note {
-  margin: 0;
-  color: var(--hd-text-secondary);
-  font-size: var(--hd-font-size-small);
 }
 
 /* Save and Discard Changes, at the form's start */

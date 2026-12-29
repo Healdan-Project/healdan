@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState, type RefObject } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, formatDateTime, ProgressBar, toast } from '@healdan/ui'
+import { Button, formatDateTime, ProgressBar, SectionHeading, toast } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { useKeptFocus } from '../monitoring/useKeptFocus'
 import { StaleNote } from '../people/StaleNote'
@@ -61,9 +61,9 @@ export function ReindexJobCard({ job, onCancel, onClose }: CardProps) {
   return (
     <section className={styles.card} aria-labelledby={titleId} data-reindex={job.id}>
       <div className={styles.cardTop}>
-        <h2 id={titleId} tabIndex={-1} className={styles.cardTitle} data-name>
+        <SectionHeading look="panel" id={titleId} className={styles.cardTitle} focusable data-name>
           {title}
-        </h2>
+        </SectionHeading>
         <span className={styles.muted}>{startedWords(job)}</span>
         <div className={styles.cardActions}>
           {!ended && !job.cancelling && (

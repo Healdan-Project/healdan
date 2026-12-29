@@ -3,12 +3,13 @@
 
 import { useNavigate } from '@tanstack/react-router'
 import type { adminComponents } from '@healdan/api'
-import { useApi } from '@healdan/shell'
-import { Button, Icon, PageHead } from '@healdan/ui'
+import { FiltersBeside, useApi, useFiltersBeside } from '@healdan/shell'
+import { Button, FilterChips, Icon, PageHead } from '@healdan/ui'
 import { routes, searchId } from '../addresses'
 import { useDownload } from '../download'
 import { Refusal } from '../forms/Refusal'
-import { AuditFilters } from '../monitoring/AuditFilters'
+import { ListTools } from '../lists/ListFilters'
+import { useAuditFilters } from '../monitoring/AuditFilters'
 import { AuditList } from '../monitoring/AuditList'
 import { auditCheck, auditExportHref, useAuditRefresh, type AuditQuery } from '../monitoring/queries'
 import { auditKinds, inKindOrder } from '../monitoring/text'
@@ -92,31 +93,37 @@ export function AuditView({ search }: { search: AuditSearch }) {
     void navigate({ to: routes.audit, search: (prev) => ({ ...prev, ...next }), replace: true })
   }
 
+  const filters = useFiltersBeside()
+  const found = useAuditFilters(search, change)
+
   return (
-    <div className={styles.view}>
-      <PageHead
-        title={t('admin.audit.title')}
-        actions={
-          <>
-            <Button isPending={refreshing} onPress={refresh}>
-              <span className={styles.label}>
-                <Icon name="refresh" size={14} />
-                {t('admin.audit.refresh')}
-              </span>
-            </Button>
-            {/* With the browser's own session, so the file comes as the server sends it, row by row */}
-            <Button isPending={download.checking} onPress={() => void download.start(() => auditCheck(api, query))}>
-              <span className={styles.label}>
-                <Icon name="download" size={14} />
-                {t('admin.audit.export')}
-              </span>
-            </Button>
-          </>
-        }
-      />
-      <Refusal failure={download.failure} />
-      <AuditFilters search={search} onChange={change} />
-      <AuditList query={query} filtered={filtered} label={t('admin.audit.title')} fill />
-    </div>
+    <FiltersBeside filters={filters} controls={found.controls}>
+      <div className={styles.view}>
+        <PageHead
+          title={t('admin.audit.title')}
+          actions={
+            <>
+              <Button isPending={refreshing} onPress={refresh}>
+                <span className={styles.label}>
+                  <Icon name="refresh" size={14} />
+                  {t('admin.audit.refresh')}
+                </span>
+              </Button>
+              {/* With the browser's own session, so the file comes as the server sends it, row by row */}
+              <Button isPending={download.checking} onPress={() => void download.start(() => auditCheck(api, query))}>
+                <span className={styles.label}>
+                  <Icon name="download" size={14} />
+                  {t('admin.audit.export')}
+                </span>
+              </Button>
+            </>
+          }
+        />
+        <Refusal failure={download.failure} />
+        <ListTools find={found.find} filters={filters} active={found.chips.length} />
+        <FilterChips chips={found.chips} onRemove={found.remove} onClear={found.clear} onEmpty={filters.focusButton} />
+        <AuditList query={query} filtered={filtered} label={t('admin.audit.title')} fill />
+      </div>
+    </FiltersBeside>
   )
 }

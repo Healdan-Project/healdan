@@ -5,11 +5,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { formatCount } from '@healdan/ui'
+import { formatCount, Note, SettingNumber, SettingRow, SettingSelect, SettingsSection, SettingText } from '@healdan/ui'
 import { routes } from '../addresses'
 import { wholeProblem } from '../settings/checks'
 import { saveSettings, useIndexingSettings } from '../settings/queries'
-import { SettingNumber, SettingRow, SettingSelect, SettingsSection, SettingText } from '../settings/SettingRow'
 import { SettingsPage } from '../settings/SettingsPage'
 import { t } from '../strings'
 import styles from '../settings/Settings.module.css'
@@ -105,12 +104,12 @@ export function IndexingSettingsView() {
               {(control) => <SettingNumber control={control} value={values.threads} onChange={(threads) => change({ threads })} />}
             </SettingRow>
           </SettingsSection>
-          <p className={styles.note}>
+          <Note>
             {t('admin.settings.indexing.fromNowOn')}{' '}
             <Link to={routes.searchIndex} search={{ reindex: 'everything' }} className={styles.link}>
               {t('admin.settings.indexing.reindex')}
             </Link>
-          </p>
+          </Note>
         </>
       )}
     </SettingsPage>

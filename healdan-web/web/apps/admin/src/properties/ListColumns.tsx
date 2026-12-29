@@ -5,9 +5,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { folderColumnNames, STANDARD_FOLDER_COLUMNS, useApi, useRefusalFor } from '@healdan/shell'
-import { Button, ColumnsChooser, PlainTable, TableBox, toast } from '@healdan/ui'
+import { Button, ColumnsChooser, PlainTable, SectionHeading, TableBox, toast } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { plural, t } from '../strings'
+import { atEnd, sampleOf } from './columnSamples'
 import { changeProperties, propertiesKeys } from './queries'
 import styles from './Properties.module.css'
 
@@ -18,7 +19,8 @@ type Layout = string[] | null
 
 /**
  * List Columns (spec §7): the Classes on the left, each Standard or with its count of columns, the chosen Class's
- * chooser on the right, with Use Standard and a preview of the headings. The chooser offers the built-in columns and the
+ * chooser on the right (its two lists side by side), with Use Standard and, under the lists, a preview: the headings over
+ * one made-up document (`columnSamples.ts`). The chooser offers the built-in columns and the
  * Class's own properties (`propertyColumns`). A Class on Standard shows the standard columns
  * ticked and the first change sends the whole list; every change is made at once and answers the page, with no Save.
  *
@@ -35,6 +37,7 @@ export function ListColumns({ page }: { page: A['PropertiesPage'] }) {
   const refusalFor = useRefusalFor()
   const classesId = useId()
   const editId = useId()
+  const previewId = useId()
   const [chosen, setChosen] = useState<string>()
   const [drafts, setDrafts] = useState<ReadonlyMap<string, Layout>>(new Map())
   const [failure, setFailure] = useState<{ error: unknown; scope: string }>()
@@ -74,6 +77,9 @@ export function ListColumns({ page }: { page: A['PropertiesPage'] }) {
   const layout = layoutOf(current)
   // The columns the Class's folders start with: its own, or the standard ones while it has none
   const shown = (layout ?? [...STANDARD_FOLDER_COLUMNS]).filter((id) => nameOf(id) !== undefined)
+
+  const sample = sampleOf(current, shown, page.custom)
+  const endOf = (id: string) => (atEnd(id, current.propertyColumns) ? styles.number : undefined)
 
   const withoutDraft = (scope: string) =>
     setDrafts((before) => {
@@ -128,11 +134,11 @@ export function ListColumns({ page }: { page: A['PropertiesPage'] }) {
 
   return (
     <div className={styles.columns}>
-      <section className={styles.column} aria-labelledby={classesId}>
+      <section className={`${styles.column} ${styles.classes}`} aria-labelledby={classesId}>
         <div className={styles.head}>
-          <h2 id={classesId} className={styles.heading}>
+          <SectionHeading id={classesId} className={styles.heading}>
             {t('admin.settings.properties.classes.title')}
-          </h2>
+          </SectionHeading>
         </div>
         <TableBox>
           <PlainTable className={styles.table} aria-label={t('admin.settings.properties.columns.classes')} wrap="never">
@@ -161,11 +167,11 @@ export function ListColumns({ page }: { page: A['PropertiesPage'] }) {
         </TableBox>
       </section>
 
-      <section className={styles.column} aria-labelledby={editId}>
+      <section className={`${styles.column} ${styles.layout}`} aria-labelledby={editId}>
         <div className={styles.head}>
-          <h2 id={editId} className={styles.heading}>
+          <SectionHeading id={editId} className={styles.heading}>
             {current.name}
-          </h2>
+          </SectionHeading>
           <Button onPress={() => change(null)} isDisabled={layout === null}>
             {t('admin.settings.properties.columns.useStandard')}
           </Button>
@@ -174,17 +180,40 @@ export function ListColumns({ page }: { page: A['PropertiesPage'] }) {
         {/* One chooser per Class, so the column chosen to move (the chooser's own) isn't carried to the next Class */}
         <ColumnsChooser
           key={current.name}
+          layout="page"
           offered={offered}
           shown={shown}
           onShow={(id) => change(shown.includes(id) ? shown : [...shown, id])}
           onHide={(id) => change(shown.filter((one) => one !== id))}
           onMove={(id, to) => change(moved(id, to))}
         />
-        <p className={styles.preview}>
-          <span className={styles.previewName}>{t('admin.settings.properties.columns.preview')}</span>
-          {shown.map((id) => nameOf(id)).join(' | ')}
-        </p>
         <Refusal failure={failure?.scope === current.name ? failure.error : undefined} />
+        <SectionHeading level={3} look="panel" id={previewId} className={styles.previewHeading}>
+          {t('admin.settings.properties.columns.preview')}
+        </SectionHeading>
+        <p className={styles.hint}>{t('admin.settings.properties.columns.previewHint')}</p>
+        <TableBox name={t('admin.settings.properties.columns.preview')} className={styles.preview}>
+          <PlainTable className={styles.table} aria-labelledby={previewId} inset wrap="never">
+            <thead>
+              <tr>
+                {shown.map((id) => (
+                  <th key={id} scope="col" className={endOf(id)}>
+                    {nameOf(id)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                {shown.map((id) => (
+                  <td key={id} className={endOf(id)}>
+                    {sample[id]}
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </PlainTable>
+        </TableBox>
       </section>
     </div>
   )

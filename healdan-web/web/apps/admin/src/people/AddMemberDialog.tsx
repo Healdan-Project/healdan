@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, Dialog, DialogButtons, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, Note, toast } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { PersonPicker } from '../pickers/PersonPicker'
 import { plural, t } from '../strings'
@@ -111,10 +111,10 @@ export function AddMemberDialog({ group, onClose }: AddMemberDialogProps) {
                     setFailure(undefined)
                   }}
                 />
-                <p className={formStyles.note}>{t('admin.addMember.find')}</p>
+                <Note>{t('admin.addMember.find')}</Note>
               </div>
               {group.mappedBy.length > 0 && (
-                <p className={formStyles.note}>{plural('admin.addMember.mapped', group.mappedBy.length, { providers: mappersOf(group), group: group.name })}</p>
+                <Note>{plural('admin.addMember.mapped', group.mappedBy.length, { providers: mappersOf(group), group: group.name })}</Note>
               )}
             </fieldset>
             <Refusal failure={failure} />

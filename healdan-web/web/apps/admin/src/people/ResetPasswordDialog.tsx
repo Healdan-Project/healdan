@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, CheckField, Dialog, DialogButtons } from '@healdan/ui'
+import { Button, CheckField, Dialog, DialogButtons, Note } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { t } from '../strings'
 import formStyles from '../forms/Form.module.css'
@@ -86,7 +86,7 @@ export function ResetPasswordDialog({ person, onClose }: { person: A['User']; on
             (canEmail ? (
               <CheckField label={t('admin.password.email')} description={t('admin.password.emailTo', { email: person.email ?? '' })} checked={emailTicked} onChange={setEmailTicked} />
             ) : (
-              <p className={formStyles.note}>{t(options.outgoingEmail ? 'admin.password.noEmail' : 'admin.password.notSetUp')}</p>
+              <Note>{t(options.outgoingEmail ? 'admin.password.noEmail' : 'admin.password.notSetUp')}</Note>
             ))}
           <Refusal failure={failure} />
           <DialogButtons>

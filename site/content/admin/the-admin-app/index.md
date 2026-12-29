@@ -107,6 +107,20 @@ members, and the stuck files.
 Each list keeps its own columns and widths, in this browser, and a change in one tab shows in the others. Another
 browser starts from the usual ones.
 
+### Filters
+
+**Matters**, **Users**, **Errors**, the audit trail, **Checked Out** and **Signed In** have a **Filters** button, a
+funnel, that opens the Filters pane at the right of the list. Its badge is how many filters are set.
+
+- **Each change applies at once,** and the filters all apply together.
+- **Each filter set shows as a chip** above the list, as in "Store: Litigation". Its **×** takes that filter off, and
+  **Clear All** takes them all off. Both leave the words in the box above the list, and the order, as they are.
+- **The pane** closes with its **×** or with the funnel. It stays open as you move from one of these lists to another,
+  until you close it or reload the page. Drag its left edge to change its width, which this browser keeps.
+- **On a window narrower than 1,024 pixels** the pane opens over the list. Esc closes it too.
+
+The page's address keeps the filters, so a reload or a copied link shows the same list.
+
 ## The Dashboard
 
 The Dashboard is the Admin app's first page, at `/admin/`. Beside its title, "Updated" and a time say when Healdan read

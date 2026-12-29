@@ -6,7 +6,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, numberKey, sortByKeys, sortSearch, textKey, textPart, timeKey, type AddressSort, type SortKeys } from '@healdan/shell'
-import { Button, formatCount, formatSize, Icon, PageHead, StatusDot, Table, type TableColumn, type TableRow } from '@healdan/ui'
+import { Button, formatCount, formatSize, Icon, PageHead, SectionHeading, StatusDot, Table, type TableColumn, type TableRow } from '@healdan/ui'
 import { routes } from '../addresses'
 import { Fact } from '../facts/Fact'
 import { useFocusWhenGone } from '../focus'
@@ -259,9 +259,9 @@ function OtherFiles({ files }: { files: A['PendingFiles'] }) {
 
   return (
     <section aria-labelledby={headingId} className={styles.section}>
-      <h2 id={headingId} ref={heading} tabIndex={-1}>
+      <SectionHeading id={headingId} ref={heading}>
         {t('admin.backends.other.title')}
-      </h2>
+      </SectionHeading>
       <p className={styles.muted}>{t('admin.backends.other.about')}</p>
       <dl className={clientStyles.facts}>
         <Fact term="admin.backends.other.waiting">{waitingOf(files.waiting, files.waitingBytes)}</Fact>
@@ -300,7 +300,7 @@ function Settings() {
     if (isStorageUnavailable(settings.error)) return null
     return (
       <section aria-labelledby={headingId} className={styles.section}>
-        <h2 id={headingId}>{t('admin.storageSettings.title')}</h2>
+        <SectionHeading id={headingId}>{t('admin.storageSettings.title')}</SectionHeading>
         <ErrorPanel error={settings.error} onRetry={() => void settings.refetch()} />
       </section>
     )

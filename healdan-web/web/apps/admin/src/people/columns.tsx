@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { adminComponents } from '@healdan/api'
-import { formatCount, formatDateTime, StatusDot, type TableColumn, type TableRow } from '@healdan/ui'
+import { formatCount, formatDateTime, StatusDot, Tag, type TableColumn, type TableRow } from '@healdan/ui'
 import { t } from '../strings'
 import { isUserSort } from './queries'
 import { EVERYONE, signsInWithWords, statusDot, statusWords } from './text'
@@ -50,7 +50,7 @@ export function userColumns(): TableColumn<UserTableRow>[] {
           {user.readOnly && (
             <>
               {' '}
-              <span className={styles.tag}>{t('admin.users.readOnly')}</span>
+              <Tag>{t('admin.users.readOnly')}</Tag>
             </>
           )}
         </span>
@@ -69,7 +69,7 @@ export function userColumns(): TableColumn<UserTableRow>[] {
       id: 'lastSignIn',
       name: t('admin.users.column.lastSignIn'),
       newestFirst: true,
-      width: 150,
+      width: 172,
       cell: ({ user }) => <span className={styles.muted}>{user.lastSignIn === null ? t('admin.users.never') : formatDateTime(user.lastSignIn)}</span>,
     },
     { id: 'devices', name: t('admin.users.column.devices'), align: 'end', width: 108, cell: ({ user }) => formatCount(user.devices) },

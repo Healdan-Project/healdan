@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useState } from 'react'
+import { formatDay } from '../format'
 import { t } from '../strings'
 import { DatePicker } from './DatePicker'
 import styles from './DayRange.module.css'
@@ -45,6 +46,13 @@ export function useDayRange({ from, to }: Days, send: (days: Days) => void, onCl
   }
 
   return { draft, change }
+}
+
+/** A range of days in words, as its filter's chip says it: "From Nov 2, 2026", say; nothing for one with neither end */
+export function daysText({ from, to }: Days): string | undefined {
+  if (from && to) return t('filters.date.range', { from: formatDay(from), to: formatDay(to) })
+  if (from) return t('filters.date.since', { from: formatDay(from) })
+  return to ? t('filters.date.until', { to: formatDay(to) }) : undefined
 }
 
 export type DayRangeProps = ReturnType<typeof useDayRange> & {

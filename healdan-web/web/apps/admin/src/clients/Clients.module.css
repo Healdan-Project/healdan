@@ -97,22 +97,9 @@
   font-weight: var(--hd-weight-medium);
 }
 
-/* The client's matters, under its facts */
-.section {
-  margin: 0;
-  font-size: var(--hd-font-size-title);
-  font-weight: var(--hd-weight-bold);
-}
-
 /* The client dialog's form: its fields, what it says of them, and its buttons */
 .form {
   display: flex;
   flex-direction: column;
   gap: var(--hd-space-4);
-}
-
-.note {
-  margin: 0;
-  color: var(--hd-text-secondary);
-  font-size: var(--hd-font-size-small);
 }

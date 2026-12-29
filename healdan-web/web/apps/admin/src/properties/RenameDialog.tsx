@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useState } from 'react'
-import { Button, Dialog, DialogButtons, TextField } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, Note, TextField } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { fieldSentences } from '../settings/checks'
 import { plural, t } from '../strings'
@@ -79,10 +79,10 @@ export function RenameDialog({ title, current, documents, note, submit, onClose 
               error={beside}
             />
             {renaming && (
-              <p className={formStyles.note}>
+              <Note>
                 {documents === undefined || documents === 0 ? t('admin.settings.properties.followNone') : plural('admin.settings.properties.follow', documents)}{' '}
                 {t('admin.settings.properties.followAlso')}
-              </p>
+              </Note>
             )}
           </fieldset>
           <p role="status" className={styles.working}>

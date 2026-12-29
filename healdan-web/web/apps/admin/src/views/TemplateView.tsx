@@ -6,7 +6,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import { ApiError, apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, useApi } from '@healdan/shell'
-import { Button, formatCount, Icon, PageHead, toast } from '@healdan/ui'
+import { Button, formatCount, Icon, PageHead, SectionHeading, toast } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { routes } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
@@ -105,10 +105,10 @@ function Template({ template }: { template: A['TemplateInfo'] }) {
       <p className={page.summary}>{t('admin.template.unchanged')}</p>
       {problems.length > 0 && (
         <section aria-labelledby={problemsId} className={page.problems}>
-          <h2 id={problemsId}>
+          <SectionHeading id={problemsId}>
             <Icon name="alertTriangle" />
             {t('admin.template.problems')}
-          </h2>
+          </SectionHeading>
           <ul>
             {problems.map((problem, index) => (
               <li key={`${problem.code}-${problem.folderId}-${problem.storeId}-${problem.groupId}-${index}`}>{problem.message}</li>

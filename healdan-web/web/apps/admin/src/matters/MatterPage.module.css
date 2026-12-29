@@ -55,8 +55,6 @@
 
 .overview h2 {
   margin: 0 0 var(--hd-space-2);
-  font-size: var(--hd-font-size-title);
-  font-weight: var(--hd-weight-bold);
 }
 
 .overview p,
@@ -102,8 +100,6 @@
   align-items: center;
   gap: var(--hd-space-2);
   margin: 0 0 var(--hd-space-2);
-  font-size: var(--hd-font-size-title);
-  font-weight: var(--hd-weight-bold);
 }
 
 .problems ul {

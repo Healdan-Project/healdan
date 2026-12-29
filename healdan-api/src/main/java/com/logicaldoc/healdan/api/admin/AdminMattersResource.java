@@ -15,6 +15,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 
 import javax.sql.DataSource;
@@ -233,7 +234,7 @@ public class AdminMattersResource {
 	 * @param q a matter's number with its client's, such as {@code 1001.1}, from its start, or part of its name or its
 	 *        client's; any case, the whitespace at either end left out
 	 * @param clientId only this client's matters
-	 * @param storeId only the matters in this Store
+	 * @param storeIds only the matters in these Stores; empty for every Store
 	 * @param ownerId only the matters this person owns
 	 * @param sort the column to sort by, {@code number} by default
 	 * @param order {@code asc}, the default, or {@code desc}
@@ -243,8 +244,8 @@ public class AdminMattersResource {
 	 */
 	@GET
 	public MatterList list(@QueryParam("q") String q, @QueryParam("clientId") Long clientId,
-			@QueryParam("storeId") Long storeId, @QueryParam("ownerId") Long ownerId, @QueryParam("sort") String sort,
-			@QueryParam("order") String order, @QueryParam("offset") Integer offset,
+			@QueryParam("storeId") List<Long> storeIds, @QueryParam("ownerId") Long ownerId,
+			@QueryParam("sort") String sort, @QueryParam("order") String order, @QueryParam("offset") Integer offset,
 			@QueryParam("limit") Integer limit) {
 		Sort column = Sort.of(sort);
 		boolean descending = descending(order);
@@ -262,9 +263,11 @@ public class AdminMattersResource {
 			where.append(" and m.hd_clientid = :clientId");
 			params.addValue("clientId", clientId);
 		}
-		if (storeId != null) {
-			where.append(" and f.ld_parentid = :storeId");
-			params.addValue("storeId", storeId);
+		// An empty value, as in ?storeId=, comes as null, and is no filter, as it is for the other ids
+		List<Long> stores = storeIds.stream().filter(Objects::nonNull).distinct().toList();
+		if (!stores.isEmpty()) {
+			where.append(" and f.ld_parentid in (:storeIds)");
+			params.addValue("storeIds", stores);
 		}
 		if (ownerId != null) {
 			where.append(" and m.hd_ownerid = :ownerId");

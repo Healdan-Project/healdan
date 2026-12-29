@@ -1,0 +1,76 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* The Filters pane's heading and groups (FiltersPane.tsx), the funnel's badge (FiltersButton.tsx) and the chips above a list
+   (FilterChips.tsx) */
+.filtersPane {
+  display: flex;
+  flex-direction: column;
+}
+
+.filtersHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--hd-space-3) var(--hd-space-5);
+  border-bottom: 1px solid var(--hd-line);
+}
+
+.filtersTitle {
+  margin: 0;
+  font-size: var(--hd-font-size-title);
+  font-weight: var(--hd-weight-bold);
+}
+
+.filtersGroup {
+  padding: var(--hd-space-4) var(--hd-space-5);
+  border-bottom: 1px solid var(--hd-line);
+}
+
+.filtersNote {
+  margin: 0;
+  padding: var(--hd-space-3) var(--hd-space-5) 0;
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+.filtersBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 var(--hd-space-2);
+  border-radius: 8px;
+  background: var(--hd-accent-fill);
+  color: var(--hd-accent-on-fill);
+  --hd-icon-on-fill: currentColor;
+  font-size: var(--hd-font-size-small);
+  font-weight: var(--hd-weight-bold);
+}
+
+.filterChips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hd-space-3);
+  padding: var(--hd-space-3) 0;
+  border-bottom: 1px solid var(--hd-line);
+}
+
+.filterChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hd-space-1);
+  min-height: 24px;
+  padding: 0 var(--hd-space-1) 0 var(--hd-space-4);
+  border-radius: 12px;
+  background: var(--hd-pill);
+  color: var(--hd-text);
+  font-size: var(--hd-font-size-small);
+}
+
+.filterChipsClear {
+  color: var(--hd-accent-text);
+  font-size: var(--hd-font-size-small);
+}

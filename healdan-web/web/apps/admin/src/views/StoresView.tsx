@@ -6,7 +6,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, numberKey, sortByKeys, sortSearch, textKey, useApi, type AddressSort, type SortKeys } from '@healdan/shell'
-import { Button, formatCount, formatDate, formatDateTime, formatSize, Icon, PageHead, PlainTable, StatusDot, Table, TableBox, type TableColumn, type TableRow, type TableSort, toast, VisuallyHidden } from '@healdan/ui'
+import { Button, formatCount, formatDate, formatDateTime, formatSize, Icon, PageHead, PlainTable, SectionHeading, StatusDot, Table, TableBox, toast, VisuallyHidden, type TableColumn, type TableRow, type TableSort } from '@healdan/ui'
 import { storeHref } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
 import { focusLost } from '../focus'
@@ -215,9 +215,9 @@ function DeletedStores() {
 
   return (
     <section aria-labelledby={headingId} className={styles.section}>
-      <h2 id={headingId} ref={heading} tabIndex={-1}>
+      <SectionHeading id={headingId} ref={heading}>
         {t('admin.deletedStores.title')}
-      </h2>
+      </SectionHeading>
       {deleted.isError ? (
         <ErrorPanel error={deleted.error} onRetry={() => void deleted.refetch()} />
       ) : deleted.data === undefined ? (

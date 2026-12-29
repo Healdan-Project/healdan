@@ -6,7 +6,7 @@ import { Link } from '@tanstack/react-router'
 import { Fragment, useId, useState, type Ref } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, CopyButton, Icon, IconButton } from '@healdan/ui'
+import { Button, CopyButton, Icon, IconButton, Note, SectionHeading } from '@healdan/ui'
 import { routes } from '../addresses'
 import { Refusal } from '../forms/Refusal'
 import { t } from '../strings'
@@ -29,9 +29,9 @@ function LoggedText({ title, text }: { title: string; text: string }) {
   const titleId = useId()
   return (
     <div>
-      <h3 id={titleId} className={styles.partTitle}>
+      <SectionHeading level={3} look="group" id={titleId} className={styles.partTitle}>
         {title}
-      </h3>
+      </SectionHeading>
       <pre role="group" aria-labelledby={titleId} className={styles.text}>
         {text}
       </pre>
@@ -85,7 +85,7 @@ function Fault({ detail }: { detail: A['ErrorDetail'] }) {
         </dd>
       </dl>
       <LoggedText title={t('admin.errors.message')} text={detail.message} />
-      {detail.stack === null ? <p className={styles.note}>{t('admin.errors.noStack')}</p> : <LoggedText title={t('admin.errors.stack')} text={detail.stack} />}
+      {detail.stack === null ? <Note>{t('admin.errors.noStack')}</Note> : <LoggedText title={t('admin.errors.stack')} text={detail.stack} />}
       <div className={styles.buttons}>
         <Button isPending={busy} onPress={() => void mark()}>
           <span className={styles.row}>
@@ -126,18 +126,18 @@ export function ErrorDetails({ query, onClose, regionRef }: ErrorDetailsProps) {
   const headingId = useId()
   let body
   // Gone first: a re-read's 404 means the fault read before is no more, not that it couldn't refresh
-  if (isGone(query.error)) body = <p className={styles.note}>{t('admin.errors.gone')}</p>
+  if (isGone(query.error)) body = <Note>{t('admin.errors.gone')}</Note>
   // A fault of its own for each, so what one's button was doing doesn't stay on the next one's
   else if (query.data !== undefined) body = <Fault key={query.data.id} detail={query.data} />
   else if (query.isError) body = <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
-  else body = <p className={styles.note}>{t('common.loading')}</p>
+  else body = <Note>{t('common.loading')}</Note>
 
   return (
     <section ref={regionRef} className={styles.details} aria-labelledby={headingId} tabIndex={0}>
       <div className={styles.detailsHead}>
-        <h2 id={headingId} className={styles.detailsTitle}>
+        <SectionHeading look="panel" id={headingId}>
           {t('admin.errors.details')}
-        </h2>
+        </SectionHeading>
         <span className={styles.close}>
           <IconButton variant="quiet" size="small" icon="close" label={t('admin.errors.close')} onPress={onClose} />
         </span>

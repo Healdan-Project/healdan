@@ -6,7 +6,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useId, useRef, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { fieldErrors, idFrom, useApi, useMessageFor } from '@healdan/shell'
-import { Button, Dialog, DialogButtons, folderIcon, Icon, matterIcon, SelectField, TextField, toast, VisuallyHidden } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, folderIcon, Icon, matterIcon, Note, SectionHeading, SelectField, TextField, toast, VisuallyHidden } from '@healdan/ui'
 import { matterHref } from '../addresses'
 import { ClientDialog } from '../clients/ClientDialog'
 import { Problems } from '../forms/Problems'
@@ -348,11 +348,11 @@ function WillContain({ templateId, folderName }: { templateId: number | undefine
     templateId === undefined ? t('admin.newMatter.chooseTemplate') : tree.isError ? messageFor(tree.error) : tree.data === undefined ? t('common.loading') : undefined
   return (
     <section aria-labelledby={headingId} className={styles.contains}>
-      <h3 id={headingId} className={styles.containsTitle}>
+      <SectionHeading level={3} look="group" id={headingId} className={styles.containsTitle}>
         {t('admin.newMatter.contains')}
-      </h3>
+      </SectionHeading>
       {said !== undefined || tree.data === undefined ? (
-        <p className={formStyles.note}>{said}</p>
+        <Note>{said}</Note>
       ) : (
         <ul className={styles.tree}>
           <li>
@@ -360,7 +360,7 @@ function WillContain({ templateId, folderName }: { templateId: number | undefine
               <Icon {...matterIcon} />
               <span className={styles.nodeName}>{folderName}</span>
             </span>
-            {tree.data.children.length === 0 ? <p className={formStyles.note}>{t('admin.newMatter.emptyTemplate')}</p> : <Nodes nodes={tree.data.children} />}
+            {tree.data.children.length === 0 ? <Note>{t('admin.newMatter.emptyTemplate')}</Note> : <Nodes nodes={tree.data.children} />}
           </li>
         </ul>
       )}

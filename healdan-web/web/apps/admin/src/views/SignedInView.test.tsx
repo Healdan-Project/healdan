@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { formatDateTime } from '@healdan/ui'
 import { expectNoAxeViolations } from '../test/axe'
 import { helen, peopleRoutes, problem, sessionList, sessionRoutes, sessionRows, type Routes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
+import { chips, clearAll, openFilters } from '../test/filters'
 
 const main = () => screen.getByRole('main')
 const pane = () => screen.getByRole('navigation', { name: 'Navigation' })
@@ -70,18 +71,20 @@ describe('Signed In', () => {
 
   it('filters by a person, a search, and by what they are signed in through', async () => {
     const { api, router } = await openSignedIn()
+    await openFilters()
     await userEvent.type(within(main()).getByRole('combobox', { name: 'Person' }), 'hel')
     await userEvent.click(await screen.findByRole('option', { name: /Helen Ashcombe/ }))
     await waitFor(() => expect(router.state.location.search).toEqual({ user: String(helen.id) }))
     await waitFor(() => expect(keys()).toEqual(['k-helen-browser', 'k-helen-imac']))
 
-    const through = within(main()).getByRole('combobox', { name: 'Through' }) as HTMLSelectElement
-    expect(Array.from(through.options, (option) => option.textContent)).toEqual(['Browser or Device', 'The Browser', 'A Device'])
-    fireEvent.change(through, { target: { value: 'device' } })
+    const through = within(main()).getByRole('radiogroup', { name: 'Through' })
+    expect(within(through).getAllByRole('radio').map((one) => one.closest('label')?.textContent)).toEqual(['Browser or Device', 'The Browser', 'A Device'])
+    await userEvent.click(within(through).getByRole('radio', { name: 'A Device' }))
     await waitFor(() => expect(queries(api).at(-1)).toEqual({ user: helen.id, through: 'device', offset: 0, limit: 100 }))
     await waitFor(() => expect(keys()).toEqual(['k-helen-imac']))
 
-    await userEvent.click(within(main()).getByRole('button', { name: 'Clear Filters' }))
+    expect(chips()).toEqual(['Person: Helen Ashcombe', 'Through: A Device'])
+    await clearAll()
     await waitFor(() => expect(router.state.location.search).toEqual({}))
     await waitFor(() => expect(keys()).toHaveLength(5))
   })
@@ -89,8 +92,9 @@ describe('Signed In', () => {
   it('reads its filters from the address, and ignores what it can\'t read', async () => {
     const { api } = await openSignedIn(`/signed-in?user=${helen.id}&through=browser&sort=nope&order=up`)
     await waitFor(() => expect(queries(api).at(-1)).toEqual({ user: helen.id, through: 'browser', offset: 0, limit: 100 }))
+    await openFilters()
     await waitFor(() => expect((within(main()).getByRole('combobox', { name: 'Person' }) as HTMLInputElement).value).toBe('Helen Ashcombe'))
-    expect((within(main()).getByRole('combobox', { name: 'Through' }) as HTMLSelectElement).value).toBe('browser')
+    expect((within(main()).getByRole('radio', { name: 'The Browser' }) as HTMLInputElement).checked).toBe(true)
   })
 
   it('asks before signing a browser session out, then signs it out and reads the list again', async () => {

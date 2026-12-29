@@ -406,6 +406,10 @@ export const enUS = {
   'columns.for': 'For {list}',
   'columns.shown': 'Shown',
   'columns.more': 'More Columns',
+  // The same two lists side by side on a page (the Admin app's List Columns), and the tooltip of an available one's +
+  'columns.shownInOrder': 'Shown, in This Order',
+  'columns.available': 'Available',
+  'columns.show': 'Show {column}',
   // Above a folder's custom properties, under More Columns
   'columns.properties': 'Properties',
   'columns.alwaysShown': 'Always Shown',

@@ -22,7 +22,8 @@ export function isMatterSort(value: unknown): value is MatterSort {
 export interface MatterListQuery {
   q?: string
   clientId?: number
-  storeId?: number
+  /** The Stores, any of which a matter kept is in */
+  storeId?: number[]
   ownerId?: number
   sort?: MatterSort
   order?: SortOrder

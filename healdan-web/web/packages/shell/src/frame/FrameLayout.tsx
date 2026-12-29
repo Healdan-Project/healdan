@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react'
-import { focusInto, isInnermost, openLayer, useNarrow } from './narrow'
+import { focusInto, useLayerEsc, useNarrow } from './narrow'
 import { NAVIGATION_BUTTON, type NavigationButton } from './TopBar'
 import styles from './FrameLayout.module.css'
 
@@ -49,26 +49,15 @@ export function FrameLayout({ pathname, topBar, pane, paneId, children, mainClas
   const madeId = useId()
   const setPaneOpen = (open: boolean) => setOpenedAt(open ? pathname : undefined)
 
-  useEffect(() => {
-    if (!narrow || !paneOpen) return
-    const closeLayer = openLayer('pane')
-    focusInto(over.current)
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || !isInnermost('pane')) return
-      event.preventDefault()
-      setPaneOpen(false)
-      document.querySelector<HTMLElement>(`[${NAVIGATION_BUTTON}]`)?.focus()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      closeLayer()
-      document.removeEventListener('keydown', onKeyDown)
-    }
-    // setPaneOpen is made from the address each render
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [narrow, paneOpen])
-
   const open = narrow && paneOpen
+  useEffect(() => {
+    if (open) focusInto(over.current)
+  }, [open])
+  useLayerEsc('pane', open, () => {
+    setPaneOpen(false)
+    document.querySelector<HTMLElement>(`[${NAVIGATION_BUTTON}]`)?.focus()
+  })
+
   const content = (
     <>
       {topBar(narrow ? { open, onToggle: () => setPaneOpen(!paneOpen) } : undefined)}

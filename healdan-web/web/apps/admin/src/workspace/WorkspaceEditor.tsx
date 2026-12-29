@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { ApiError, apiPath, type adminComponents, type components } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, folderIcon, Icon, matterIcon, toast, toastWithAction, type ToastAction } from '@healdan/ui'
+import { Button, folderIcon, Icon, matterIcon, Note, toast, toastWithAction, type ToastAction } from '@healdan/ui'
 import { reindexHref } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
 import { ServerLink, useFollow } from '../frame/ServerLink'
@@ -46,7 +46,7 @@ export function WorkspaceEditor({ rootFolderId, kind, matterId }: WorkspaceEdito
   const tree = useWorkspaceTree(rootFolderId)
   const problems = useTemplateProblems(rootFolderId, kind === 'template')
   if (tree.isError) return <ErrorPanel error={tree.error} onRetry={() => void tree.refetch()} />
-  if (tree.data === undefined) return <p className={styles.note}>{t('common.loading')}</p>
+  if (tree.data === undefined) return <Note>{t('common.loading')}</Note>
   return <Editor root={tree.data} kind={kind} matterId={kind === 'matter' ? matterId : undefined} problems={problems.data ?? []} />
 }
 
@@ -259,11 +259,11 @@ function Editor({ root, kind, matterId, problems }: { root: WorkspaceNode; kind:
             )}
           </div>
           {/* Always there, so a screen reader hears it as it changes */}
-          <p role="status" className={styles.note}>
+          <Note role="status">
             {waiting !== null && t('admin.workspace.waiting', { name: findNode(root, waiting)?.name ?? '' })}
-          </p>
-          {isTop && <p className={styles.note}>{topNote}</p>}
-          {node.kind === 'search-folder' && <p className={styles.note}>{t('admin.workspace.searchFolder')}</p>}
+          </Note>
+          {isTop && <Note>{topNote}</Note>}
+          {node.kind === 'search-folder' && <Note>{t('admin.workspace.searchFolder')}</Note>}
           {/* Keyed by the folder, so what was being changed in one is never carried to another */}
           <AccessPanel key={`access-${node.id}`} node={node} root={root} parent={parent} kind={kind} warnings={problems.filter((one) => one.folderId === node.id)} />
           {node.kind === 'search-folder' ? (

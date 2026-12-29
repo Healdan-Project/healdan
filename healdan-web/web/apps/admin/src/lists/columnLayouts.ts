@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { createColumnLayouts, preferences } from '@healdan/shell'
+import { createColumnLayouts } from '@healdan/shell'
+import { adminPreferences } from '../preferences'
 
 // The Admin app's kinds of list and the columns each starts with. Their layouts are kept in this browser as
 // `healdan.admin.columns.<kind>`, by the rules every app shares (@healdan/shell's createColumnLayouts).
@@ -36,4 +37,4 @@ const DEFAULT_SHOWN: Record<ChosenKind, string[]> = {
   clients: ['number', 'name', 'matters', 'documents', 'lastActivity'],
 }
 
-export const { useListWidths, useListColumns } = createColumnLayouts<ListKind, ChosenKind>({ preferences: preferences('healdan.admin.'), defaults: DEFAULT_SHOWN })
+export const { useListWidths, useListColumns } = createColumnLayouts<ListKind, ChosenKind>({ preferences: adminPreferences, defaults: DEFAULT_SHOWN })

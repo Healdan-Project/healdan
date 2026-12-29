@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { useApi, useMe } from '@healdan/shell'
-import { Button, SandboxedHtml, Tooltip, VisuallyHidden, formatCount, toast } from '@healdan/ui'
+import { Button, formatCount, InputBox, Note, SandboxedHtml, SectionHeading, SelectBox, TextAreaBox, toast, Tooltip, VisuallyHidden } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { useFocusWhenGone } from '../focus'
 import { Problems } from '../forms/Problems'
@@ -273,23 +273,23 @@ export function MessageEditor({ message, language, unread, onLanguage }: { messa
       }}
     >
       <div>
-        <h2 ref={heading} tabIndex={-1} className={styles.messageTitle}>
+        <SectionHeading ref={heading} className={styles.messageTitle}>
           {message.title}
-        </h2>
-        <p className={settings.note}>{message.sentWhen}</p>
+        </SectionHeading>
+        <Note>{message.sentWhen}</Note>
       </div>
       {storedRefused && <Problems problems={[t(english ? 'admin.settings.messages.storedRefused' : 'admin.settings.messages.storedRefusedLanguage')]} />}
       <div className={styles.field}>
         <label htmlFor={ids.language} className={settings.label}>
           {t('admin.settings.messages.language')}
         </label>
-        <select id={ids.language} className={`${settings.input} ${settings.select}`} aria-describedby={ids.languageHint} disabled={dirty || busy !== undefined} value={language} onChange={(event) => choose(event.target.value)}>
+        <SelectBox id={ids.language} aria-describedby={ids.languageHint} disabled={dirty || busy !== undefined} value={language} onChange={(event) => choose(event.target.value)}>
           {message.languages.map((one) => (
             <option key={one.code} value={one.code}>
               {one.code === ENGLISH ? t('admin.settings.messages.languageEnglish') : one.stored ? one.name : t('admin.settings.messages.languageNone', { language: one.name })}
             </option>
           ))}
-        </select>
+        </SelectBox>
         <span id={ids.languageHint} className={settings.hint}>
           {waiting
             ? unread
@@ -308,13 +308,13 @@ export function MessageEditor({ message, language, unread, onLanguage }: { messa
           <label htmlFor={ids.subject} className={settings.label}>
             {t('admin.settings.messages.subject')}
           </label>
-          <input
+          <InputBox
             ref={subjectField}
             id={ids.subject}
             type="text"
             autoComplete="off"
             spellCheck={false}
-            className={`${settings.input} ${styles.mono}`}
+            className={styles.mono}
             aria-describedby={describedBy(ids.subjectCount, ids.subjectError, subjectProblems)}
             aria-invalid={subjectProblems.length > 0 ? true : undefined}
             value={subject}
@@ -332,12 +332,12 @@ export function MessageEditor({ message, language, unread, onLanguage }: { messa
           <label htmlFor={ids.body} className={settings.label}>
             {t('admin.settings.messages.body')}
           </label>
-          <textarea
+          <TextAreaBox
             ref={bodyField}
             id={ids.body}
             rows={14}
             spellCheck={false}
-            className={`${settings.input} ${styles.mono} ${styles.body}`}
+            className={`${styles.mono} ${styles.body}`}
             aria-describedby={describedBy(ids.bodyCount, ids.bodyError, bodyProblems)}
             aria-invalid={bodyProblems.length > 0 ? true : undefined}
             value={body}
@@ -376,11 +376,11 @@ export function MessageEditor({ message, language, unread, onLanguage }: { messa
       </fieldset>
 
       <section aria-labelledby={ids.preview} className={styles.preview}>
-        <h3 id={ids.preview} className={settings.sectionTitle}>
+        <SectionHeading level={3} look="group" id={ids.preview} className={styles.previewTitle}>
           {t('admin.settings.messages.preview')}
-        </h3>
+        </SectionHeading>
         {preview === null ? (
-          <p className={settings.note}>{t('admin.settings.messages.noPreview')}</p>
+          <Note>{t('admin.settings.messages.noPreview')}</Note>
         ) : (
           <div className={styles.made} data-stale={stale ? true : undefined}>
             <p className={styles.previewSubject}>
@@ -390,7 +390,7 @@ export function MessageEditor({ message, language, unread, onLanguage }: { messa
           </div>
         )}
         {/* A live region, there from the start, so a screen reader says the preview has fallen behind as it does */}
-        <div role="status">{noNewPreview && preview !== null && <p className={settings.note}>{t('admin.settings.messages.previewStale')}</p>}</div>
+        <div role="status">{noNewPreview && preview !== null && <Note>{t('admin.settings.messages.previewStale')}</Note>}</div>
         <Refusal failure={previewFailure} />
       </section>
 

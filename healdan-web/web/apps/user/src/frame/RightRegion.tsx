@@ -1,12 +1,11 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { focusInto, isInnermost, openLayer, useNarrow } from '@healdan/shell'
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { SideRegion, SideRegionEmpty, useLayerEsc, useNarrow } from '@healdan/shell'
 import { t } from '@healdan/ui'
 import { useSelection } from '../selection'
 import { PaneSplitter } from './PaneWidths'
-import styles from './RightRegion.module.css'
 
 /** What the right region shows (spec sections 6.1, 6.2 and 6.4) */
 export type RegionKind = 'filters' | 'details' | 'preview'
@@ -48,23 +47,11 @@ export function RightRegionProvider({ children }: { children: ReactNode }) {
   const narrow = useNarrow()
   const [narrowOpen, setNarrowOpen] = useState(false)
 
-  // Esc closes the region shown over the list, and the focus goes back to the button that opened it. A popup inside the region
-  // that takes Esc for itself stops the event first.
-  useEffect(() => {
-    if (!narrow || !narrowOpen) return
-    const closeLayer = openLayer('region')
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || !isInnermost('region')) return
-      event.preventDefault()
-      setNarrowOpen(false)
-      document.querySelector<HTMLElement>(`[${REGION_BUTTON}]`)?.focus()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      closeLayer()
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [narrow, narrowOpen])
+  // Esc closes the region shown over the list, and the focus goes back to the button that opened it
+  useLayerEsc('region', narrow && narrowOpen, () => {
+    setNarrowOpen(false)
+    document.querySelector<HTMLElement>(`[${REGION_BUTTON}]`)?.focus()
+  })
 
   const value = useMemo<RightRegion>(
     () => ({
@@ -137,41 +124,19 @@ export interface RightRegionProps {
 export function RightRegionView({ filters, details, preview, selected = false }: RightRegionProps) {
   const content = { filters, details, preview }
   const region = useRightRegion()
-  const over = useRef<HTMLElement>(null)
-  const id = useId()
-  const opened = region.narrow && region.narrowOpen
-  useEffect(() => {
-    if (!opened) return
-    focusInto(over.current)
-    // What the region holds is drawn when its data comes, which can replace the control that has the focus: until then, and
-    // for a second at most, the focus is taken again if it ends up on the page
-    const timer = setInterval(() => {
-      if (document.activeElement === document.body) focusInto(over.current)
-    }, 100)
-    const stop = setTimeout(() => clearInterval(timer), 1000)
-    return () => {
-      clearInterval(timer)
-      clearTimeout(stop)
-    }
-  }, [opened])
   const kind = regionKind(region.show ?? (selected ? 'details' : null), { filters: !!filters, details: !!details, preview: !!preview })
-  if (region.narrow) {
-    // Folded away behind the top bar's button. Opened, it covers the list, and says what it's for when it has nothing.
-    if (!region.narrowOpen) return null
-    return (
-      <section ref={over} className={`${styles.region} ${styles.over} ${kind === 'preview' ? styles.wide : ''}`} aria-label={kind ? labels[kind]() : t('frame.side')}>
-        {kind ? content[kind] : <p className={styles.empty}>{t('frame.sideEmpty')}</p>}
-      </section>
-    )
-  }
-  if (!kind) return null
+  // Folded away behind the top bar's button in a narrow window. Opened, it covers the list, and says what it's for when it
+  // has nothing.
+  if (region.narrow ? !region.narrowOpen : !kind) return null
   return (
-    <>
-      <PaneSplitter name={kind === 'preview' ? 'preview' : 'right'} aria-label={t('frame.resize', { name: labels[kind]() })} controls={id} boxClassName={styles.divider} />
-      <section id={id} className={`${styles.region} ${kind === 'preview' ? styles.wide : ''}`} aria-label={labels[kind]()}>
-        {content[kind]}
-      </section>
-    </>
+    <SideRegion
+      label={kind ? labels[kind]() : t('frame.side')}
+      over={region.narrow}
+      wide={kind === 'preview'}
+      divider={(props) => <PaneSplitter name={kind === 'preview' ? 'preview' : 'right'} {...props} />}
+    >
+      {kind ? content[kind] : <SideRegionEmpty>{t('frame.sideEmpty')}</SideRegionEmpty>}
+    </SideRegion>
   )
 }
 

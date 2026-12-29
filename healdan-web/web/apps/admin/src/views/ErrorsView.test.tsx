@@ -14,6 +14,7 @@ import { hidePage } from '../test/visibility'
 import { bringObservedIntoView } from '../test/intersection'
 import { renderApp } from '../test/renderApp'
 import { slowAnswer } from '../test/slowAnswer'
+import { chips, clearAll, funnel, openFilters } from '../test/filters'
 import { errorsSearch } from './ErrorsView'
 
 type A = adminComponents['schemas']
@@ -104,7 +105,7 @@ describe('The Errors list', () => {
     expect(screen.getByRole('radio', { name: '24 Hours' }).getAttribute('aria-checked')).toBe('true')
   })
 
-  it('filters by the words typed once the typing pauses, by area and by Unresolved, all kept in the address, and Clear Filters takes them off', async () => {
+  it('filters by the words typed once the typing pauses, by area and by Unresolved, all kept in the address, and Clear All takes the filters off', async () => {
     const { api, router } = await openErrors()
     await userEvent.type(screen.getByRole('textbox', { name: 'Message or Logger' }), '  wasabi ')
     await pause()
@@ -114,7 +115,8 @@ describe('The Errors list', () => {
 
     await userEvent.clear(screen.getByRole('textbox', { name: 'Message or Logger' }))
     await pause()
-    fireEvent.change(screen.getByRole('combobox', { name: 'Area' }), { target: { value: 'Email' } })
+    await openFilters()
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Area' })).getByRole('radio', { name: 'Email' }))
     await waitFor(() => expect(router.state.location.search).toEqual({ area: 'Email' }))
     await waitFor(() => expect(queries(api).at(-1)).toEqual({ window: '24h', area: 'Email', offset: 0, limit: 100 }))
     await waitFor(() => expect(messages()).toEqual(['Outgoing email refused: authentication failed Resolved']))
@@ -124,13 +126,14 @@ describe('The Errors list', () => {
     await waitFor(() => expect(queries(api).at(-1)).toEqual({ window: '24h', area: 'Email', unresolved: true, offset: 0, limit: 100 }))
     expect(await screen.findByText('No errors match these filters.')).toBeTruthy()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Clear Filters' }))
+    expect(chips()).toEqual(['Area: Email', 'Unresolved Only'])
+    await clearAll()
     await waitFor(() => expect(router.state.location.search).toEqual({}))
     await waitFor(() => expect(messages()).toHaveLength(errorRows.length))
     expect((screen.getByRole('checkbox', { name: 'Unresolved Only' }) as HTMLInputElement).checked).toBe(false)
-    // Clear Filters went with the filters, and the focus it had is on the words
-    expect(screen.queryByRole('button', { name: 'Clear Filters' })).toBeNull()
-    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message or Logger' }))
+    // The chips went with the filters, and the focus is on the funnel
+    expect(chips()).toEqual([])
+    expect(document.activeElement).toBe(funnel())
   })
 
   it('shows an area it has no words for as the server names it, and the rest of the screen as ever', async () => {
@@ -147,8 +150,9 @@ describe('The Errors list', () => {
 
   it('offers every area by its name, as the server names them', async () => {
     await openErrors()
-    const options = within(screen.getByRole('combobox', { name: 'Area' })).getAllByRole('option')
-    expect(options.map((one) => one.textContent)).toEqual(['Every Area', 'Previews', 'Storage', 'Search Index', 'Email', 'Sign-In', 'Background Jobs', 'Server'])
+    await openFilters()
+    const options = within(screen.getByRole('radiogroup', { name: 'Area' })).getAllByRole('radio')
+    expect(options.map((one) => one.closest('label')?.textContent)).toEqual(['Every Area', 'Previews', 'Storage', 'Search Index', 'Email', 'Sign-In', 'Background Jobs', 'Server'])
   })
 
   it('asks for the next 100 faults as the end of the list comes into view', async () => {

@@ -1803,7 +1803,7 @@ sort by comes last either way. A matter's `number` is text with its client's, su
   (null once that account is deleted), `template` (null when it was made from none, or that template isn't live
   now), figures and `folderId`, the matter's own folder. `q` keeps the matters whose number, as `1001.1`, starts with
   it, or whose name or client's name contains it; `clientId`, `storeId` and `ownerId` keep a client's, a Store's or
-  an owner's; all of them apply together. `sort` is `number` (the default, by client number, then matter number),
+  an owner's, and `storeId` can be repeated for any of several Stores; all of them apply together. `sort` is `number` (the default, by client number, then matter number),
   `name`, `client`, `store`, `owner`, `template`, `documents`, `bytes` or `lastActivity`.
 - **`GET /v1/admin/matters/next-number?clientId=`**: the client's highest matter number plus 1, or the install's when
   numbers are system-wide, deleted matters included, as a number is never used again; 1 with none. It reserves

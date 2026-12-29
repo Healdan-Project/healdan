@@ -1,11 +1,11 @@
 /* SPDX-FileCopyrightText: 2026 The Healdan Project
    SPDX-License-Identifier: LGPL-3.0-only */
 
-/* --right-width and --preview-width are the widths the region's divider sets (PaneWidths.tsx), which the frame holds in a
-   wide window only; these fallbacks are the defaults. Its border is inside its width, so the list has the rest to the pixel
-   (paneLayout.ts). Relative, so what is drawn away for a screen reader inside it (a hidden label, a tick box's input) scrolls
+/* --right-width and --preview-width are the widths the region's divider sets (the User app's PaneWidths.tsx, FiltersBeside.tsx),
+   in a wide window only; these fallbacks are the defaults. Its border is inside its width, so the list has the rest to the pixel
+   (sideWidths.ts). Relative, so what is drawn away for a screen reader inside it (a hidden label, a tick box's input) scrolls
    with it and never makes the page scroll. */
-.region {
+.sideRegion {
   position: relative;
   flex: none;
   box-sizing: border-box;
@@ -16,12 +16,12 @@
 }
 
 /* A page needs more room than a document's details do */
-.wide {
+.sideRegionWide {
   width: var(--preview-width, clamp(360px, 42vw, 640px));
 }
 
 /* The divider's box: no width, at the region's edge, above the list's gutter */
-.divider {
+.sideRegionDivider {
   position: relative;
   flex: none;
   width: 0;
@@ -29,7 +29,7 @@
 
 /* In a narrow window the region is folded away, and opens over the list, below the top bar, at the right edge, at its own
    width whatever the divider set in a wide one */
-.over {
+.sideRegionOver {
   position: fixed;
   inset-block: 52px 0;
   inset-inline-end: 0;
@@ -40,11 +40,11 @@
   box-shadow: var(--hd-shadow-popup);
 }
 
-.over.wide {
+.sideRegionOver.sideRegionWide {
   width: clamp(360px, 42vw, 640px);
 }
 
-.empty {
+.sideRegionEmpty {
   margin: 0;
   padding: var(--hd-space-5);
   color: var(--hd-text-secondary);
