@@ -243,7 +243,10 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(main().getByText('Smoke Cloud', { exact: true })).toBeVisible()
         await check("a backend's page")
         // Its Key History: the seed's showing and confirmation of its recovery key
-        await main().getByRole('button', { name: 'Key History' }).click()
+        await main().getByRole('button', { name: 'Recovery Key', exact: true }).click()
+        await expect(page.getByRole('menuitem', { name: 'Key History' })).toBeVisible()
+        await check('the Recovery Key menu')
+        await page.getByRole('menuitem', { name: 'Key History' }).click()
         const history = page.getByRole('dialog', { name: 'Key History of Smoke Garage' })
         await expect(history.getByRole('row').nth(1)).toBeVisible()
         await check('Key History')
@@ -297,7 +300,10 @@ for (const scheme of ['light', 'dark'] as const) {
       await check("a person's page")
 
       await test.step('Reset Password: its question, and the temporary password it shows', async () => {
-        await main().getByRole('button', { name: 'Reset Password' }).click()
+        await main().getByRole('button', { name: 'More', exact: true }).click()
+        await expect(page.getByRole('menuitem', { name: 'Reset Password' })).toBeVisible()
+        await check("a person's More menu")
+        await page.getByRole('menuitem', { name: 'Reset Password' }).click()
         const question = page.getByRole('alertdialog', { name: `Reset the Password of ${own.person}?` })
         await expect(question).toBeVisible()
         await check("Reset Password's question")
@@ -310,13 +316,14 @@ for (const scheme of ['light', 'dark'] as const) {
       })
 
       await test.step("Disable's question, cancelled", async () => {
-        await main().getByRole('button', { name: 'Disable', exact: true }).click()
+        await main().getByRole('button', { name: 'More', exact: true }).click()
+        await page.getByRole('menuitem', { name: 'Disable', exact: true }).click()
         const question = page.getByRole('alertdialog', { name: `Disable ${own.person}?` })
         await expect(question).toBeVisible()
         await check("Disable's question")
         await question.getByRole('button', { name: 'Cancel' }).click()
         await expect(question).toBeHidden()
-        await expect(main().getByRole('button', { name: 'Disable', exact: true })).toBeVisible()
+        await expect(main().getByRole('button', { name: 'More', exact: true })).toBeFocused()
       })
 
       await pane.getByRole('link', { name: 'Groups' }).click()
@@ -430,7 +437,7 @@ for (const scheme of ['light', 'dark'] as const) {
           await expect(main().getByRole('heading', { level: 1, name: 'Audit Trail' })).toBeVisible()
           await expect(rows('Audit Trail').first()).toBeVisible()
           await expect(main().getByText('Loading…')).toHaveCount(0)
-          // Refresh and Export CSV, buttons beside the title
+          // Refresh and Export CSV, icons beside the title
           await expect(main().getByRole('button', { name: 'Refresh', exact: true })).toBeVisible()
           await expect(main().getByRole('button', { name: 'Export CSV' })).toBeVisible()
           await check('the Audit Trail')

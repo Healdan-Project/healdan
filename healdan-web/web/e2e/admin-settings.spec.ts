@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { expect, test, type APIRequestContext, type BrowserContext, type Locator, type Page } from '@playwright/test'
-import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, deviceToken, escaped, matterFolders, sessionApi, signIn, specsFolder } from './helpers'
+import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, deviceToken, escaped, fromMore, matterFolders, sessionApi, signIn, specsFolder } from './helpers'
 
 // Healdan Admin's first Settings pages end to end (Stage 2 spec 6.1, 6.2, 7.3 to 7.6 and 14.1), as the stack's admin.
 // The left pane's Settings group lists Firm, Passwords and Sessions, Email and Documents, and each opens its page. Each
@@ -320,7 +320,7 @@ test("Passwords and Sessions: a longer minimum refuses, at Reset Password's chan
   await test.step("Reset Password on the person's page shows a temporary password", async () => {
     await admin.goto(`/admin/users/${personId}`)
     await expect(main(admin).getByRole('heading', { level: 1, name: names.person })).toBeVisible()
-    await main(admin).getByRole('button', { name: 'Reset Password' }).click()
+    await fromMore(admin, 'Reset Password')
     await admin.getByRole('alertdialog', { name: `Reset the Password of ${names.person}?` }).getByRole('button', { name: 'Reset Password' }).click()
     const done = admin.getByRole('dialog', { name: `New Password for ${names.person}` })
     await expect(done).toBeVisible()

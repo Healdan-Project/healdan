@@ -389,7 +389,7 @@ describe("The Audit Trail's list", () => {
     })
     await waitFor(() => expect(rows()).toHaveLength(auditRows.length))
     const actions = within(main()).getByRole('heading', { level: 1, name: 'Audit Trail' }).parentElement!
-    expect(within(actions).getAllByRole('button').map((button) => button.textContent)).toEqual(['Refresh', 'Export CSV'])
+    expect(within(actions).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Refresh', 'Export CSV'])
     added = true
     const refresh = within(actions).getByRole('button', { name: 'Refresh' })
     await userEvent.click(refresh)

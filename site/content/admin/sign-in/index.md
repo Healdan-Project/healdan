@@ -154,7 +154,7 @@ through a provider works only on a page reached over `https://`, at the address 
 
 The **Group Map** tab maps the provider's groups to Healdan's, in rows of **Provider Group** and **Healdan Group**.
 It says its two rules in words above them. **Add a Row** adds one: type the provider group, and find the Healdan group
-by its name. **Remove** takes a row out. Save to keep them.
+by its name. **Remove Row**, the **×** at its end, takes a row out. Save to keep them.
 
 - **A provider group** is a value the groups claim carries: an Entra ID group's object id, or an app role with the
   Groups Claim set to `roles`, or an Authentik group's name.
@@ -295,7 +295,7 @@ who can try it.
 
 With **Email When admin Signs In with Its Password** ticked, below the list, Healdan emails the people under **Who Gets
 It** each time `admin` signs in with its password while a provider is on. **Add a Recipient** finds a person by name or
-username, and **Remove** beside one takes them off. Each needs an email address in Healdan. `admin` gets it to begin
+username, and the **×** beside one takes them off. Each needs an email address in Healdan. `admin` gets it to begin
 with, and its address is LogicalDOC's placeholder, `admin@admin.net`, until you change it, so give it a real one or
 name your own account instead. The alert is off to begin with, and **Save** refuses it on with nobody to get it.
 

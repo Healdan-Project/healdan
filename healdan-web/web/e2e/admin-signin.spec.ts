@@ -245,9 +245,10 @@ test("back as admin, Linked People lists them, and their page's Unlink signs the
   await expect(main(admin).getByRole('heading', { level: 1, name: PERSON.name })).toBeVisible()
   await expect(fact(admin, 'Signs In With')).toHaveText(names.label)
   await expect(main(admin).getByRole('list', { name: `Groups of ${PERSON.name}` }).getByRole('link', { name: names.group })).toBeVisible()
-  await expect(main(admin).getByRole('button', { name: 'Reset Password' })).toHaveCount(0)
-
-  await main(admin).getByRole('button', { name: `Unlink from ${names.provider}…` }).click()
+  await main(admin).getByRole('button', { name: 'More', exact: true }).click()
+  await expect(admin.getByRole('menuitem', { name: `Unlink from ${names.provider}…` })).toBeVisible()
+  await expect(admin.getByRole('menuitem', { name: 'Reset Password' })).toHaveCount(0)
+  await admin.getByRole('menuitem', { name: `Unlink from ${names.provider}…` }).click()
   const question = admin.getByRole('alertdialog', { name: `Unlink ${PERSON.name} from ${names.provider}?` })
   await expect(question).toContainText(`${PERSON.name} will sign in with a password from now on.`)
   await expect(question).toContainText('Healdan emails a temporary password to sso-unlink@smoke.example and signs out')
@@ -265,9 +266,12 @@ test("back as admin, Linked People lists them, and their page's Unlink signs the
   }
 
   // A password account now, with Reset Password where Unlink was, and their browser signed out
-  await expect(main(admin).getByRole('button', { name: 'Reset Password' })).toBeVisible()
-  await expect(main(admin).getByRole('button', { name: /^Unlink from/ })).toHaveCount(0)
   await expect(fact(admin, 'Signs In With')).toHaveText('Password, which they must change at their next sign-in')
+  await main(admin).getByRole('button', { name: 'More', exact: true }).click()
+  await expect(admin.getByRole('menuitem', { name: 'Reset Password' })).toBeVisible()
+  await expect(admin.getByRole('menuitem', { name: /^Unlink from/ })).toHaveCount(0)
+  await admin.keyboard.press('Escape')
+  await expect(admin.getByRole('menu')).toHaveCount(0)
   await expect.poll(() => meStatus(person), { message: "the person's next request" }).toBe(401)
 
   // The provider's count falls, on its page and in the list

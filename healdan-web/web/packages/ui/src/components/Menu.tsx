@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import {
   Menu as AriaMenu,
   MenuItem as AriaMenuItem,
@@ -29,6 +29,12 @@ export interface MenuProps {
   variant?: ButtonProps['variant']
   /** The button doesn't open the menu */
   isDisabled?: boolean
+  /** Drawn after an icon button's icon, as the small chevron of one that says it opens a menu */
+  badge?: ReactNode
+  /** What describes an icon button, as the sentences saying why some of its items are greyed out */
+  'aria-describedby'?: string
+  /** The icon button itself, for a page that gives it the focus back */
+  buttonRef?: Ref<HTMLButtonElement>
   /** A tooltip on the button, for one that is only an icon: its words are the button's name, as a rule */
   tooltip?: string
   /** The key that does the same, shown in the tooltip */
@@ -36,10 +42,10 @@ export interface MenuProps {
   children: ReactNode
 }
 
-export function Menu({ label, icon, size, children, tooltip, keys, ...rest }: MenuProps) {
+export function Menu({ label, icon, size, children, tooltip, keys, badge, buttonRef, 'aria-describedby': describedBy, ...rest }: MenuProps) {
   const name = rest['aria-label']
   const trigger = icon ? (
-    <IconButton icon={icon} size={size} label={tooltip ?? name ?? ''} name={name} keys={keys} variant={rest.variant} isDisabled={rest.isDisabled} />
+    <IconButton ref={buttonRef} icon={icon} size={size} label={tooltip ?? name ?? ''} name={name} keys={keys} badge={badge} aria-describedby={describedBy} variant={rest.variant} isDisabled={rest.isDisabled} />
   ) : tooltip ? (
     <Tooltip label={tooltip} keys={keys}>
       <Button {...rest}>{label}</Button>

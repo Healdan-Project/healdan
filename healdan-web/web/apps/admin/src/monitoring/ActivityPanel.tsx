@@ -4,7 +4,7 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { Button, Icon } from '@healdan/ui'
+import { IconButton } from '@healdan/ui'
 import { routes } from '../addresses'
 import { t } from '../strings'
 import { DaysFilter, KindsFilter } from './AuditFilters'
@@ -52,12 +52,7 @@ export function ActivityPanel({ fixed, name }: ActivityPanelProps) {
       <div className={styles.activityHead}>
         {!ofProvider && <KindsFilter offered={ofMatter ? matterKinds : auditKinds} value={filters.kind ?? []} onChange={(kind) => change({ kind })} />}
         <div className={styles.activityLinks}>
-          <Button isPending={refreshing} onPress={refresh}>
-            <span className={styles.label}>
-              <Icon name="refresh" size={14} />
-              {t('admin.audit.refresh')}
-            </span>
-          </Button>
+          <IconButton icon="refresh" label={t('admin.audit.refresh')} isPending={refreshing} onPress={refresh} />
           {!ofProvider && (
             <Link to={routes.audit} search={'matterId' in fixed ? { kind: filters.kind, matter: fixed.matterId, ...days } : { kind: filters.kind, user: fixed.userId, ...days }} className={styles.link}>
               {t('admin.activity.inAuditTrail')}

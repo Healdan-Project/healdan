@@ -4,7 +4,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useRef } from 'react'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, Icon, Note, PageHead, SelectField, StatusDot, Tabs, TextField, ToggleButtons } from '@healdan/ui'
+import { ButtonGroup, IconButton, Note, PageHead, SelectField, StatusDot, Tabs, TextField, ToggleButtons } from '@healdan/ui'
 import { routes } from '../addresses'
 import { useDownload } from '../download'
 import { Refusal } from '../forms/Refusal'
@@ -112,15 +112,14 @@ export function ServerLogView({ search }: { search: ServerLogSearch }) {
         titleId={headingId}
         actions={
           shown !== undefined && !onLevels && (
-            <>
-              <Button onPress={lines.following ? lines.pause : lines.follow}>{t(lines.following ? 'admin.serverLog.pause' : 'admin.serverLog.follow')}</Button>
-              <Button isPending={download.checking} onPress={() => void download.start(() => api.get('/v1/admin/logs'))}>
-                <span className={styles.row}>
-                  <Icon name="download" size={14} />
-                  {t('admin.serverLog.download')}
-                </span>
-              </Button>
-            </>
+            <ButtonGroup label={t('admin.page.actions')}>
+              <IconButton
+                icon={lines.following ? 'playerPause' : 'playerPlay'}
+                label={t(lines.following ? 'admin.serverLog.pause' : 'admin.serverLog.follow')}
+                onPress={lines.following ? lines.pause : lines.follow}
+              />
+              <IconButton icon="download" label={t('admin.serverLog.download')} isPending={download.checking} onPress={() => void download.start(() => api.get('/v1/admin/logs'))} />
+            </ButtonGroup>
           )
         }
       />

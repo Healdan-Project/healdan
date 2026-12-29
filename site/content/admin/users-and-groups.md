@@ -75,9 +75,9 @@ stays open, with what you typed in it.
 
 A person's page, at `/admin/users/` and their account's number, has their name, with **Users**, in the crumb above it,
 going back to the list, and their status beside the name: **Active**, **Disabled**, or **Blocked until** the time the
-block ends. The Admin app's find opens it too. Beside the name are its actions:
+block ends. The Admin app's find opens it too. Beside the name are two icons: **Edit** (a pencil), for their names,
+email, language and time zone (see [Edit](#edit)), and **More** (**⋯**), a menu with the other actions:
 
-- **Edit:** their names, email, language and time zone. See [Edit](#edit).
 - **Reset Password**, for a password account only. See [Reset Password](#reset-password).
 - **Unlink from Authentik…** (with the provider's name), in its place for an account that signs in through a provider.
   See [Unlink](#unlink).
@@ -87,8 +87,8 @@ block ends. The Admin app's find opens it too. Beside the name are its actions:
 - **Delete…**, for a disabled account, after **Enable**: see [Delete](#delete).
 
 **Disable**, **Delete…**, **Sign Out Everywhere** and **Reset Password** ask first, and **Enable** and **Clear Sign-In Block**,
-which take nothing away, don't. Where Healdan would refuse one of these, it's greyed out, and the page says why under
-the actions, in Healdan's own words, such as "You can't disable your own account." on yours: see [What Healdan
+which take nothing away, don't. Where Healdan would refuse one of these, it's greyed out in the menu, and the page says
+why under the actions, without the menu open, in Healdan's own words, such as "You can't disable your own account." on yours: see [What Healdan
 Refuses](#what-healdan-refuses). Should something change meanwhile, Healdan's refusal shows when you try, under the
 actions, until you open a dialog or their status changes. **Unlink** is offered only for an account that signs in
 through a provider. It's never greyed out, and it asks first.
@@ -164,7 +164,7 @@ first sign-in.
 
 - **Add Someone** finds a person as you type, among the accounts that can sign in. They can then do everything the
   person can. For an administrator the dialog warns that this takes in the Admin app and every document.
-- **Remove** asks first, then stops them signing in that way and closes what they have open as the person. Their own
+- **Remove** (the **×** on their row) asks first, then stops them signing in that way and closes what they have open as the person. Their own
   sign-in stays.
 
 The list goes one way: letting Bob sign in as Jane doesn't let Jane sign in as Bob. Nobody can sign in as someone who
@@ -272,7 +272,7 @@ next sign-in through it, from what the provider has.
 
 ## Reset Password
 
-**Reset Password**, for a password account, gives the person a new temporary password, which they have to change at
+**Reset Password**, in the **More** menu (**⋯**) on a password account's page, gives the person a new temporary password, which they have to change at
 their next sign-in. It asks first, "Reset the Password of Ann Lee?", and says they're signed out everywhere. While
 [outgoing email](../system/outgoing-email/#when-email-counts-as-set-up) is set up and they have an email address, it
 offers **Email It to Them**; otherwise it says the password will be shown. Then it shows the password once, or says it
@@ -292,7 +292,7 @@ else's hands. It also lifts a [sign-in block](#clear-sign-in-block) on their use
 
 ## Unlink
 
-**Unlink from Authentik…**, on the page of someone who signs in through a provider (Authentik here), makes theirs a
+**Unlink from Authentik…**, in the **More** menu (**⋯**) on the page of someone who signs in through a provider (Authentik here), makes theirs a
 password account. It asks first, "Unlink Ann Lee from Authentik?", and says what happens: they sign in with a
 password from now on; Healdan emails a temporary password to their address and signs out the devices they
 use; and their documents and groups stay as they are. If the password can't be emailed, it's shown
@@ -429,7 +429,7 @@ scroll down to them. **New Group**, beside the title, makes one. Select a group,
 ### A Group's Page
 
 A group's page, at `/admin/groups/` and its number, has its name, with **Groups**, in the crumb above it, going back to
-the list, and **Fixed** beside a fixed group's name. Beside the name are **Rename**, **Edit Description** and
+the list, and **Fixed** beside a fixed group's name. Beside the name are icons for **Rename**, **Edit Description** and
 **Delete**. Under them are:
 
 - **Description**, or **None**;
@@ -457,12 +457,12 @@ as a block starts or ends, can move into the part already shown and be missed un
 lasts until you leave the page. The columns resize, and their widths are kept for
 every group's members: see [Columns](../the-admin-app/#columns). With the keyboard, Tab into the list, the Up and Down
 keys choose a member, and the Left and Right keys move along their row to their name, which Enter opens, and to
-**Remove**.
+**Remove**, the **×**.
 
 - **Add Member** finds a person by name or username, among the accounts that can sign in, and **Add** adds them at once.
   Someone already in the group is said so before **Add**, and adding someone already in it changes nothing. Adding
   someone to `admin` asks first: see [Day-to-Day Accounts Shouldn't Be Admins](#day-to-day-accounts-shouldnt-be-admins).
-- **Remove**, beside a member, asks first, "Take Ann Lee Out of Partners?", saying they lose what the group gives them
+- **Remove** (the **×** on a member's row) asks first, "Take Ann Lee Out of Partners?", saying they lose what the group gives them
   unless another of their groups gives it too, then takes them out. Taking someone out of `admin` says they can no
   longer use the Admin app, nor read every document.
 - **Where Healdan would refuse** taking someone out, the member's row says why in place of **Remove**: a read-only

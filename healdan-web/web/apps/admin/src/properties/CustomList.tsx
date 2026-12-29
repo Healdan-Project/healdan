@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, formatCount, Icon, PlainTable, StatusDot, TableBox, toast, VisuallyHidden } from '@healdan/ui'
+import { Button, formatCount, Icon, IconButton, PlainTable, StatusDot, TableBox, toast, VisuallyHidden } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { Refusal } from '../forms/Refusal'
 import { t } from '../strings'
@@ -87,9 +87,7 @@ export function CustomList({ page }: { page: A['PropertiesPage'] }) {
                     <MoveButtons id={one.name} name={one.label} index={index} count={custom.length} ordering={ordering} />
                   </td>
                   <td>
-                    <Button variant="quiet" aria-label={t('admin.settings.properties.editName', { name: one.label })} onPress={() => setOpen({ kind: 'edit', target: one })}>
-                      {t('admin.settings.properties.edit')}
-                    </Button>
+                    <IconButton size="small" variant="quiet" icon="pencil" label={t('admin.settings.properties.editName', { name: one.label })} onPress={() => setOpen({ kind: 'edit', target: one })} />
                   </td>
                 </tr>
               ))}

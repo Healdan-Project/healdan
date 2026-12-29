@@ -208,7 +208,7 @@ export function SearchIndexView({ search }: { search: SearchIndexSearch }) {
             }}
           >
             <span className={styles.withIcon}>
-              <Icon name="refresh" />
+              <Icon name="fileSearch" />
               {t('admin.searchIndex.reindex')}
             </span>
           </Button>

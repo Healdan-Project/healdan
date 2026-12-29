@@ -45,13 +45,13 @@ Until you confirm it, no Store can use the backend: a Store's choice of backend 
 ends "Its recovery key isn't confirmed, so no Store can use it yet.", and its page's **Recovery Key** says **Not
 Confirmed**. **Later** closes the window without confirming, and the backend's page opens. To confirm it from there:
 
-- **Confirm Recovery Key**, on its page while the key isn't confirmed, asks for the last group from where you saved
+- **Confirm Recovery Key**, in the **Recovery Key** menu on its page while the key isn't confirmed, asks for the last group from where you saved
   the key, without showing it again.
 - **Show Recovery Key** shows the key again, and asks for its last group too, until it's confirmed.
 
 ## Showing It Again
 
-On the backend's page, **Show Recovery Key** asks first, "Show the Recovery Key of Cloud Storage?", saying that each
+On the backend's page, **Show Recovery Key**, in the **Recovery Key** menu (the key at the top), asks first, "Show the Recovery Key of Cloud Storage?", saying that each
 showing is recorded, with who and when, in its Key History, and that the server's log says it was shown. **Show
 Recovery Key**, in that question, shows the key, in the same window as at the add, with **Copy**; **Cancel** shows
 nothing and records nothing. A backend whose key file is missing has no key to show: "The key file of this backend is
@@ -60,7 +60,7 @@ missing or can't be read, so there is no key to show: enter its recovery key to 
 Every showing is recorded, the one when the backend was added included:
 
 - **Key Last Shown,** on the Backends list and the backend's page, shows the latest, and to whom.
-- **Key History,** on the backend's page, lists every showing and every entering of its recovery key, newest first:
+- **Key History,** in the same menu, lists every showing and every entering of its recovery key, newest first:
   **When**, **What** (**Recovery Key Shown** or **Recovery Key Entered**) and **By**. Once the backend is removed,
   no screen shows its history, as its page has gone, but Healdan keeps it in its records and in the administration
   record.
@@ -72,7 +72,7 @@ The server's log records each showing too, but never the key.
 A backend whose key file is missing or isn't its own fails. Test says "The key file of this backend is missing", or
 that the key file "isn't the key it was made with", as after a restore from the wrong backup. To put it back:
 
-1. On the backend's page, press **Enter Recovery Key**.
+1. On the backend's page, open the **Recovery Key** menu (the key at the top) and choose **Enter Recovery Key**.
 2. Type or paste the key in **Recovery Key**, and press **Enter**. It's read in any case, with spaces and hyphens
    ignored.
 

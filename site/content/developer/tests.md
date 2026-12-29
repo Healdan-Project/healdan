@@ -1550,9 +1550,9 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     its Overview and Workspace tabs, and Workspace Templates, with the smoke fixture's client 1 and matter 1.1, which
     it only reads, so it needs the smoke overlay), Phase 3's (the Stores list, the smoke fixture's Store `Smoke` on
     its three tabs, the Backends list with the storage settings, and `Smoke Garage`'s page, which it only reads too,
-    with **Change Backend** on `Smoke`, **Add Backend** and `Smoke Garage`'s **Key History**, each closed with no
+    with **Change Backend** on `Smoke`, **Add Backend** and `Smoke Garage`'s **Recovery Key** menu and **Key History**, each closed with no
     request that writes, and the Stores and Backends lists at 768 × 1024), Phase 4's (the Users list, a person's page,
-    the Groups list and a group's page, with **New User** and the temporary password it shows, **Reset Password**'s
+    the Groups list and a group's page, with **New User** and the temporary password it shows, the person's **More** menu, **Reset Password**'s
     question and the password it shows, **Disable**'s question, cancelled, **New Group**, and **Add Member** with its
     list of people open, cancelled), Phase 5's (Errors and the first fault's details, when there is one, the Server
     Log following and paused, its **Detail Levels** tab and **Add a Part…**, cancelled, the Audit Trail with its **Refresh** and **Export CSV**, a row's details and its

@@ -45,10 +45,30 @@ const facts = () => {
   return Array.from(list.querySelectorAll('dt'), (term) => [term.textContent, term.nextElementSibling?.textContent])
 }
 const action = (name: string) => within(main()).queryByRole('button', { name })
+/** The names of the page's own actions, beside its title: icons, each named by its tooltip */
+const headActions = () =>
+  within(main())
+    .getAllByRole('button')
+    .filter((button) => button.closest('[class*="pageHeadActions"]') !== null)
+    .map((button) => button.getAttribute('aria-label'))
+/** What the More menu offers, each with whether it's greyed out: opened, read and closed, as the page is hidden behind it */
+async function moreItems() {
+  await userEvent.click(action('More')!)
+  const items = within(await screen.findByRole('menu')).getAllByRole('menuitem').map((item) => [item.textContent, item.getAttribute('aria-disabled') === 'true'])
+  await userEvent.keyboard('{Escape}')
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+  return items
+}
+const moreNames = async () => (await moreItems()).map(([name]) => name)
+/** Chooses one of the More menu's items */
+async function choose(name: string) {
+  await userEvent.click(action('More')!)
+  await userEvent.click(await screen.findByRole('menuitem', { name }))
+}
 const isDisabled = (button: HTMLElement | null) => button?.getAttribute('disabled') !== null
 const groupsOf = (name: string) => within(within(main()).getByRole('list', { name: `Groups of ${name}` })).getAllByRole('listitem')
-/** What a button's description says: the sentence its aria-describedby names */
-const why = (button: HTMLElement | null) => document.getElementById(button?.getAttribute('aria-describedby') ?? '')?.textContent
+/** What a button's description says: the sentences its aria-describedby names */
+const why = (button: HTMLElement | null) => (button?.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean).map((id) => document.getElementById(id)?.textContent)
 
 async function openPerson(id: number, over: Routes = {}) {
   const rendered = await renderApp(`/users/${id}`, { ...peopleRoutes(), ...over })
@@ -72,9 +92,10 @@ describe("A person's page", () => {
       ['Account Made', formatDate('2026-10-01T09:00:00Z')],
       ['Last Sign-In', formatDateTime('2026-11-19T10:39:00Z')],
     ]))
-    expect(['Edit', 'Reset Password', 'Sign Out Everywhere', 'Disable'].map((name) => isDisabled(action(name)))).toEqual([false, false, false, false])
-    expect(action('Enable')).toBeNull()
-    expect(action('Clear Sign-In Block')).toBeNull()
+    // Edit is an icon; what changes how they sign in is in words, in the More menu
+    expect(headActions()).toEqual(['Edit', 'More'])
+    expect(action('More')?.getAttribute('aria-describedby')).toBeNull()
+    expect(await moreItems()).toEqual([['Reset Password', false], ['Sign Out Everywhere', false], ['Disable', false]])
     // Everyone stays, as every account but a read-only one is in it
     expect(groupsOf('Priya Nair').map((item) => item.textContent)).toEqual(['EveryoneEveryone but a read-only account is in Everyone.', 'Trainees'])
     expect(within(main()).getByRole('button', { name: 'Remove Trainees' })).toBeTruthy()
@@ -95,7 +116,7 @@ describe("A person's page", () => {
 
   it("offers no Reset Password to someone who signs in through a provider, and says what its group map sets again", async () => {
     const { view } = await openPerson(helenRow.id)
-    expect(action('Reset Password')).toBeNull()
+    expect(await moreNames()).not.toContain('Reset Password')
     expect(facts()).toContainEqual(['Signs In With', 'Authentik'])
     expect(facts()).toContainEqual(['Time Zone', 'None'])
     expect(within(main()).getByText('Helen Ashcombe signs in through Authentik: in a group its group map names, a change made here is set again at their next sign-in.')).toBeTruthy()
@@ -109,13 +130,11 @@ describe("A person's page", () => {
 
   it('offers Unlink from their provider where Reset Password would be, to someone who signs in through one, and only to them (spec 7.2)', async () => {
     const { view } = await openPerson(helenRow.id)
-    const actions = within(main()).getAllByRole('button').filter((button) => button.closest('[class*="pageHeadActions"]') !== null)
-    expect(actions.map((button) => button.textContent)).toEqual(['Edit', 'Unlink from Authentik…', 'Sign Out Everywhere', 'Disable'])
-    expect(isDisabled(action('Unlink from Authentik…'))).toBe(false)
+    expect(await moreItems()).toEqual([['Unlink from Authentik…', false], ['Sign Out Everywhere', false], ['Disable', false]])
     await expectNoAxeViolations(view.container)
     view.unmount()
     await openPerson(priyaRow.id)
-    expect(within(main()).queryByRole('button', { name: /^Unlink/ })).toBeNull()
+    expect((await moreNames()).filter((name) => String(name).startsWith('Unlink'))).toEqual([])
   })
 
   it("asks before Unlink, naming the person, their address and their devices, then unlinks them, and the page shows a password account", async () => {
@@ -127,7 +146,7 @@ describe("A person's page", () => {
         return { userId: 5, username: 'helen', name: 'Helen Ashcombe', temporaryPassword: null } satisfies A['UnlinkedPerson']
       },
     })
-    await userEvent.click(action('Unlink from Authentik…')!)
+    await choose('Unlink from Authentik…')
     const question = await screen.findByRole('alertdialog', { name: 'Unlink Helen Ashcombe from Authentik?' })
     expect(question.textContent).toContain('Helen Ashcombe will sign in with a password from now on.')
     expect(question.textContent).toContain(
@@ -140,11 +159,10 @@ describe("A person's page", () => {
     await userEvent.click(within(question).getByRole('button', { name: 'Unlink' }))
     expect(await screen.findByText('Unlinked Helen Ashcombe. Their temporary password was emailed to them.')).toBeTruthy()
     expect(api.callsTo('POST /v1/admin/users/5/unlink')).toHaveLength(1)
-    // The page is asked again: a password account now, with Reset Password where Unlink was, and the focus on it
-    const reset = await within(main()).findByRole('button', { name: 'Reset Password' })
-    expect(action('Unlink from Authentik…')).toBeNull()
-    expect(facts()).toContainEqual(['Signs In With', 'Password, which they must change at their next sign-in'])
-    await waitFor(() => expect(document.activeElement).toBe(reset))
+    // The page is asked again: a password account now, the focus back on the menu, with Reset Password where Unlink was
+    await waitFor(() => expect(facts()).toContainEqual(['Signs In With', 'Password, which they must change at their next sign-in']))
+    await waitFor(() => expect(document.activeElement).toBe(action('More')))
+    expect(await moreNames()).toEqual(['Reset Password', 'Sign Out Everywhere', 'Disable'])
     // Their devices too, which the unlink signed out
     expect(api.callsTo('GET /v1/admin/users/5/devices').length).toBeGreaterThan(1)
   })
@@ -159,33 +177,29 @@ describe("A person's page", () => {
         return { userId: 5, username: 'helen', name: 'Helen Ashcombe', temporaryPassword: PASSWORD } satisfies A['UnlinkedPerson']
       },
     })
-    await userEvent.click(action('Unlink from Authentik…')!)
+    await choose('Unlink from Authentik…')
     await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Unlink Helen Ashcombe from Authentik?' })).getByRole('button', { name: 'Unlink' }))
     const shown = await screen.findByRole('dialog', { name: 'Helen Ashcombe Is Unlinked' })
     expect(within(shown).getByRole('group', { name: 'Temporary Password' }).textContent).toBe(PASSWORD)
     // The page reads them again behind it, a password account now, and the password stays until Done
-    await within(screen.getByRole('main', { hidden: true })).findByRole('button', { name: 'Reset Password', hidden: true })
+    await within(screen.getByRole('main', { hidden: true })).findByText('Password, which they must change at their next sign-in')
     await userEvent.keyboard('{Escape}')
     expect(screen.getByRole('dialog', { name: 'Helen Ashcombe Is Unlinked' })).toBe(shown)
     await userEvent.click(within(shown).getByRole('button', { name: 'Done' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(document.body.textContent).not.toContain(PASSWORD)
-    // Unlink went while the password was shown, so the focus goes to Reset Password, which stands where it was
-    await waitFor(() => expect(document.activeElement).toBe(action('Reset Password')))
+    // Unlink left the menu while the password was shown, and the focus still goes back to the menu
+    await waitFor(() => expect(document.activeElement).toBe(action('More')))
     vi.unstubAllGlobals()
   })
 
   it("greys out what the server would refuse, with its sentence: here the admin account's own, which is the caller's", async () => {
     const { view } = await openPerson(adminRow.id)
-    expect(isDisabled(action('Disable'))).toBe(true)
-    expect(isDisabled(action('Reset Password'))).toBe(true)
-    expect(isDisabled(action('Sign Out Everywhere'))).toBe(false)
+    expect(await moreItems()).toEqual([['Reset Password', true], ['Sign Out Everywhere', false], ['Disable', true]])
     expect(within(main()).getByText("The admin account can't be disabled.")).toBeTruthy()
     expect(within(main()).getByText('Change your own password from your person menu.')).toBeTruthy()
-    // Each greyed action tells a screen reader its own sentence
-    expect(why(action('Disable'))).toBe("The admin account can't be disabled.")
-    expect(why(action('Reset Password'))).toBe('Change your own password from your person menu.')
-    expect(action('Sign Out Everywhere')?.getAttribute('aria-describedby')).toBeNull()
+    // A greyed item can't take the focus, so the menu's button tells a screen reader each sentence
+    expect(why(action('More')).sort()).toEqual(['Change your own password from your person menu.', "The admin account can't be disabled."])
     expect(action('Edit')?.getAttribute('aria-describedby')).toBeNull()
     // It can't leave admin either, so admin has no Remove, and says why
     expect(within(main()).queryByRole('button', { name: 'Remove admin' })).toBeNull()
@@ -202,7 +216,7 @@ describe("A person's page", () => {
         return userOf({ ...priyaRow, status: 'disabled', devices: 0 })
       },
     })
-    await userEvent.click(action('Disable')!)
+    await choose('Disable')
     const question = await screen.findByRole('alertdialog', { name: 'Disable Priya Nair?' })
     expect(question.textContent).toContain("They can't sign in until their account is enabled again.")
     expect(question.textContent).toContain('It signs them out everywhere: their 1 device is signed out, and their open sessions close.')
@@ -211,16 +225,16 @@ describe("A person's page", () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Disable Priya Nair?' })).toBeNull())
     expect(sent).toBe(1)
     expect(await within(main()).findByText('Disabled')).toBeTruthy()
-    expect(action('Enable')).toBeTruthy()
-    expect(action('Disable')).toBeNull()
     expect(await screen.findByText('Disabled Priya Nair')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(action('More')))
+    expect(await moreNames()).toEqual(['Reset Password', 'Sign Out Everywhere', 'Enable', 'Delete…'])
     // The devices it signed out are asked for again
     await waitFor(() => expect(api.callsTo('GET /v1/admin/users/7/devices').length).toBeGreaterThan(1))
   })
 
   it("keeps Disable's question open with the server's sentence, for a change made meanwhile", async () => {
     await openPerson(priyaRow.id, { 'POST /v1/admin/users/7/disable': problem(409, 'refused', 'That would leave no enabled administrator.') })
-    await userEvent.click(action('Disable')!)
+    await choose('Disable')
     const question = await screen.findByRole('alertdialog', { name: 'Disable Priya Nair?' })
     await userEvent.click(within(question).getByRole('button', { name: 'Disable' }))
     expect((await within(question).findByRole('alert')).textContent).toBe('That would leave no enabled administrator.')
@@ -230,24 +244,25 @@ describe("A person's page", () => {
     const { unmount } = (
       await openPerson(sallyRow.id, { 'POST /v1/admin/users/8/enable': () => userOf({ ...sallyRow, status: 'active' }) })
     ).view
-    expect(action('Disable')).toBeNull()
-    await userEvent.click(action('Enable')!)
+    await choose('Enable')
     expect(await screen.findByText('Enabled Sally Oldham')).toBeTruthy()
-    await waitFor(() => expect(action('Disable')).toBeTruthy())
+    expect(await within(main()).findByText('Active')).toBeTruthy()
+    expect(await moreNames()).toContain('Disable')
     unmount()
 
     await openPerson(jamieRow.id, { 'POST /v1/admin/users/12/clear-block': () => userOf({ ...jamieRow, status: 'active', blockedUntil: null }) })
     expect(within(main()).getByText(`Blocked until ${formatDateTime(jamieRow.blockedUntil!)}`)).toBeTruthy()
-    await userEvent.click(action('Clear Sign-In Block')!)
+    await choose('Clear Sign-In Block')
     expect(await screen.findByText('Cleared the sign-in block of Jamie Clarke')).toBeTruthy()
-    await waitFor(() => expect(action('Clear Sign-In Block')).toBeNull())
-    // The button pressed has gone, so the focus goes to the action before it
-    await waitFor(() => expect(document.activeElement).toBe(action('Sign Out Everywhere')))
+    expect(await within(main()).findByText('Active')).toBeTruthy()
+    // The item chosen has gone, and the focus is back on the menu's button
+    await waitFor(() => expect(document.activeElement).toBe(action('More')))
+    expect(await moreNames()).not.toContain('Clear Sign-In Block')
   })
 
   it('takes its own refusal line away when a dialog opens', async () => {
     await openPerson(sallyRow.id, { 'POST /v1/admin/users/8/enable': problem(409, 'refused', 'That account is read-only now.') })
-    await userEvent.click(action('Enable')!)
+    await choose('Enable')
     expect((await within(main()).findByRole('alert')).textContent).toBe('That account is read-only now.')
     await userEvent.click(action('Edit')!)
     const dialog = await screen.findByRole('dialog', { name: 'Edit Sally Oldham' })
@@ -259,12 +274,12 @@ describe("A person's page", () => {
   it("takes its own refusal line away when the person's status changes, as at a new read", async () => {
     let person = users[jamieRow.id]!
     await openPerson(jamieRow.id, { 'GET /v1/admin/users/12': () => person, 'POST /v1/admin/users/12/clear-block': problem(500, 'server-error') })
-    await userEvent.click(action('Clear Sign-In Block')!)
+    await choose('Clear Sign-In Block')
     expect((await within(main()).findByRole('alert')).textContent).toBe('Something went wrong.')
     // Another administrator cleared it meanwhile, and the page reads it at a return to the window
     person = userOf({ ...jamieRow, status: 'active', blockedUntil: null })
     await act(async () => void window.dispatchEvent(new Event('focus')))
-    await waitFor(() => expect(action('Clear Sign-In Block')).toBeNull())
+    expect(await within(main()).findByText('Active')).toBeTruthy()
     expect(within(main()).queryByRole('alert')).toBeNull()
   })
 
@@ -277,7 +292,7 @@ describe("A person's page", () => {
         return { temporaryPassword: PASSWORD, emailed: false, notEmailed: 'not-asked' } satisfies A['TemporaryPassword']
       },
     })
-    await userEvent.click(action('Reset Password')!)
+    await choose('Reset Password')
     const question = await screen.findByRole('alertdialog', { name: 'Reset the Password of Priya Nair?' })
     expect(question.textContent).toContain('They get a temporary password, which they must change at their next sign-in.')
     expect(question.textContent).toContain('Their open sessions close and their device tokens are revoked')
@@ -300,6 +315,7 @@ describe("A person's page", () => {
     await userEvent.click(within(shown).getByRole('button', { name: 'Done' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(document.body.textContent).not.toContain(PASSWORD)
+    await waitFor(() => expect(document.activeElement).toBe(action('More')))
     vi.unstubAllGlobals()
   })
 
@@ -311,7 +327,7 @@ describe("A person's page", () => {
         return { temporaryPassword: null, emailed: true, notEmailed: null } satisfies A['TemporaryPassword']
       },
     })
-    await userEvent.click(action('Reset Password')!)
+    await choose('Reset Password')
     const question = await screen.findByRole('alertdialog', { name: 'Reset the Password of Priya Nair?' })
     await userEvent.click(within(question).getByRole('checkbox', { name: 'Email It to Them' }))
     await userEvent.click(within(question).getByRole('button', { name: 'Reset Password' }))
@@ -323,7 +339,7 @@ describe("A person's page", () => {
 
   it('asks before Sign Out Everywhere, and says it signs you out here too when it is your own account', async () => {
     const { view } = await openPerson(priyaRow.id, { 'POST /v1/admin/users/7/sign-out': { sessions: 1, devices: 1 } satisfies A['SignedOut'] })
-    await userEvent.click(action('Sign Out Everywhere')!)
+    await choose('Sign Out Everywhere')
     const question = await screen.findByRole('alertdialog', { name: 'Sign Priya Nair Out Everywhere?' })
     expect(question.textContent).not.toContain('signs you out here too')
     await userEvent.click(within(question).getByRole('button', { name: 'Sign Out Everywhere' }))
@@ -331,7 +347,7 @@ describe("A person's page", () => {
     view.unmount()
 
     await openPerson(me.id)
-    await userEvent.click(action('Sign Out Everywhere')!)
+    await choose('Sign Out Everywhere')
     expect((await screen.findByRole('alertdialog', { name: 'Sign Alex Morgan Out Everywhere?' })).textContent).toContain('This is your own account, so it signs you out here too.')
   })
 
@@ -560,7 +576,7 @@ describe("A person's page", () => {
     })
     const region = within(main()).getByRole('region', { name: 'Who Can Sign In as Them' })
     const table = await within(region).findByRole('table', { name: 'Who Can Sign In as Priya Nair' })
-    expect(within(table).getAllByRole('row')[1]!.textContent).toBe("Helen AshcombeCan't at the moment. Their account is disabled.helen>priyaRemove")
+    expect(within(table).getAllByRole('row')[1]!.textContent).toBe("Helen AshcombeCan't at the moment. Their account is disabled.helen>priya")
     await expectNoAxeViolations(view.container)
 
     await userEvent.click(within(region).getByRole('button', { name: 'Add Someone' }))
@@ -667,7 +683,7 @@ describe("A person's Delete (issue #340)", () => {
   /** Sally Oldham's page, disabled, holding what `over` says, with Delete open over it */
   async function openDelete(over: Partial<A['User']> = {}, routes: Routes = {}) {
     const rendered = await openPerson(sallyRow.id, { 'GET /v1/admin/users/8': userOf(sallyRow, over), ...owners, ...routes })
-    await userEvent.click(action('Delete…')!)
+    await choose('Delete…')
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete Sally Oldham?' })
     return { ...rendered, dialog }
   }
@@ -679,30 +695,25 @@ describe("A person's Delete (issue #340)", () => {
     await userEvent.click(await screen.findByRole('option', { name: 'Sam Okafor sam' }))
   }
 
-  it('is offered only on a disabled person\'s page, after Enable, in the danger style', async () => {
+  it('is offered only on a disabled person\'s page, after Enable', async () => {
     const { view } = await openPerson(sallyRow.id)
-    const actions = within(main()).getAllByRole('button').filter((button) => button.closest('[class*="pageHeadActions"]') !== null)
-    expect(actions.map((button) => button.textContent)).toEqual(['Edit', 'Reset Password', 'Sign Out Everywhere', 'Enable', 'Delete…'])
-    expect(isDisabled(action('Delete…'))).toBe(false)
-    expect(action('Delete…')?.getAttribute('aria-describedby')).toBeNull()
-    expect(action('Delete…')?.className).toMatch(/danger/)
+    expect(headActions()).toEqual(['Edit', 'More'])
+    expect(await moreItems()).toEqual([['Reset Password', false], ['Sign Out Everywhere', false], ['Enable', false], ['Delete…', false]])
+    expect(action('More')?.getAttribute('aria-describedby')).toBeNull()
     await expectNoAxeViolations(view.container)
     view.unmount()
     // An active person has Disable, and no Delete
     await openPerson(priyaRow.id)
-    expect(action('Delete…')).toBeNull()
-    expect(action('Disable')).toBeTruthy()
+    expect(await moreNames()).toEqual(['Reset Password', 'Sign Out Everywhere', 'Disable'])
   })
 
   it("is greyed out with the server's sentence when it would be refused", async () => {
     const sentence = 'This account holds the firm\'s settings, so it stays.'
     await openPerson(sallyRow.id, { 'GET /v1/admin/users/8': userOf(sallyRow, { refusals: { ...noRefusals, delete: sentence } }) })
-    expect(isDisabled(action('Delete…'))).toBe(true)
-    expect(why(action('Delete…'))).toBe(sentence)
+    // Enable is still offered
+    expect(await moreItems()).toEqual([['Reset Password', false], ['Sign Out Everywhere', false], ['Enable', false], ['Delete…', true]])
+    expect(why(action('More'))).toEqual([sentence])
     expect(within(main()).getByText(sentence)).toBeTruthy()
-    // Enable is still offered, undescribed
-    expect(isDisabled(action('Enable'))).toBe(false)
-    expect(action('Enable')?.getAttribute('aria-describedby')).toBeNull()
   })
 
   it('warns that it can\'t be undone, with no other line for someone who holds nothing and signs in with a password', async () => {
@@ -743,7 +754,7 @@ describe("A person's Delete (issue #340)", () => {
 
   it('says a provider that still lets them sign in makes them a new account, for someone who signs in through one', async () => {
     const { view } = await openPerson(helenRow.id, { 'GET /v1/admin/users/5': userOf({ ...helenRow, status: 'disabled', devices: 0 }) })
-    await userEvent.click(action('Delete…')!)
+    await choose('Delete…')
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete Helen Ashcombe?' })
     expect(described(dialog)).toEqual([
       "This can't be undone. Helen Ashcombe's account is removed, and the username helen is free for someone else. What they filed and did keeps their name.",
@@ -956,7 +967,7 @@ describe("A person's Activity", () => {
     })
     await within(main()).findByRole('grid', { name: 'Activity of Priya Nair' })
     await waitFor(() => expect(asked(api)).toHaveLength(1))
-    await userEvent.click(action('Disable')!)
+    await choose('Disable')
     await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Disable Priya Nair?' })).getByRole('button', { name: 'Disable' }))
     await waitFor(() => expect(asked(api)).toHaveLength(2))
     expect(asked(api).at(-1)).toEqual({ userId: priyaRow.id, zone: ZONE, limit: AUDIT_PAGE_SIZE })

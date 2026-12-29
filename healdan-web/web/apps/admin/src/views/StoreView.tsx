@@ -5,7 +5,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom } from '@healdan/shell'
-import { Button, formatCount, formatDateTime, formatSize, Icon, PageHead, StatusDot, Table, type TableSort, Tabs } from '@healdan/ui'
+import { Button, ButtonGroup, formatCount, formatDateTime, formatSize, Icon, IconButton, PageHead, StatusDot, Table, type TableSort, Tabs } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { matterHref, routes } from '../addresses'
 import { Fact } from '../facts/Fact'
@@ -119,26 +119,11 @@ function Store({ store, search, stale, onRetry }: { store: A['StoreInfo']; searc
         title={store.name}
         actions={
           <>
-            <Button onPress={() => setDialog('rename')}>
-              <span className={page.withIcon}>
-                <Icon name="pencil" size={14} />
-                {t('admin.store.rename')}
-              </span>
-            </Button>
-            {storage && (
-              <Button onPress={() => setDialog('backend')}>
-                <span className={page.withIcon}>
-                  <Icon name="database" size={14} />
-                  {t('admin.store.changeBackend')}
-                </span>
-              </Button>
-            )}
-            <Button onPress={() => setDialog('delete')}>
-              <span className={page.withIcon}>
-                <Icon name="trash" size={14} />
-                {t('admin.store.delete')}
-              </span>
-            </Button>
+            <ButtonGroup label={t('admin.page.actions')}>
+              <IconButton icon="edit" label={t('admin.store.rename')} onPress={() => setDialog('rename')} />
+              {storage && <IconButton icon="database" label={t('admin.store.changeBackend')} onPress={() => setDialog('backend')} />}
+            </ButtonGroup>
+            <IconButton icon="trash" label={t('admin.store.delete')} onPress={() => setDialog('delete')} />
             {/* Set to this Store, as a client's page sets its client (spec 8.2) */}
             <Button variant="default" onPress={() => setDialog('matter')}>
               <span className={page.withIcon}>

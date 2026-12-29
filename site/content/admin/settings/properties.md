@@ -32,7 +32,7 @@ with how many documents hold each.
 - **The order** is the order people see the choices in. Drag a row onto another to put it there, or use its
   **Move Up** and **Move Down** buttons, which the keyboard reaches; the page says where it went, such as
   "Letter is now 2 of 5.".
-- **Rename Class…** (above the Subclasses) and a Subclass's **Rename…** give the word a new name. The dialog says how
+- **Rename Class…** (above the Subclasses) and **Rename**, the icon on a Subclass's row, give the word a new name. The dialog says how
   many documents hold it. Everything that holds the old word follows, in one go: documents, folders (workspace
   templates' folders included), search folders' rules, items in the Trash and removed items, and, for the Default
   Class, the **Default Class** on [Firm](../firm/). Earlier versions of a document keep the word they were filed
@@ -41,7 +41,7 @@ with how many documents hold each.
   word, and the Indexer reads each one's file again from its storage to do it: for a Class many thousands of
   documents hold, that's hours of the Indexer's work. **Waiting** on the [Search Index](../../system/search-and-indexing/#waiting)
   page counts the documents still to go.
-- **Remove** shows only beside a word nothing holds: no document, folder or search folder, those in the Trash and
+- **Remove** (the **×** on a row) shows only beside a word nothing holds: no document, folder or search folder, those in the Trash and
   removed items included, which the list's count leaves out. Removing a Class removes its Subclasses with it. If
   something came to hold the word since the page was read, nothing is removed, and the question says what holds it,
   such as "Something holds Letter now, so it wasn't removed: 1 folder and 2 items in the Trash.". A word an item in
@@ -88,13 +88,13 @@ documents hold a value (**Documents With a Value**). The tab's name counts them.
   **Edit Properties** form, the helper's form and the Office add-ins, after the built-in properties, in the order of
   this list.
 - **Healdan's own name for it** is made once from the name people see, in small letters and digits only, accents
-  dropped, such as `hearingdate` for "Hearing Date". **Edit…** shows it. It never changes, and it's never given to
+  dropped, such as `hearingdate` for "Hearing Date". **Edit** shows it. It never changes, and it's never given to
   another property, even once this one is removed.
-- **Edit…** changes the name people see, where the property applies and a List's choices: renaming a choice changes it
+- **Edit** (the pencil on its row) changes the name people see, where the property applies and a List's choices: renaming a choice changes it
   on every document and folder that holds it, as a rename of a Class does; a choice can be added, moved up or down, and
   removed while nothing holds it (one that a document or folder holds says **In use**). A search folder's rule holds
   choices too: see [Search Folders' Rules](#search-folders-rules).
-- **Remove Property…**, in **Edit…**, shows only while no document or folder holds a value of it, those in the Trash
+- **Remove Property…**, in **Edit**, shows only while no document or folder holds a value of it, those in the Trash
   included. A [hidden value](#hidden-values) counts too. Its choices go with it. When only a search folder's rule names
   the property, the button shows, but Healdan refuses the removal.
 - The order changes as the Classes' does, by a drag or by **Move Up** and **Move Down**.

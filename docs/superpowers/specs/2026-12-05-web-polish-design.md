@@ -46,7 +46,7 @@ same look:
 - The Classic Interface (GWT): no upstream file changes.
 - Layout, density, type sizes and row heights, but for the tree's spacing (§8) and the details' buttons (§5, §6).
 - A theme setting. Light and dark still follow the browser.
-- The Admin app's own buttons: they keep their labels (§5.4).
+- The Admin app's own buttons: they keep their labels (§5.4). Changed on 2026-12-29, as §5.4 says.
 
 **Anti-goals.**
 
@@ -240,6 +240,11 @@ easier to find; the owner chose icons knowing that.
 
 Its buttons keep their labels **(call)**: its pages are forms and lists of records, where a word is clearer, and they
 weren't part of the owner's request. It gets the shared tooltip wherever it already has an icon-only button (§5.3).
+
+**Changed on 2026-12-29 (owner).** The Admin app takes icon buttons too, as drawn in the
+[mockups](2026-12-29-admin-icon-buttons-mockups/) and chosen there: a page's actions, a list's utilities and a row's Edit,
+Rename and Remove. Its main buttons, forms and dialogs keep their words, as does what changes how a person signs in, in
+the User page's **⋯** menu. The Developer Guide's Icon Buttons and Tooltips lists which are which.
 
 ## 6. The thumbnail's Preview
 

@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState, type RefObject } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, Dialog, DialogButtons, Icon, Note, Notice, PlainTable, TableBox, toast, VisuallyHidden } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, Icon, IconButton, Note, Notice, PlainTable, TableBox, toast, VisuallyHidden } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { useFocusWhenGone } from '../focus'
 import { Refusal } from '../forms/Refusal'
@@ -76,9 +76,7 @@ export function ImpersonatorsPanel({ person, heading }: { person: A['User']; hea
                   </th>
                   <td>{one.signInAs}</td>
                   <td className={styles.end}>
-                    <Button aria-label={t('admin.impersonators.removeName', { name: one.name })} onPress={() => setRemoving(one)}>
-                      {t('admin.impersonators.remove')}
-                    </Button>
+                    <IconButton size="small" variant="quiet" icon="close" label={t('admin.impersonators.removeName', { name: one.name })} onPress={() => setRemoving(one)} />
                   </td>
                 </tr>
               ))}

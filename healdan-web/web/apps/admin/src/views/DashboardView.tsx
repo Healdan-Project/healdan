@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useQueryClient } from '@tanstack/react-query'
-import { Button, formatDate, Icon, PageHead } from '@healdan/ui'
+import { formatDate, IconButton, PageHead } from '@healdan/ui'
 import { Attention } from '../dashboard/Attention'
 import { HealthTiles } from '../dashboard/HealthTiles'
 import { Usage } from '../dashboard/Usage'
@@ -25,10 +25,7 @@ export function DashboardView() {
       <PageHead title={t('admin.dashboard.title')} gap="large" below="large">
         {dashboard.data && <span className={styles.updated}>{t('admin.dashboard.updated', { when: formatDate(dashboard.data.readAt) })}</span>}
         <span className={styles.refresh}>
-          <Button onPress={() => void queryClient.invalidateQueries({ queryKey: adminKeys.dashboard })}>
-            <Icon name="refresh" />
-            {t('admin.dashboard.refresh')}
-          </Button>
+          <IconButton icon="refresh" label={t('admin.dashboard.refresh')} onPress={() => void queryClient.invalidateQueries({ queryKey: adminKeys.dashboard })} />
         </span>
       </PageHead>
       <Attention dashboard={dashboard} />

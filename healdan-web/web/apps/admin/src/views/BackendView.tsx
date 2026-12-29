@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom } from '@healdan/shell'
-import { Button, formatList, formatSize, Icon, PageHead, StatusDot } from '@healdan/ui'
+import { ButtonGroup, formatList, formatSize, Icon, IconButton, Menu, MenuItem, MenuSeparator, PageHead, StatusDot } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
+import { useFocusWhenGone } from '../focus'
 import { routes } from '../addresses'
 import { Fact } from '../facts/Fact'
 import { BackendDialog } from '../storage/BackendDialog'
@@ -17,7 +18,6 @@ import { RemoveBackendDialog } from '../storage/RemoveBackendDialog'
 import { filesOf, keyShownOf, kindOf, statusDot, statusWords, whereOf } from '../storage/text'
 import { t } from '../strings'
 import clientStyles from '../clients/Clients.module.css'
-import page from '../matters/MatterPage.module.css'
 import styles from '../storage/Storage.module.css'
 import pageStyles from './views.module.css'
 
@@ -26,8 +26,8 @@ type A = adminComponents['schemas']
 /**
  * A backend's page, at /admin/backends/{id} (spec 8.6): its name and status, its facts (where it is, what it holds,
  * whether it's encrypted, its recovery key confirmed and last shown, the Stores on it, and those in the Trash on it) and
- * the old Storage tab's actions: Test, Edit and Remove, and for an encrypted backend Show Recovery Key, Confirm
- * Recovery Key (while it isn't), Enter Recovery Key and Key History. Remove asks first; while something keeps the
+ * the old Storage tab's actions: Test, Edit and Remove, icons, and for an encrypted backend the Recovery Key menu: Show
+ * Recovery Key, Confirm Recovery Key (while it isn't), Enter Recovery Key and Key History. Remove asks first; while something keeps the
  * backend (a Store, live or in the Trash, or files recorded or held there), it says what and how to free it instead,
  * with no Remove (spec 7.2, P3-R38). An address that names no backend, as every one does while storage backends are
  * off, says so in the app's words.
@@ -64,6 +64,9 @@ function Backend({ backend }: { backend: A['Backend'] }) {
   const testBackend = useBackendTest()
   const navigate = useNavigate()
   const [open, setOpen] = useState<Open | null>(null)
+  // Show's question gives way to the key's dialog, which then has no button of the page's to hand the focus back to
+  const keyButton = useRef<HTMLButtonElement>(null)
+  useFocusWhenGone(open !== 'show', keyButton)
   const [testing, setTesting] = useState(false)
   const [tested, setTested] = useState<Tested>()
   const close = () => setOpen(null)
@@ -87,31 +90,30 @@ function Backend({ backend }: { backend: A['Backend'] }) {
         title={backend.name}
         actions={
           <>
-            <Button onPress={() => void test()} isPending={testing}>
-              {t('admin.backend.test')}
-            </Button>
-            <Button onPress={() => setOpen('edit')}>
-              <span className={page.withIcon}>
-                <Icon name="pencil" size={14} />
-                {t('admin.backend.edit')}
-              </span>
-            </Button>
-            {backend.encrypted && (
-              <>
-                <Button onPress={() => setOpen('show')}>{t('admin.backend.showKey')}</Button>
-                {!backend.keyConfirmed && <Button onPress={() => setOpen('confirm')}>{t('admin.backend.confirmKey')}</Button>}
-                <Button onPress={() => setOpen('enter')}>{t('admin.backend.enterKey')}</Button>
-                <Button onPress={() => setOpen('history')}>{t('admin.backend.keyHistory')}</Button>
-              </>
-            )}
-            {!backend.original && (
-              <Button onPress={() => setOpen('remove')}>
-                <span className={page.withIcon}>
-                  <Icon name="trash" size={14} />
-                  {t('admin.backend.remove')}
-                </span>
-              </Button>
-            )}
+            <ButtonGroup label={t('admin.page.actions')}>
+              <IconButton icon="plugConnected" label={t('admin.backend.test')} isPending={testing} onPress={() => void test()} />
+              <IconButton icon="pencil" label={t('admin.backend.edit')} onPress={() => setOpen('edit')} />
+              {backend.encrypted && (
+                <Menu buttonRef={keyButton} icon="key" tooltip={t('admin.backend.recoveryKey')} badge={<Icon name="chevronDown" size={12} />}>
+                  <MenuItem id="show" icon="eye" onAction={() => setOpen('show')}>
+                    {t('admin.backend.showKey')}
+                  </MenuItem>
+                  {!backend.keyConfirmed && (
+                    <MenuItem id="confirm" icon="check" onAction={() => setOpen('confirm')}>
+                      {t('admin.backend.confirmKey')}
+                    </MenuItem>
+                  )}
+                  <MenuItem id="enter" icon="key" onAction={() => setOpen('enter')}>
+                    {t('admin.backend.enterKey')}
+                  </MenuItem>
+                  <MenuSeparator />
+                  <MenuItem id="history" icon="history" onAction={() => setOpen('history')}>
+                    {t('admin.backend.keyHistory')}
+                  </MenuItem>
+                </Menu>
+              )}
+            </ButtonGroup>
+            {!backend.original && <IconButton icon="trash" label={t('admin.backend.remove')} onPress={() => setOpen('remove')} />}
           </>
         }
       />

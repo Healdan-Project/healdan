@@ -3,7 +3,7 @@
 
 import { useId, useRef } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { Button, Icon, Note, SectionHeading, TextField } from '@healdan/ui'
+import { Button, Icon, IconButton, Note, SectionHeading, TextField } from '@healdan/ui'
 import { GroupPicker } from '../pickers/GroupPicker'
 import { t } from '../strings'
 import type { MapRow } from './draft'
@@ -44,9 +44,7 @@ export function GroupMap({ provider, rows, onChange }: GroupMapProps) {
             ) : (
               <GroupPicker label={t('admin.groupMap.group')} value={row.group} onChange={(group) => set(row.key, { group })} />
             )}
-            <Button aria-label={t('admin.groupMap.removeName', { n })} onPress={() => onChange(rows.filter((one) => one.key !== row.key))}>
-              {t('admin.groupMap.remove')}
-            </Button>
+            <IconButton size="small" variant="quiet" icon="close" label={t('admin.groupMap.removeName', { n })} onPress={() => onChange(rows.filter((one) => one.key !== row.key))} />
           </div>
         )
       })}

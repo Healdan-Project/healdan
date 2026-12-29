@@ -1735,10 +1735,14 @@ and its tooltip (`name` when the name differs, as Filters' "Filters 2 in Use"), 
 same (Open's Enter, Preview's Space, as `keys.enter` and `keys.space`), a `badge` after the icon, and `size="small"` for
 a row's. A menu whose trigger is an icon is `Menu` with `icon` (and `tooltip` when its words differ from its name); a
 button with a face of its own, as the Favorites star, the Columns button and a date field's Calendar, Previous and
-Next, goes inside `Tooltip`. A tree's chevron is the one without: it's no Tab stop, and React Aria names it by its
+Next, goes inside `Tooltip`. `Menu` takes a `badge` after its icon too, as the small chevron of a backend's Recovery Key
+menu, an `aria-describedby` for sentences saying why some of its items are greyed out (a greyed item takes no focus, so
+it can't say so itself), and a `buttonRef`. What goes somewhere rather than does something is an `IconLink`, a real link
+with a button's face, so a new tab and a copied address work: its `link` draws the app's own `<a>` or router link from
+the props it's given. `CopyButton` is an icon with `iconOnly`. A tree's chevron is the one without: it's no Tab stop, and React Aria names it by its
 row. Screens never use React Aria's tooltip directly. `ButtonGroup` joins buttons into one outlined bar, each still a Tab stop: the list's
-toolbar's Open, Preview, Download, Check Out and More, and the details' Preview, Open, Download, Copy Link and Check
-Out.
+toolbar's Open, Preview, Download, Check Out and More, the details' Preview, Open, Download, Copy Link and Check Out,
+and the actions beside a page's title in the Admin app, where Delete or Remove stands apart from the group.
 
 A tooltip shows 500 ms after the pointer rests on its button, and at once on the keyboard's focus; once one has shown,
 the next shows at once. It's built from React Aria's tooltip state and hover, not its `TooltipTrigger`, whose Esc stops
@@ -1750,8 +1754,22 @@ it, as React Aria's own is; its words are the button's name anyway, and a button
 it shows.
 
 Buttons whose words say what they do keep them: the Trash's **Restore**, **Remove…** and **Empty Trash…**, Quick Look's
-**Open** and **Download** (`OpenDownload`), the held document's **Check In**, **Release…**, **Unlock** and **Unlock…**,
-and the Admin app's buttons.
+**Open** and **Download** (`OpenDownload`), and the held document's **Check In**, **Release…**, **Unlock** and
+**Unlock…**. In the Admin app, a page's actions, a list's Refresh, Export CSV and the like, and a row's Edit, Rename and
+Remove are icons, a row's named after it ("Remove Trainees"). These keep their words:
+
+- each page's main button, such as **New Store**, **Add Backend** and **Reindex…**;
+- forms and dialogs, **Save** and **Discard** among them;
+- what changes how a person signs in: **Reset Password**, **Disable** and the rest are in words in their page's More menu,
+  and a backend's recovery key actions in its Recovery Key menu;
+- a sign-in provider's page, **Release…**, **Sign Out**, **Revoke**, **Restore**, **Mark Resolved**, and a job's and the
+  Search Index's actions.
+
+An action has one icon wherever it shows, on a page and in a right-click menu: Reindex is `fileSearch` (`refresh` is only
+Refresh), Rename `edit`, Move `folderSymlink`, and Edit `pencil`.
+
+A dialog a menu item opens gives the focus back to the menu's button. One that gives way to a second dialog, as Unlink's
+question does to the temporary password, has nothing to give it back to, so its page does, with `useFocusWhenGone`.
 
 ## The Dependency Rules
 

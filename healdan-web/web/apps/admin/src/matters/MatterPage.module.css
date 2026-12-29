@@ -10,28 +10,6 @@
   padding: var(--hd-space-5) var(--hd-space-6) var(--hd-space-6);
 }
 
-/* What a page's actions hold besides buttons: Open in Healdan, a link that looks like one */
-.linkButton {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--hd-space-2);
-  box-sizing: border-box;
-  min-height: 26px;
-  padding: 0 var(--hd-space-4);
-  border: 1px solid var(--hd-button-secondary-line);
-  border-radius: var(--hd-radius);
-  background: var(--hd-button-secondary);
-  color: var(--hd-text);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.linkButton:focus-visible {
-  outline: var(--hd-focus-outline);
-  outline-offset: var(--hd-focus-offset);
-  box-shadow: 0 0 0 5px var(--hd-focus-ring);
-}
-
 /* A button's icon beside its words */
 .withIcon {
   display: inline-flex;

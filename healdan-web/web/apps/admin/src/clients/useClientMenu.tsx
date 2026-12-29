@@ -26,7 +26,7 @@ export function useClientMenu(clients: readonly A['Client'][]): RowMenu {
           <>
             <OpenItem href={clientHref(client.id)} />
             <MenuSeparator />
-            <MenuItem id="rename" icon="pencil" onAction={() => open({ action: 'rename', client })}>
+            <MenuItem id="rename" icon="edit" onAction={() => open({ action: 'rename', client })}>
               {t('admin.client.rename')}
             </MenuItem>
             <MenuItem id="matter" icon="plus" onAction={() => open({ action: 'matter', client })}>

@@ -15,14 +15,6 @@
   padding: var(--hd-space-5) var(--hd-space-6) var(--hd-space-4);
 }
 
-/* A button's icon and words: Refresh and Export CSV */
-.label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--hd-space-2);
-  white-space: nowrap;
-}
-
 /* A date's own width, in an Activity tab's row */
 .day {
   flex: 0 0 auto;

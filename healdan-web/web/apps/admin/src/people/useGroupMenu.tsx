@@ -32,10 +32,10 @@ export function useGroupMenu(groups: readonly A['Group'][]): RowMenu {
           <>
             <OpenItem href={groupHref(group.id)} />
             <MenuSeparator />
-            <MenuItem id="rename" icon="pencil" isDisabled={renameRefusal(group) !== undefined} onAction={() => open({ action: 'rename', group })}>
+            <MenuItem id="rename" icon="edit" isDisabled={renameRefusal(group) !== undefined} onAction={() => open({ action: 'rename', group })}>
               {t('admin.group.rename')}
             </MenuItem>
-            <MenuItem id="description" icon="pencil" onAction={() => open({ action: 'description', group })}>
+            <MenuItem id="description" icon="fileDescription" onAction={() => open({ action: 'description', group })}>
               {t('admin.group.editDescription')}
             </MenuItem>
             <MenuSeparator />

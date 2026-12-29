@@ -3,7 +3,7 @@
 
 import { Link } from '@tanstack/react-router'
 import type { adminComponents } from '@healdan/api'
-import { Button, Note, StatusDot, Tag, type TableColumn, type TableRow } from '@healdan/ui'
+import { IconButton, Note, StatusDot, Tag, type TableColumn, type TableRow } from '@healdan/ui'
 import { routes } from '../addresses'
 import { t } from '../strings'
 import { isMemberSort } from './groupQueries'
@@ -74,9 +74,7 @@ export function memberColumns(changes: boolean, onRemove: (member: A['GroupMembe
             {lock}
           </Note>
         ) : (
-          <Button aria-label={t('admin.groupMembers.removeName', { name: member.name })} onPress={() => onRemove(member)}>
-            {t('admin.groupMembers.remove')}
-          </Button>
+          <IconButton size="small" variant="quiet" icon="close" label={t('admin.groupMembers.removeName', { name: member.name })} onPress={() => onRemove(member)} />
         ),
     })
   }

@@ -32,7 +32,7 @@ export function useStoreMenu(stores: readonly A['StoreInfo'][]): RowMenu {
           <>
             <OpenItem href={storeHref(store.id)} />
             <MenuSeparator />
-            <MenuItem id="rename" icon="pencil" onAction={() => open({ action: 'rename', store })}>
+            <MenuItem id="rename" icon="edit" onAction={() => open({ action: 'rename', store })}>
               {t('admin.store.rename')}
             </MenuItem>
             {store.backend !== null && (
