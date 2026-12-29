@@ -107,6 +107,8 @@ export const adminEnUS = {
 
   // The pickers: a client is offered and shown by its number and name
   'admin.client.field': 'Client',
+  // A client a filter's address names by an id the server can't name, as for one that has gone
+  'admin.client.byId': 'Client {id}',
   'admin.client.label': '{number} – {name}',
   // Beside the name of someone who has left (a disabled account), in a picker that offers them
   'admin.person.disabled': '{username} · Disabled',
@@ -171,6 +173,8 @@ export const adminEnUS = {
   'admin.matters.title': '{matters}',
   'admin.matters.text': 'Number or Name',
   'admin.matters.store': 'Store',
+  // As admin.client.byId, for a Store
+  'admin.matters.storeById': 'Store {id}',
   'admin.matters.owner': 'Owner',
   'admin.matters.column.number': '{matter}',
   'admin.matters.column.name': 'Name',
@@ -824,6 +828,8 @@ export const adminEnUS = {
   'admin.users.new': 'New User',
   'admin.users.text': 'Name, Username or Email',
   'admin.users.group': 'Group',
+  // As admin.client.byId, for a group
+  'admin.users.groupById': 'Group {id}',
   'admin.users.status': 'Status',
   'admin.users.allStatuses': 'All',
   'admin.users.column.name': 'Name',

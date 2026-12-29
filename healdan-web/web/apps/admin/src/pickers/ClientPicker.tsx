@@ -9,24 +9,28 @@ import { useClientSearch } from './useClientSearch'
 
 type A = adminComponents['schemas']
 
+/** A client a box holds: with no number when it's known only by its id, as one that has gone */
+export type HeldClient = Omit<A['ClientBrief'], 'number'> & { number?: number }
+
 export interface ClientPickerProps {
   /** Client, unless said otherwise */
   label?: string
   required?: boolean
   error?: string
   /** The client the field holds, or null */
-  value: A['ClientBrief'] | null
+  value: HeldClient | null
   onChange: (client: A['ClientBrief'] | null) => void
   /** What is typed as a search, as it changes ('' while the box shows the client it holds), as New Client… starts from it */
   onTextChange?: (text: string) => void
 }
 
-/** A client as a picker names it: its number, then its name */
-export function clientLabel(client: A['ClientBrief']): string {
+/** A client as a picker names it: its number, then its name, or its name alone when it has no number here */
+export function clientLabel(client: HeldClient): string {
+  if (client.number === undefined) return client.name
   return t('admin.client.label', { number: client.number, name: client.name })
 }
 
-function optionOf(client: A['ClientBrief']): PickFieldOption {
+function optionOf(client: HeldClient): PickFieldOption {
   return { id: String(client.id), label: clientLabel(client), icon: 'building' }
 }
 

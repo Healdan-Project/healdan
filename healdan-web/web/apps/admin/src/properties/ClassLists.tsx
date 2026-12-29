@@ -108,7 +108,12 @@ export function ClassLists({ page }: { page: A['PropertiesPage'] }) {
                       >
                         {one.name}
                       </button>
-                      {one.isDefault && <Tag>{t('admin.settings.properties.default')}</Tag>}
+                      {one.isDefault && (
+                        <>
+                          {' '}
+                          <Tag>{t('admin.settings.properties.default')}</Tag>
+                        </>
+                      )}
                     </td>
                     <td className={styles.number}>{formatCount(one.subclasses.length)}</td>
                     <td className={styles.number}>{formatCount(one.documents)}</td>

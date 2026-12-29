@@ -66,7 +66,9 @@ function useGroupNamed(id: number | undefined, chosen: A['GroupBrief'] | null | 
   if (chosen !== undefined) return chosen
   if (id === undefined) return null
   if (fromRow !== undefined) return fromRow
-  return asked.data?.id === id ? { id: asked.data.id, name: asked.data.name } : null
+  if (asked.data?.id === id) return { id: asked.data.id, name: asked.data.name }
+  // By its id when the server can't name it, as for one that has gone, so the filter still says what it holds
+  return asked.isError ? { id, name: t('admin.users.groupById', { id }) } : null
 }
 
 /**

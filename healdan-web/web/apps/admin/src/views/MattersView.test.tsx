@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { formatDate, formatDateTime, formatSize, setLabels } from '@healdan/ui'
 import { expectNoAxeViolations } from '../test/axe'
-import { clientList, clientOf, findPeople, matterList, matterRow, matterRows, problem, sally, saltmarsh, tom } from '../test/fakeApi'
+import { clientList, clientOf, findPeople, matterList, matterRow, matterRows, problem, sally, saltmarsh, stores, tom } from '../test/fakeApi'
 import { bringObservedIntoView } from '../test/intersection'
 import { setListSize } from '../test/listSize'
 import { renderApp } from '../test/renderApp'
@@ -268,6 +268,32 @@ describe('The Matters list', () => {
     await openFilters()
     await waitFor(() => expect(box('Client').value).toBe('1001 – Saltmarsh Shipping Ltd'))
     expect(api.callsTo('GET /v1/admin/clients/*').map((call) => call.path)).toEqual(['/v1/admin/clients/1'])
+  })
+
+  it('names a Store it filters by once the Stores have come, and by its id only then, for one that has gone', async () => {
+    const ticks = () => within(within(filtersPane()).getByRole('group', { name: 'Store' })).getAllByRole('checkbox').map((one) => one.closest('label')?.textContent)
+    let answer: (listed: typeof stores) => void = () => {}
+    const asked = new Promise<typeof stores>((resolve) => (answer = resolve))
+    const { api, view } = await renderApp('/matters?store=4&store=99', { 'GET /v1/admin/stores': () => asked })
+    await grid()
+    await openFilters()
+    expect(chips()).toEqual(['Store: …, …'])
+    expect(ticks()).toEqual(['…', '…'])
+    answer(stores)
+    await waitFor(() => expect(chips()).toEqual(['Store: Client Work, Store 99']))
+    expect(ticks()).toEqual(['Client Work', 'Firm', 'Store 99'])
+    expect(api.callsTo('GET /v1/admin/stores')).toHaveLength(1)
+    view.unmount()
+
+    await renderApp('/matters?store=4', { 'GET /v1/admin/stores': problem(500, 'server-error') })
+    await waitFor(() => expect(chips()).toEqual(['Store: Store 4']))
+  })
+
+  it("names a client the server can't name by its id, so the filter still says what it holds", async () => {
+    await renderApp('/matters?client=99', { 'GET /v1/admin/matters': matterList([]), 'GET /v1/admin/clients/*': problem(404, 'not-found') })
+    await waitFor(() => expect(chips()).toEqual(['Client: Client 99']))
+    await openFilters()
+    expect(box('Client').value).toBe('Client 99')
   })
 
   it('has a chip for each filter in use, each taken off by its ×, or all by Clear All, the words and the order kept', async () => {

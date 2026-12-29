@@ -88,17 +88,22 @@ export function MattersView({ search }: { search: MattersSearch }) {
   const rowClient = search.client === undefined ? undefined : listing.matters.find((matter) => matter.client.id === search.client)?.client
   // Asked only once the rows for these filters have come, and none of them names it
   const asked = useClient(search.client, chosenClient === undefined && rowClient === undefined && !listing.isPending && !listing.isStale)
+  // By its id when the server can't name it, as for one that has gone, so the filter still says what it holds
+  const unnamed = search.client !== undefined && asked.isError ? { id: search.client, name: t('admin.client.byId', { id: search.client }) } : null
   const client =
-    chosenClient !== undefined ? chosenClient : search.client === undefined ? null : (rowClient ?? (asked.data?.id === search.client ? asked.data : undefined) ?? null)
+    chosenClient !== undefined ? chosenClient : search.client === undefined ? null : (rowClient ?? (asked.data?.id === search.client ? asked.data : undefined) ?? unnamed)
   const rowOwner = search.owner === undefined ? undefined : listing.matters.find((matter) => matter.owner?.id === search.owner)?.owner
   const namedOwner = usePersonNamed(search.owner, chosenOwner === undefined && !rowOwner && !listing.isPending && !listing.isStale)
   const owner = chosenOwner !== undefined ? chosenOwner : (rowOwner ?? namedOwner)
 
   const filters = useFiltersBeside()
-  const stores = useStores().data ?? []
+  const listed = useStores()
+  const stores = listed.data ?? []
+  // By its id only once the Stores have been read, or couldn't be: until then its name is still to come
+  const storeName = (id: number) => stores.find((store) => store.id === id)?.name ?? (listed.isPending ? '…' : t('admin.matters.storeById', { id }))
   const chips: FilterChip[] = []
   if (search.store !== undefined)
-    chips.push({ id: 'store', name: t('admin.matters.store'), text: formatList(search.store.map((id) => stores.find((store) => store.id === id)?.name ?? String(id))) })
+    chips.push({ id: 'store', name: t('admin.matters.store'), text: formatList(search.store.map(storeName)) })
   if (search.client !== undefined) chips.push({ id: 'client', name: t('admin.client.field'), text: client?.name ?? '…' })
   if (search.owner !== undefined) chips.push({ id: 'owner', name: t('admin.matters.owner'), text: owner?.name ?? '…' })
 
@@ -126,6 +131,7 @@ export function MattersView({ search }: { search: MattersSearch }) {
         change({ client: next?.id })
       }}
       stores={stores}
+      storeName={storeName}
       storeIds={search.store ?? []}
       onStoresChange={(ids) => change({ store: ids.length === 0 ? undefined : ids })}
       owner={owner}

@@ -130,6 +130,13 @@ describe('The Users list', () => {
     await waitFor(() => expect((screen.getByRole('combobox', { name: 'Group' }) as HTMLInputElement).value).toBe('publisher'))
   })
 
+  it("names a group the server can't name by its id, so the filter still says what it holds", async () => {
+    await renderApp('/users?group=99', { ...peopleRoutes(), 'GET /v1/admin/users': userList({}, []), 'GET /v1/admin/groups/*': problem(404, 'not-found') })
+    await waitFor(() => expect(chips()).toEqual(['Group: Group 99']))
+    await openFilters()
+    expect((screen.getByRole('combobox', { name: 'Group' }) as HTMLInputElement).value).toBe('Group 99')
+  })
+
   it('asks for the next 100 people as the end of the list comes into view', async () => {
     const many = Array.from({ length: 150 }, (_, i) => userRow({ id: 1000 + i, username: `p${i}`, name: `Person ${String(i + 1).padStart(3, '0')}`, groups: [] }))
     const { api } = await openUsers('/users', { 'GET /v1/admin/users': ({ query }: { query?: Record<string, unknown> }) => userList(query, many) })
