@@ -1,18 +1,17 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useState } from 'react'
-import { ApiError, apiPath, type adminComponents } from '@healdan/api'
-import { ErrorPanel, idFrom, useApi } from '@healdan/shell'
-import { Button, formatCount, Icon, PageHead, SectionHeading, toast } from '@healdan/ui'
+import { ApiError, type adminComponents } from '@healdan/api'
+import { ErrorPanel, idFrom } from '@healdan/shell'
+import { Button, formatCount, Icon, PageHead, SectionHeading } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { routes } from '../addresses'
-import { Confirm } from '../dialogs/Confirm'
+import { DeleteTemplateDialog } from '../templates/DeleteTemplateDialog'
 import { TemplateDialog } from '../templates/TemplateDialog'
-import { plural, t } from '../strings'
-import { useTemplate, useTemplateProblems, workspaceKeys } from '../workspace/queries'
+import { t } from '../strings'
+import { useTemplate, useTemplateProblems } from '../workspace/queries'
 import { WorkspaceEditor } from '../workspace/WorkspaceEditor'
 import styles from '../clients/Clients.module.css'
 import page from '../matters/MatterPage.module.css'
@@ -52,23 +51,10 @@ function TemplatePage({ id }: { id: number }) {
 }
 
 function Template({ template }: { template: A['TemplateInfo'] }) {
-  const api = useApi()
-  const queryClient = useQueryClient()
   const navigate = useNavigate()
   const problemsId = useId()
   const problems = useTemplateProblems(template.id).data ?? []
   const [dialog, setDialog] = useState<'rename' | 'delete' | null>(null)
-
-  async function remove() {
-    // The User app's Trash won't restore it (it restores into a Store only, and answers a template 409 place-gone), but
-    // Workspace Templates' Deleted tab does, whose list is read again with the templates' key below
-    await api.send<A['DeletedFolder']>('DELETE', apiPath`/v1/admin/templates/${template.id}`)
-    toast(t('admin.deleteTemplate.done', { name: template.name }))
-    // Off its page first, so nothing asks for it again; a change left in its workspace went with it, so without asking
-    await navigate({ to: routes.templates, ignoreBlocker: true })
-    queryClient.removeQueries({ queryKey: workspaceKeys.template(template.id) })
-    void queryClient.invalidateQueries({ queryKey: workspaceKeys.templates })
-  }
 
   return (
     <div className={page.page}>
@@ -119,13 +105,9 @@ function Template({ template }: { template: A['TemplateInfo'] }) {
       )}
       <WorkspaceEditor rootFolderId={template.id} kind="template" />
       {dialog === 'rename' && <TemplateDialog template={template} onClose={() => setDialog(null)} />}
+      {/* Off its page first, so nothing asks for it again; a change left in its workspace went with it, so without asking */}
       {dialog === 'delete' && (
-        <Confirm title={t('admin.deleteTemplate.title', { name: template.name })} confirm={t('admin.deleteTemplate.confirm')} run={remove} onClose={() => setDialog(null)}>
-          {template.folders > 0 && <p className={page.line}>{t('admin.deleteTemplate.holds', { folders: plural('folders', template.folders) })}</p>}
-          <p className={page.line}>{t('admin.deleteTemplate.unchanged')}</p>
-          {/* The Trash's Restore offers no folder of the Templates Store, but the list's Deleted tab restores it there */}
-          <p className={page.line}>{t('admin.deleteTemplate.trash')}</p>
-        </Confirm>
+        <DeleteTemplateDialog template={template} onDeleted={() => navigate({ to: routes.templates, ignoreBlocker: true })} onClose={() => setDialog(null)} />
       )}
     </div>
   )

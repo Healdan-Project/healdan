@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from 'react-aria-components'
 import { Icon } from '../icons'
+import { overlayOpened } from '../overlays'
 import styles from './Dialog.module.css'
 
 export interface DialogProps {
@@ -25,6 +26,9 @@ export interface DialogProps {
 
 // A modal dialog: focus stays inside it, Esc closes it, and focus goes back to where it came from.
 export function Dialog({ title, isOpen, onOpenChange, size = 'default', warning = false, 'aria-describedby': describedBy, children }: DialogProps) {
+  useEffect(() => {
+    if (isOpen) overlayOpened()
+  }, [isOpen])
   return (
     <ModalOverlay className={styles.overlay} isOpen={isOpen} onOpenChange={onOpenChange} isDismissable>
       <Modal className={size === 'wide' ? `${styles.modal} ${styles.wide}` : styles.modal}>

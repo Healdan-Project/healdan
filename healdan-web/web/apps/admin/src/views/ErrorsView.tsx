@@ -17,6 +17,7 @@ import { isGone, useErrorCounts, useErrorDetail, useErrorList, type ErrorListQue
 import { areaWords } from '../monitoring/errorText'
 import { StaleNote } from '../people/StaleNote'
 import { typed } from '../pickers/typing'
+import { useErrorMenu } from '../monitoring/useErrorMenu'
 import { plural, t } from '../strings'
 import listStyles from '../matters/Matters.module.css'
 import styles from '../monitoring/Monitoring.module.css'
@@ -132,6 +133,8 @@ export function ErrorsView({ search }: { search: ErrorsSearch }) {
     } else change({ id })
   }
 
+  const menu = useErrorMenu(listing.items, search.id, (key) => openFault(key, true))
+
   const empty = listing.isPending ? (
     t('common.loading')
   ) : (
@@ -209,6 +212,7 @@ export function ErrorsView({ search }: { search: ErrorsSearch }) {
                 if (key === undefined) change({ id: undefined })
                 else openFault(key, false)
               }}
+              contextMenu={menu}
               onOpen={(key) => openFault(key, true)}
               loadMore={listing.loadMore}
               isLoadingMore={listing.isLoadingMore}

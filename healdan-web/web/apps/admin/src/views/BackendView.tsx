@@ -1,23 +1,21 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useId, useState } from 'react'
-import { ApiError, apiPath, type adminComponents } from '@healdan/api'
-import { ErrorPanel, idFrom, useApi } from '@healdan/shell'
-import { Button, Dialog, DialogButtons, formatList, formatSize, Icon, PageHead, StatusDot, toast } from '@healdan/ui'
+import { useState } from 'react'
+import { ApiError, type adminComponents } from '@healdan/api'
+import { ErrorPanel, idFrom } from '@healdan/shell'
+import { Button, formatList, formatSize, Icon, PageHead, StatusDot } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { routes } from '../addresses'
-import { Confirm } from '../dialogs/Confirm'
 import { Fact } from '../facts/Fact'
-import { Problems } from '../forms/Problems'
-import { Refusal } from '../forms/Refusal'
 import { BackendDialog } from '../storage/BackendDialog'
-import { backendsChanged, isStorageUnavailable, storageKeys, useBackend } from '../storage/queries'
+import { TestOutcome, useBackendTest, type Tested } from '../storage/BackendTest'
+import { isStorageUnavailable, useBackend } from '../storage/queries'
 import { RecoveryKeyDialog } from '../storage/RecoveryKeyDialog'
+import { RemoveBackendDialog } from '../storage/RemoveBackendDialog'
 import { filesOf, keyShownOf, kindOf, statusDot, statusWords, whereOf } from '../storage/text'
-import { plural, t } from '../strings'
+import { t } from '../strings'
 import clientStyles from '../clients/Clients.module.css'
 import page from '../matters/MatterPage.module.css'
 import styles from '../storage/Storage.module.css'
@@ -63,35 +61,23 @@ function BackendPage({ id }: { id: number }) {
 type Open = 'edit' | 'remove' | 'show' | 'confirm' | 'enter' | 'history'
 
 function Backend({ backend }: { backend: A['Backend'] }) {
-  const api = useApi()
-  const queryClient = useQueryClient()
+  const testBackend = useBackendTest()
   const navigate = useNavigate()
   const [open, setOpen] = useState<Open | null>(null)
   const [testing, setTesting] = useState(false)
-  const [tested, setTested] = useState<{ problems: string[] } | { failure: unknown }>()
+  const [tested, setTested] = useState<Tested>()
   const close = () => setOpen(null)
 
   async function test() {
     setTesting(true)
     setTested(undefined)
     try {
-      const found = await api.send<A['BackendTestResult']>('POST', apiPath`/v1/admin/backends/${backend.id}/test`)
-      setTested({ problems: found.problems })
-      // Its status now says what Test found
-      backendsChanged(queryClient)
+      setTested({ problems: await testBackend(backend.id) })
     } catch (error) {
       setTested({ failure: error })
     } finally {
       setTesting(false)
     }
-  }
-
-  async function remove() {
-    await api.send<void>('DELETE', apiPath`/v1/admin/backends/${backend.id}`)
-    toast(t('admin.removeBackend.done', { name: backend.name }))
-    await navigate({ to: routes.backends })
-    queryClient.removeQueries({ queryKey: storageKeys.backend(backend.id) })
-    backendsChanged(queryClient)
   }
 
   return (
@@ -133,16 +119,7 @@ function Backend({ backend }: { backend: A['Backend'] }) {
         <StatusDot status={statusDot(backend)}>{statusWords(backend)}</StatusDot>
       </p>
       {!backend.offered && <p className={styles.line}>{t('admin.backends.notOffered')}</p>}
-      <div className={styles.result} role="status">
-        {tested !== undefined &&
-          'problems' in tested &&
-          (tested.problems.length === 0 ? (
-            <p>{t('admin.storage.passed')}</p>
-          ) : (
-            <Problems lead={plural('admin.storage.testFound', tested.problems.length)} problems={tested.problems} />
-          ))}
-      </div>
-      {tested !== undefined && 'failure' in tested && <Refusal failure={tested.failure} />}
+      <TestOutcome tested={tested} />
       <dl className={clientStyles.facts}>
         <Fact term="admin.backend.kind">{kindOf(backend)}</Fact>
         <Fact term="admin.backend.where">{whereOf(backend)}</Fact>
@@ -159,65 +136,12 @@ function Backend({ backend }: { backend: A['Backend'] }) {
       </dl>
       {backend.original && <p className={styles.about}>{t('admin.backend.original')}</p>}
       {open === 'edit' && <BackendDialog backend={backend} onClose={close} />}
-      {open === 'remove' && kept(backend) && <RemoveKept backend={backend} onClose={close} />}
-      {open === 'remove' && !kept(backend) && (
-        <Confirm title={t('admin.removeBackend.title', { name: backend.name })} confirm={t('admin.removeBackend.confirm')} run={remove} onClose={close}>
-          <p className={styles.line}>{t('admin.removeBackend.only')}</p>
-          <p className={styles.line}>{t('admin.removeBackend.place')}</p>
-          {backend.encrypted && <p className={styles.line}>{t('admin.removeBackend.key')}</p>}
-        </Confirm>
-      )}
+      {/* Off its page first, so nothing asks for it again */}
+      {open === 'remove' && <RemoveBackendDialog backend={backend} onRemoved={() => navigate({ to: routes.backends })} onClose={close} />}
       {open === 'show' && <RecoveryKeyDialog mode="show" backend={backend} onClose={close} />}
       {open === 'confirm' && <RecoveryKeyDialog mode="confirm" backend={backend} onClose={close} />}
       {open === 'enter' && <RecoveryKeyDialog mode="enter" backend={backend} onClose={close} />}
       {open === 'history' && <RecoveryKeyDialog mode="history" backend={backend} onClose={close} />}
-    </div>
-  )
-}
-
-/**
- * Whether something keeps the backend, so Remove would be refused: a Store that keeps its files on it, live or in the Trash
- * (whose restore needs them), or a file recorded or a copy held there. The server's refusal still answers a race, and a
- * backend still being added.
- */
-function kept(backend: A['Backend']): boolean {
-  return backend.stores.length > 0 || backend.storesInTrash.length > 0 || backend.inUse
-}
-
-/** Remove, while something keeps the backend: each thing that does and the way to free it, with no Remove to press */
-function RemoveKept({ backend, onClose }: { backend: A['Backend']; onClose: () => void }) {
-  const describedBy = useId()
-  return (
-    <Dialog title={t('admin.removeBackend.keptTitle', { name: backend.name })} isOpen aria-describedby={describedBy} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      {(close) => (
-        <div className={clientStyles.form}>
-          <div id={describedBy} className={clientStyles.form}>
-            {backend.stores.length > 0 && <Names lead={plural('admin.removeBackend.stores', backend.stores.length)} names={backend.stores} />}
-            {backend.storesInTrash.length > 0 && <Names lead={plural('admin.removeBackend.storesInTrash', backend.storesInTrash.length)} names={backend.storesInTrash} />}
-            {backend.inUse && <p className={styles.line}>{t('admin.removeBackend.inUse')}</p>}
-          </div>
-          <DialogButtons>
-            <Button variant="default" onPress={close}>
-              {t('admin.removeBackend.close')}
-            </Button>
-          </DialogButtons>
-        </div>
-      )}
-    </Dialog>
-  )
-}
-
-/** A sentence, then the Stores it names, each drawn as text */
-function Names({ lead, names }: { lead: string; names: string[] }) {
-  return (
-    <div>
-      <p className={styles.line}>{lead}</p>
-      <ul className={styles.names}>
-        {/* Two Stores in the Trash can share a name, so by place */}
-        {names.map((name, index) => (
-          <li key={index}>{name}</li>
-        ))}
-      </ul>
     </div>
   )
 }

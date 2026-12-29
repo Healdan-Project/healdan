@@ -12,11 +12,13 @@ import { Fact } from '../facts/Fact'
 import { useFocusWhenGone } from '../focus'
 import { useListSort, useListWidths } from '../lists/useListColumns'
 import { useRowsHeight } from '../lists/useRowsHeight'
+import { StaleNote } from '../people/StaleNote'
 import { BackendDialog } from '../storage/BackendDialog'
 import { isStorageUnavailable, storageKeys, useBackends, useStorageSettings } from '../storage/queries'
 import { RecoveryKeyDialog } from '../storage/RecoveryKeyDialog'
 import { StorageSettingsForm } from '../storage/StorageSettingsForm'
 import { StuckFilesDialog, useStuckRetry } from '../storage/StuckFiles'
+import { useBackendMenu } from '../storage/useBackendMenu'
 import { keyShownOf, kindOf, statusDot, statusLine, stuckOf, waitingOf, whereOf } from '../storage/text'
 import { t } from '../strings'
 import { Refusal } from '../forms/Refusal'
@@ -116,7 +118,8 @@ function Note({ children }: { children: ReactNode }) {
  * settings. On a server that keeps its files in LogicalDOC's own store, it says so and shows no controls; on one
  * without Healdan's storage module, it says it can't be shown. The recovery key of an encrypted backend just added is
  * held here, above what the list's answer draws, so its window stays when the list, asked again as it opens and at each
- * return to the window, can't be read.
+ * return to the window, can't be read. While a new read fails, the list and any dialog open on it stay, with a note that
+ * it couldn't refresh (P4-R15).
  */
 export function BackendsView({ search }: { search: AddressSort }) {
   const navigate = useNavigate()
@@ -129,10 +132,10 @@ export function BackendsView({ search }: { search: AddressSort }) {
   }
 
   let page: ReactNode
-  if (overview.isError) {
-    page = isStorageUnavailable(overview.error) ? (
-      <Note>{t('admin.backends.unavailable')}</Note>
-    ) : (
+  if (overview.isError && isStorageUnavailable(overview.error)) {
+    page = <Note>{t('admin.backends.unavailable')}</Note>
+  } else if (overview.isError && overview.data === undefined) {
+    page = (
       <div className={styles.page}>
         <h1 className={clientStyles.title}>{t('admin.backends.title')}</h1>
         <ErrorPanel error={overview.error} onRetry={() => void overview.refetch()} />
@@ -148,7 +151,7 @@ export function BackendsView({ search }: { search: AddressSort }) {
   } else if (!overview.data.on) {
     page = <Note>{t('admin.backends.off')}</Note>
   } else {
-    page = <Backends overview={overview.data} search={search} open={open} onKey={setAdded} />
+    page = <Backends overview={overview.data} stale={overview.isError} onRetry={() => void overview.refetch()} search={search} open={open} onKey={setAdded} />
   }
   return (
     <>
@@ -175,7 +178,7 @@ interface AddedKey {
   recoveryKey: string
 }
 
-function Backends({ overview, search, open, onKey }: { overview: A['BackendOverview']; search: AddressSort; open: (id: number) => void; onKey: (added: AddedKey) => void }) {
+function Backends({ overview, stale, onRetry, search, open, onKey }: { overview: A['BackendOverview']; stale: boolean; onRetry: () => void; search: AddressSort; open: (id: number) => void; onKey: (added: AddedKey) => void }) {
   const queryClient = useQueryClient()
   const headingId = useId()
   const [adding, setAdding] = useState(false)
@@ -184,6 +187,7 @@ function Backends({ overview, search, open, onKey }: { overview: A['BackendOverv
   const widths = useListWidths('backends', columns)
   // No order of its own: the server's, Original first, is no column's
   const { sort, onSort } = useListSort(columns, undefined, search)
+  const menu = useBackendMenu(overview.backends)
   const rows = useMemo(
     () => sortByKeys(overview.backends.map((backend): BackendRow => ({ id: String(backend.id), textValue: backend.name, backend })), sort, KEYS),
     [overview.backends, sort],
@@ -211,6 +215,7 @@ function Backends({ overview, search, open, onKey }: { overview: A['BackendOverv
           </>
         }
       />
+      <StaleNote failed={stale} onRetry={onRetry} />
       <p className={styles.about}>{t('admin.backends.about')}</p>
       <div ref={boxRef} className={styles.list} style={{ height }}>
         <Table
@@ -221,6 +226,7 @@ function Backends({ overview, search, open, onKey }: { overview: A['BackendOverv
           onSort={onSort}
           rows={rows}
           selectionMode="none"
+          contextMenu={menu.contextMenu}
           onOpen={(key) => {
             const id = idFrom(key)
             if (id !== undefined) open(id)
@@ -230,6 +236,7 @@ function Backends({ overview, search, open, onKey }: { overview: A['BackendOverv
       </div>
       <OtherFiles files={overview.otherFiles} />
       <Settings />
+      {menu.dialogs}
       {adding && (
         <BackendDialog
           onAdded={(answer) => {

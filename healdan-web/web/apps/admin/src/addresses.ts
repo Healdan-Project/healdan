@@ -144,6 +144,11 @@ export function storeHref(id: number): string {
   return `${ADMIN_BASE}/stores/${encodeURIComponent(String(id))}`
 }
 
+/** A storage backend's page, with ADMIN_BASE: the backend's id, as one segment */
+export function backendHref(id: number): string {
+  return `${ADMIN_BASE}/backends/${encodeURIComponent(String(id))}`
+}
+
 /** A workspace template's page, with ADMIN_BASE: the template's id, which is its folder's, as one segment */
 export function templateHref(id: number): string {
   return `${ADMIN_BASE}/templates/${encodeURIComponent(String(id))}`

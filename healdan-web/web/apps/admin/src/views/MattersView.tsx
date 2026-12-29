@@ -10,6 +10,7 @@ import { matterHref, routes, searchId } from '../addresses'
 import { matterColumns, matterRowOf } from '../matters/columns'
 import { MatterFilters } from '../matters/MatterFilters'
 import { NewMatterDialog } from '../matters/NewMatterDialog'
+import { useMatterMenu } from '../matters/useMatterMenu'
 import { isMatterSort, useMatterList, type MatterListQuery, type MatterSort, type SortOrder } from '../matters/useMatterList'
 import { ListTools } from '../lists/ListFilters'
 import { useChosen } from '../lists/useChosen'
@@ -113,6 +114,7 @@ export function MattersView({ search }: { search: MattersSearch }) {
     change(Object.fromEntries(ids.map((id) => [id, undefined])))
   }
 
+  const menu = useMatterMenu(listing.matters)
   const rows = useMemo(() => listing.matters.map(matterRowOf), [listing.matters])
   const shown: TableSort = { column: sort ?? 'number', direction: order === 'desc' ? 'descending' : 'ascending' }
 
@@ -171,6 +173,7 @@ export function MattersView({ search }: { search: MattersSearch }) {
             selectionMode="none"
             sort={shown}
             onSort={sortBy}
+            contextMenu={menu.contextMenu}
             onOpen={(key) => {
               const id = idFrom(key)
               if (id !== undefined) void navigate({ href: matterHref(id) })
@@ -182,6 +185,7 @@ export function MattersView({ search }: { search: MattersSearch }) {
             busy={listing.isStale}
           />
         )}
+        {menu.dialogs}
         {adding && <NewMatterDialog onClose={() => setAdding(false)} />}
       </div>
     </FiltersBeside>

@@ -1,28 +1,29 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
-import { ApiError, apiPath, type adminComponents } from '@healdan/api'
-import { ErrorPanel, idFrom, useApi } from '@healdan/shell'
-import { Button, formatCount, formatDateTime, formatSize, Icon, PageHead, StatusDot, Table, type TableSort, Tabs, toast } from '@healdan/ui'
+import { ApiError, type adminComponents } from '@healdan/api'
+import { ErrorPanel, idFrom } from '@healdan/shell'
+import { Button, formatCount, formatDateTime, formatSize, Icon, PageHead, StatusDot, Table, type TableSort, Tabs } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { matterHref, routes } from '../addresses'
-import { Confirm } from '../dialogs/Confirm'
 import { Fact } from '../facts/Fact'
 import type { SortOrder } from '../lists/usePagedList'
 import { useListWidths } from '../lists/useListColumns'
 import { useRowsHeight } from '../lists/useRowsHeight'
 import { matterColumns, matterRowOf } from '../matters/columns'
 import { NewMatterDialog } from '../matters/NewMatterDialog'
+import { useMatterMenu } from '../matters/useMatterMenu'
 import { isMatterSort, useMatterList, type MatterSort } from '../matters/useMatterList'
+import { StaleNote } from '../people/StaleNote'
 import { SwitchBackendDialog } from '../storage/SwitchBackendDialog'
-import { storeKeys, storesChanged, useStore } from '../stores/queries'
+import { DeleteStoreDialog } from '../stores/DeleteStoreDialog'
+import { useStore } from '../stores/queries'
 import { RenameStoreDialog } from '../stores/RenameStoreDialog'
 import { StoreAccessPanel } from '../stores/StoreAccessPanel'
 import { StoreStoragePanel } from '../stores/StoreStoragePanel'
-import { backendLabel, filesState, mattersInSentence, ORIGINAL_BACKEND_ID, readersOf } from '../stores/text'
+import { backendLabel, filesState, readersOf } from '../stores/text'
 import { plural, t } from '../strings'
 import { EditsContext, useEditParts } from '../workspace/edits'
 import { LeavePageQuestion } from '../workspace/LeavePageQuestion'
@@ -64,7 +65,8 @@ export function storeSearch(search: Record<string, unknown>): StoreSearch {
  * matters, documents and size, who can read it), Rename, Change Backend, Delete and New Matter set to it, and its tabs:
  * its matters, as the Matters list shows them without the Store column; Who Can See It; and its storage, with its stuck
  * files and Retry. Leaving the page over a change to who can see it, unsaved or being saved, asks first, as the
- * Workspace Editor does (P3-R31). An address that names no live Store, LogicalDOC's Default workspace, the Templates
+ * Workspace Editor does (P3-R31). While a new read fails, the page and any dialog open on it stay, with a note that it
+ * couldn't refresh (P4-R15). An address that names no live Store, LogicalDOC's Default workspace, the Templates
  * Store or the root among them, says so in the app's words.
  */
 export function StoreView({ id, search }: { id: string; search: StoreSearch }) {
@@ -74,30 +76,17 @@ export function StoreView({ id, search }: { id: string; search: StoreSearch }) {
 
 function StorePage({ id, search }: { id: number; search: StoreSearch }) {
   const asked = useStore(id)
-  if (asked.isError) {
-    if (asked.error instanceof ApiError && asked.error.status === 404) return <StoreNotFound />
-    return (
-      <div className={page.page}>
-        <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} />
-      </div>
-    )
-  }
+  if (asked.isError && asked.error instanceof ApiError && asked.error.status === 404) return <StoreNotFound />
   if (asked.data === undefined) {
-    return (
-      <div className={page.page}>
-        <p className={page.muted}>{t('common.loading')}</p>
-      </div>
-    )
+    return <div className={page.page}>{asked.isError ? <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} /> : <p className={page.muted}>{t('common.loading')}</p>}</div>
   }
   // By its id, so another Store's page, by Back or Forward too, starts afresh: no dialog, tab or change carried over
-  return <Store key={asked.data.id} store={asked.data} search={search} />
+  return <Store key={asked.data.id} store={asked.data} search={search} stale={asked.isError} onRetry={() => void asked.refetch()} />
 }
 
 type Dialog = 'rename' | 'backend' | 'delete' | 'matter'
 
-function Store({ store, search }: { store: A['StoreInfo']; search: StoreSearch }) {
-  const api = useApi()
-  const queryClient = useQueryClient()
+function Store({ store, search, stale, onRetry }: { store: A['StoreInfo']; search: StoreSearch; stale: boolean; onRetry: () => void }) {
   const navigate = useNavigate({ from: routes.store })
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const close = () => setDialog(null)
@@ -115,15 +104,6 @@ function Store({ store, search }: { store: A['StoreInfo']; search: StoreSearch }
   function choose(next: string) {
     // A tab isn't a step of its own, as an order isn't
     void navigate({ to: routes.store, params: { id: String(store.id) }, search: (prev) => ({ ...prev, tab: next === 'access' || next === 'storage' ? next : undefined }), replace: true })
-  }
-
-  async function remove() {
-    await api.send<A['DeletedFolder']>('DELETE', apiPath`/v1/admin/stores/${store.id}`)
-    toast(t('admin.deleteStore.done', { name: store.name }))
-    // Off its page first, so nothing asks for it again; a change left in who could see it went with it, so without asking
-    await navigate({ to: routes.stores, ignoreBlocker: true })
-    queryClient.removeQueries({ queryKey: storeKeys.store(store.id) })
-    storesChanged(queryClient, undefined, { matters: true })
   }
 
   const tabs = [
@@ -169,6 +149,7 @@ function Store({ store, search }: { store: A['StoreInfo']; search: StoreSearch }
           </>
         }
       />
+      <StaleNote failed={stale} onRetry={onRetry} />
       <dl className={clientStyles.facts}>
         {store.backend !== null && <Fact term="admin.store.backend">{backendLabel(store.backend)}</Fact>}
         {store.pending !== null && (
@@ -188,16 +169,8 @@ function Store({ store, search }: { store: A['StoreInfo']; search: StoreSearch }
       <LeavePageQuestion standing={standing} name={store.name} changing={changing} />
       {dialog === 'rename' && <RenameStoreDialog store={store} onClose={close} />}
       {dialog === 'backend' && store.backend !== null && <SwitchBackendDialog store={store} current={store.backend} onClose={close} />}
-      {dialog === 'delete' && (
-        <Confirm title={t('admin.deleteStore.title', { name: store.name })} confirm={t('admin.deleteStore.confirm')} run={remove} onClose={close}>
-          <p className={page.line}>
-            {store.matters > 0 ? t('admin.deleteStore.holds', { name: store.name, count: mattersInSentence(store.matters) }) : t('admin.deleteStore.empty', { name: store.name })}
-          </p>
-          <p className={page.line}>{t('admin.deleteStore.restore')}</p>
-          {/* Its files stay where they are for its restore, so that backend is kept until it's restored and moved (P3-R38) */}
-          {store.backend !== null && store.backend.id !== ORIGINAL_BACKEND_ID && <p className={page.line}>{t('admin.deleteStore.backend', { backend: store.backend.name })}</p>}
-        </Confirm>
-      )}
+      {/* Off its page first, so nothing asks for it again; a change left in who could see it went with it, so without asking */}
+      {dialog === 'delete' && <DeleteStoreDialog store={store} onDeleted={() => navigate({ to: routes.stores, ignoreBlocker: true })} onClose={close} />}
       {dialog === 'matter' && <NewMatterDialog storeId={store.id} onClose={close} />}
     </div>
   )
@@ -213,6 +186,7 @@ function StoreMatters({ store, search }: { store: A['StoreInfo']; search: StoreS
   // Built when the list first draws, so the firm's own word for a matter heads its column, and kept
   const columns = useMemo(() => matterColumns(['store']), [])
   const widths = useListWidths('storeMatters', columns)
+  const menu = useMatterMenu(listing.matters)
   const rows = useMemo(() => listing.matters.map(matterRowOf), [listing.matters])
   const shown: TableSort = { column: search.sort ?? 'number', direction: search.order === 'desc' ? 'descending' : 'ascending' }
   const { boxRef, height } = useRowsHeight(rows.length, ROWS_SHOWN)
@@ -224,30 +198,37 @@ function StoreMatters({ store, search }: { store: A['StoreInfo']; search: StoreS
     void navigate({ to: routes.store, params: { id: String(store.id) }, search: (prev) => ({ ...prev, sort: next.column as StoreMatterSort, order }), replace: true })
   }
 
-  if (listing.isError) return <ErrorPanel error={listing.error} onRetry={listing.refetch} />
   return (
     <div className={styles.matters}>
-      {!listing.isStale && listing.total !== undefined && <p className={clientStyles.count}>{plural('matters', listing.total)}</p>}
-      <div ref={boxRef} className={styles.list} style={{ height }}>
-        <Table
-          aria-label={t('admin.store.mattersOf', { name: store.name })}
-          columns={columns}
-          {...widths}
-          rows={rows}
-          selectionMode="none"
-          sort={shown}
-          onSort={sortBy}
-          onOpen={(key) => {
-            const id = idFrom(key)
-            if (id !== undefined) void navigate({ href: matterHref(id) })
-          }}
-          loadMore={listing.loadMore}
-          isLoadingMore={listing.isLoadingMore}
-          total={listing.total}
-          empty={<p className={clientStyles.empty}>{listing.isPending ? t('common.loading') : t('admin.store.noMatters')}</p>}
-          busy={listing.isStale}
-        />
-      </div>
+      {listing.isError ? (
+        <ErrorPanel error={listing.error} onRetry={listing.refetch} />
+      ) : (
+        <>
+          {!listing.isStale && listing.total !== undefined && <p className={clientStyles.count}>{plural('matters', listing.total)}</p>}
+          <div ref={boxRef} className={styles.list} style={{ height }}>
+            <Table
+              aria-label={t('admin.store.mattersOf', { name: store.name })}
+              columns={columns}
+              {...widths}
+              rows={rows}
+              selectionMode="none"
+              sort={shown}
+              onSort={sortBy}
+              contextMenu={menu.contextMenu}
+              onOpen={(key) => {
+                const id = idFrom(key)
+                if (id !== undefined) void navigate({ href: matterHref(id) })
+              }}
+              loadMore={listing.loadMore}
+              isLoadingMore={listing.isLoadingMore}
+              total={listing.total}
+              empty={<p className={clientStyles.empty}>{listing.isPending ? t('common.loading') : t('admin.store.noMatters')}</p>}
+              busy={listing.isStale}
+            />
+          </div>
+        </>
+      )}
+      {menu.dialogs}
     </div>
   )
 }

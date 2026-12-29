@@ -17,6 +17,7 @@ import { userColumns, userRowOf } from '../people/columns'
 import { NewUserDialog } from '../people/NewUserDialog'
 import { isUserSort, isUserStatus, useUserList, userStatuses, type UserSort } from '../people/queries'
 import { StaleNote } from '../people/StaleNote'
+import { useUserMenu } from '../people/useUserMenu'
 import { GroupPicker } from '../pickers/GroupPicker'
 import { typed } from '../pickers/typing'
 import { adminKeys } from '../queries'
@@ -98,6 +99,7 @@ export function UsersView({ search }: { search: UsersSearch }) {
 
   const words = useWords(search.q ?? '', (q) => change({ q: q === '' ? undefined : q }))
 
+  const menu = useUserMenu(listing.items)
   const rows = useMemo(() => listing.items.map(userRowOf), [listing.items])
   const shown: TableSort = { column: sort ?? 'name', direction: order === 'desc' ? 'descending' : 'ascending' }
   // A page came, so its rows stay while a new read fails
@@ -170,6 +172,7 @@ export function UsersView({ search }: { search: UsersSearch }) {
             selectionMode="none"
             sort={shown}
             onSort={sortBy}
+            contextMenu={menu.contextMenu}
             onOpen={(key) => {
               const id = idFrom(key)
               if (id !== undefined) void navigate({ href: userHref(id) })
@@ -181,6 +184,7 @@ export function UsersView({ search }: { search: UsersSearch }) {
             busy={listing.isStale}
           />
         )}
+        {menu.dialogs}
         {adding && <NewUserDialog onCreated={(user) => void navigate({ href: userHref(user.id) })} onClose={() => setAdding(false)} />}
       </div>
     </FiltersBeside>

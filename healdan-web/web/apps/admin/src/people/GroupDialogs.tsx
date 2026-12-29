@@ -143,7 +143,7 @@ export function NewGroupDialog({ onCreated, onClose }: NewGroupDialogProps) {
 }
 
 export interface GroupDialogProps {
-  group: A['GroupDetail']
+  group: A['Group']
   /** The dialog closes: Cancel, Esc, a click outside, or once changed. While the change is on its way it can't be. */
   onClose: () => void
 }

@@ -465,6 +465,14 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   screen finds before its button is pressed, or a test finds, each after the warning sign, with an optional line above
   them and what can put each right under it, and `framed` puts each in a box of its own, as New Matter's check does;
   a person's and a group's page draw with it the sentences of the actions the server would refuse.
+- **A list's right-click menu** (issue #341) is a hook beside what it's for, such as `matters/useMatterMenu.tsx`, given
+  the list's rows. It returns the Table's `contextMenu` and the `dialogs` its items open, which the screen draws beside
+  the list. `lists/useRowMenu.tsx` has what they share: `useRowDialog`, the one dialog open, and `useReadAfresh`, for an
+  action that needs more than its row has. The Errors list's, `monitoring/useErrorMenu.tsx`, opens no dialog. An item
+  that deletes never sends the delete: it opens the question the page asks, a component both draw
+  (`DeleteMatterDialog`, `DeleteTemplateDialog`, `DeleteStoreDialog`, `DeleteGroupDialog`, `DeleteUserDialog`,
+  `RemoveBackendDialog`), read afresh first where its words count something. `lists/rowMenus.test.tsx` checks each menu,
+  and that **Cancel** and Esc send no delete.
 - **Headings, notes and tags** are `@healdan/ui`'s. `SectionHeading` is every heading below a page's title, in one of
   three looks: `section` for a part of a page, `panel` for a panel or a card, and `group`, small capitals, for a few
   facts together. `Note` is a small, quiet line, and `Tag` a word marking a row. A page's class gives them their place,
@@ -730,10 +738,10 @@ What the screens from Phase 2 on share (the spec's section 7.2):
     `test/fakeApi.ts`, with `searchIndexRoutes` and `reindexRoutes`. `kindLabel` (`monitoring/text.ts`) gives a kind the
     catalogue lacks as the kind itself, so a new action never breaks the Audit Trail.
 - **The last good answer stays.** The Users and Groups lists, a person's page, a group's page and the panels on them,
-  and the Monitoring screens and the Activity tabs, keep their last answer while a new read fails, with
+  the Monitoring screens and the Activity tabs, and a client's page, a Store's page and the Backends list, keep their last answer while a new read fails, with
   `people/StaleNote.tsx`, "Couldn't refresh this, so it shows what was read last." and **Try Again**, in place of the
   error that would take the page, and any dialog open on it, away; only a read that has never answered shows
-  `ErrorPanel`. A `404` on a new read still shows the page's Not Found. The older screens don't do this yet.
+  `ErrorPanel`. A `404` on a new read still shows the page's Not Found. The other older screens don't do this yet.
 - **A group's id has a sign.** LogicalDOC's own groups have negative ids, `publisher`'s `-10000`, so the Admin app reads
   a group's id from an address with `groupIdFrom` (`addresses.ts`), which takes a minus sign, for a group's page, the
   Groups list's rows and the Users list's `group` parameter, and `groupHref` writes one as one segment. The shell's

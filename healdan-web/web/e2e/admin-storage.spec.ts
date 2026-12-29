@@ -8,7 +8,8 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, escaped, signIn } from './helpers'
 // storage overlay's Smoke Garage reachable, and its page, which this spec only reads, and the storage settings with their
 // limits, which it doesn't save, as they're the whole server's. Then a local-folder backend of this run's own is added,
 // encrypted, its recovery key confirmed from the add's window, tested and removed; and a Store of this run's own is made
-// on Original with New Store, Everyone able to see it, renamed, deleted, and restored from Deleted Stores. Nothing else
+// on Original with New Store, Everyone able to see it, renamed, deleted, restored from Deleted Stores, and deleted again
+// from its right-click menu in the list, which asks first. Nothing else
 // changes: not Smoke Garage, its Store Smoke Cloud or matters 1.2 and 1.3 in it, whose files the smoke test's steps 5f
 // and 8 check, and no other backend, Store or setting. Each browser runs it, so its names carry the project's.
 
@@ -331,5 +332,32 @@ test('a Store of its own run: made on Original that Everyone can see, renamed, d
     await expect(fact(page, 'Who Can Read')).toHaveText('Everyone')
     await pane(page).getByRole('link', { name: 'Stores' }).click()
     await expect(row(list, renamed)).toBeVisible()
+  })
+
+  await test.step("the list's right-click menu: Delete asks first, and Cancel deletes nothing (issue #341)", async () => {
+    const deletes: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'DELETE') deletes.push(request.url())
+    })
+    const menu = page.getByRole('menu', { name: `Actions for ${renamed}` })
+    const question = page.getByRole('alertdialog', { name: `Move ${renamed} to the Trash?` })
+    await row(list, renamed).click({ button: 'right' })
+    await expect(menu.getByRole('menuitem')).toHaveText(['Open', 'Rename', 'Change Backend', 'New Matter', 'Delete'])
+    await menu.getByRole('menuitem', { name: 'Delete' }).click()
+    await expect(question).toContainText(`${renamed} goes to the Trash. It holds no matter.`)
+    await question.getByRole('button', { name: 'Cancel' }).click()
+    await expect(question).toBeHidden()
+    await expect(row(list, renamed)).toBeVisible()
+    expect(deletes).toEqual([])
+    // By keys: the focus is back in the row, on it or on the cell the right-click was on, and the menu's last item is Delete
+    await expect.poll(() => row(list, renamed).evaluate((one) => one.contains(document.activeElement))).toBe(true)
+    await page.keyboard.press('Shift+F10')
+    await expect(menu).toBeVisible()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await question.getByRole('button', { name: 'Move to Trash' }).click()
+    await toast(page, `Moved ${renamed} to the Trash`)
+    await expect(row(list, renamed)).toHaveCount(0)
+    expect(deletes).toHaveLength(1)
   })
 })
