@@ -13,12 +13,18 @@ import { useRefusalFor } from '../strings/refusals'
 import { DisableUserDialog, SignOutUserDialog, useRestoreAccess } from './AccountQuestions'
 import { DeleteUserDialog } from './DeleteUserDialog'
 import { EditUserDialog } from './EditUserDialog'
-import { peopleKeys } from './queries'
+import { peopleKeys, useUser } from './queries'
 import { ResetPasswordDialog } from './ResetPasswordDialog'
 import { providerOf } from './text'
 
 type A = adminComponents['schemas']
 type Opened = { action: 'edit' | 'reset' | 'signOut' | 'disable' | 'delete'; person: A['User'] } | { action: 'unlink'; person: A['User']; provider: A['ProviderBrief'] }
+
+/** Delete, on the person as they're read again while it's open: a refusal may ask for a new owner for matters the menu's read didn't know of */
+function DeletePerson({ person, onClose }: { person: A['User']; onClose: () => void }) {
+  const asked = useUser(person.id)
+  return <DeleteUserDialog person={asked.data ?? person} onDeleted={onClose} onClose={onClose} />
+}
 
 /**
  * A person's right-click menu in the Users list: Open, then what their page offers, as it offers it: Edit, Reset Password
@@ -130,7 +136,7 @@ export function useUserMenu(users: readonly A['UserRow'][]): RowMenu {
         )}
         {dialog?.action === 'signOut' && <SignOutUserDialog person={dialog.person} onClose={close} />}
         {dialog?.action === 'disable' && <DisableUserDialog person={dialog.person} onClose={close} />}
-        {dialog?.action === 'delete' && <DeleteUserDialog person={dialog.person} onDeleted={close} onClose={close} />}
+        {dialog?.action === 'delete' && <DeletePerson person={dialog.person} onClose={close} />}
       </>
     ),
   }

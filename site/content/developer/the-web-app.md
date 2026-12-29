@@ -738,10 +738,10 @@ What the screens from Phase 2 on share (the spec's section 7.2):
     `test/fakeApi.ts`, with `searchIndexRoutes` and `reindexRoutes`. `kindLabel` (`monitoring/text.ts`) gives a kind the
     catalogue lacks as the kind itself, so a new action never breaks the Audit Trail.
 - **The last good answer stays.** The Users and Groups lists, a person's page, a group's page and the panels on them,
-  and the Monitoring screens and the Activity tabs, keep their last answer while a new read fails, with
+  the Monitoring screens and the Activity tabs, and a client's page, a Store's page and the Backends list, keep their last answer while a new read fails, with
   `people/StaleNote.tsx`, "Couldn't refresh this, so it shows what was read last." and **Try Again**, in place of the
   error that would take the page, and any dialog open on it, away; only a read that has never answered shows
-  `ErrorPanel`. A `404` on a new read still shows the page's Not Found. The older screens don't do this yet.
+  `ErrorPanel`. A `404` on a new read still shows the page's Not Found. The other older screens don't do this yet.
 - **A group's id has a sign.** LogicalDOC's own groups have negative ids, `publisher`'s `-10000`, so the Admin app reads
   a group's id from an address with `groupIdFrom` (`addresses.ts`), which takes a minus sign, for a group's page, the
   Groups list's rows and the Users list's `group` parameter, and `groupHref` writes one as one segment. The shell's

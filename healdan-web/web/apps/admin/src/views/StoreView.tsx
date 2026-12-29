@@ -16,6 +16,7 @@ import { matterColumns, matterRowOf } from '../matters/columns'
 import { NewMatterDialog } from '../matters/NewMatterDialog'
 import { useMatterMenu } from '../matters/useMatterMenu'
 import { isMatterSort, useMatterList, type MatterSort } from '../matters/useMatterList'
+import { StaleNote } from '../people/StaleNote'
 import { SwitchBackendDialog } from '../storage/SwitchBackendDialog'
 import { DeleteStoreDialog } from '../stores/DeleteStoreDialog'
 import { useStore } from '../stores/queries'
@@ -64,7 +65,8 @@ export function storeSearch(search: Record<string, unknown>): StoreSearch {
  * matters, documents and size, who can read it), Rename, Change Backend, Delete and New Matter set to it, and its tabs:
  * its matters, as the Matters list shows them without the Store column; Who Can See It; and its storage, with its stuck
  * files and Retry. Leaving the page over a change to who can see it, unsaved or being saved, asks first, as the
- * Workspace Editor does (P3-R31). An address that names no live Store, LogicalDOC's Default workspace, the Templates
+ * Workspace Editor does (P3-R31). While a new read fails, the page and any dialog open on it stay, with a note that it
+ * couldn't refresh (P4-R15). An address that names no live Store, LogicalDOC's Default workspace, the Templates
  * Store or the root among them, says so in the app's words.
  */
 export function StoreView({ id, search }: { id: string; search: StoreSearch }) {
@@ -74,28 +76,17 @@ export function StoreView({ id, search }: { id: string; search: StoreSearch }) {
 
 function StorePage({ id, search }: { id: number; search: StoreSearch }) {
   const asked = useStore(id)
-  if (asked.isError) {
-    if (asked.error instanceof ApiError && asked.error.status === 404) return <StoreNotFound />
-    return (
-      <div className={page.page}>
-        <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} />
-      </div>
-    )
-  }
+  if (asked.isError && asked.error instanceof ApiError && asked.error.status === 404) return <StoreNotFound />
   if (asked.data === undefined) {
-    return (
-      <div className={page.page}>
-        <p className={page.muted}>{t('common.loading')}</p>
-      </div>
-    )
+    return <div className={page.page}>{asked.isError ? <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} /> : <p className={page.muted}>{t('common.loading')}</p>}</div>
   }
   // By its id, so another Store's page, by Back or Forward too, starts afresh: no dialog, tab or change carried over
-  return <Store key={asked.data.id} store={asked.data} search={search} />
+  return <Store key={asked.data.id} store={asked.data} search={search} stale={asked.isError} onRetry={() => void asked.refetch()} />
 }
 
 type Dialog = 'rename' | 'backend' | 'delete' | 'matter'
 
-function Store({ store, search }: { store: A['StoreInfo']; search: StoreSearch }) {
+function Store({ store, search, stale, onRetry }: { store: A['StoreInfo']; search: StoreSearch; stale: boolean; onRetry: () => void }) {
   const navigate = useNavigate({ from: routes.store })
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const close = () => setDialog(null)
@@ -158,6 +149,7 @@ function Store({ store, search }: { store: A['StoreInfo']; search: StoreSearch }
           </>
         }
       />
+      <StaleNote failed={stale} onRetry={onRetry} />
       <dl className={clientStyles.facts}>
         {store.backend !== null && <Fact term="admin.store.backend">{backendLabel(store.backend)}</Fact>}
         {store.pending !== null && (
@@ -206,31 +198,36 @@ function StoreMatters({ store, search }: { store: A['StoreInfo']; search: StoreS
     void navigate({ to: routes.store, params: { id: String(store.id) }, search: (prev) => ({ ...prev, sort: next.column as StoreMatterSort, order }), replace: true })
   }
 
-  if (listing.isError) return <ErrorPanel error={listing.error} onRetry={listing.refetch} />
   return (
     <div className={styles.matters}>
-      {!listing.isStale && listing.total !== undefined && <p className={clientStyles.count}>{plural('matters', listing.total)}</p>}
-      <div ref={boxRef} className={styles.list} style={{ height }}>
-        <Table
-          aria-label={t('admin.store.mattersOf', { name: store.name })}
-          columns={columns}
-          {...widths}
-          rows={rows}
-          selectionMode="none"
-          sort={shown}
-          onSort={sortBy}
-          contextMenu={menu.contextMenu}
-          onOpen={(key) => {
-            const id = idFrom(key)
-            if (id !== undefined) void navigate({ href: matterHref(id) })
-          }}
-          loadMore={listing.loadMore}
-          isLoadingMore={listing.isLoadingMore}
-          total={listing.total}
-          empty={<p className={clientStyles.empty}>{listing.isPending ? t('common.loading') : t('admin.store.noMatters')}</p>}
-          busy={listing.isStale}
-        />
-      </div>
+      {listing.isError ? (
+        <ErrorPanel error={listing.error} onRetry={listing.refetch} />
+      ) : (
+        <>
+          {!listing.isStale && listing.total !== undefined && <p className={clientStyles.count}>{plural('matters', listing.total)}</p>}
+          <div ref={boxRef} className={styles.list} style={{ height }}>
+            <Table
+              aria-label={t('admin.store.mattersOf', { name: store.name })}
+              columns={columns}
+              {...widths}
+              rows={rows}
+              selectionMode="none"
+              sort={shown}
+              onSort={sortBy}
+              contextMenu={menu.contextMenu}
+              onOpen={(key) => {
+                const id = idFrom(key)
+                if (id !== undefined) void navigate({ href: matterHref(id) })
+              }}
+              loadMore={listing.loadMore}
+              isLoadingMore={listing.isLoadingMore}
+              total={listing.total}
+              empty={<p className={clientStyles.empty}>{listing.isPending ? t('common.loading') : t('admin.store.noMatters')}</p>}
+              busy={listing.isStale}
+            />
+          </div>
+        </>
+      )}
       {menu.dialogs}
     </div>
   )

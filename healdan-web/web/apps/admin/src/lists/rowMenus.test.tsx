@@ -4,8 +4,9 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { ApiError } from '@healdan/api'
 import { expectNoAxeViolations } from '../test/axe'
-import { clientList, clientRows, clientWorkInfo, errorRoutes, groupRoutes, matterList, matterPage, matterRows, problem, reindexRoutes, users, wasabiBackend, workspaceRoutes, type Routes } from '../test/fakeApi'
+import { backendOverview, clientList, clientRows, clientWorkInfo, errorRoutes, groupRoutes, matterList, matterPage, matterRows, problem, reindexRoutes, users, wasabiBackend, workspaceRoutes, type Routes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
 
 // Each list's right-click menu (issue #341): what it offers, that its items open the page's own dialogs, and, above all,
@@ -314,5 +315,88 @@ describe("The menus' other actions", () => {
     await waitFor(() => expect(document.activeElement).toBe(details))
     await rightClick('Errors', /Preview conversion/)
     expect(greyed()).toEqual(['Open'])
+  })
+})
+
+describe('What was opened from a menu, while something else happens', () => {
+  /** Comes back to the window, which asks for the page's lists again */
+  const comeBack = () => act(async () => void window.dispatchEvent(new Event('focus')))
+  const STALE = "Couldn't refresh this, so it shows what was read last."
+
+  it.each([
+    ["a Store's matters", '/stores/4', 'GET /v1/admin/matters', () => matterList(matterRows)],
+    ["a Store's page", '/stores/4', 'GET /v1/admin/stores/4', () => clientWorkInfo],
+    ["a client's page", '/clients/1', 'GET /v1/admin/clients/1', () => clientRows.find((one) => one.id === 1)],
+  ] as const)('keeps Edit and what was typed in it while %s can’t be read again', async (_what, path, route, answer) => {
+    let failing = false
+    const { api } = await openList(path, { 'GET /v1/admin/clients/1': clientRows.find((one) => one.id === 1), [route]: () => (failing ? problem(503, 'server-error') : answer()) })
+    fireEvent.contextMenu(await screen.findByRole('row', { name: /Charter Dispute/ }))
+    await choose('Edit')
+    const dialog = await screen.findByRole('dialog')
+    const field = within(dialog).getByRole('textbox', { name: /Description/ }) as HTMLTextAreaElement
+    fireEvent.change(field, { target: { value: 'Typed meanwhile' } })
+    const before = api.callsTo(route).length
+    failing = true
+    await comeBack()
+    await waitFor(() => expect(api.callsTo(route).length).toBeGreaterThan(before))
+    // The list's own error, or the page's note
+    await waitFor(() => expect(screen.queryByText(STALE) ?? screen.queryByText('Something went wrong.')).not.toBeNull())
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    expect(field.isConnected && field.value).toBe('Typed meanwhile')
+  })
+
+  it("keeps a backend's Edit and what was typed in it while the backends can't be read again", async () => {
+    let failing = false
+    await openList('/backends', { 'GET /v1/admin/backends': () => (failing ? problem(500, 'server-error') : backendOverview()) })
+    await rightClick('Backends', /Wasabi EU/)
+    await choose('Edit')
+    const dialog = await screen.findByRole('dialog')
+    const field = within(dialog).getByRole('textbox', { name: 'Name' }) as HTMLInputElement
+    fireEvent.change(field, { target: { value: 'Wasabi Archive' } })
+    failing = true
+    await comeBack()
+    expect(await screen.findByText(STALE)).toBeTruthy()
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    expect(field.isConnected && field.value).toBe('Wasabi Archive')
+  })
+
+  it.each([
+    ["the page's own dialog", async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'New Store' }))
+      await screen.findByRole('dialog', { name: 'New Store' })
+    }],
+    ["another row's menu", async () => void (await rightClick('Stores', /Firm/))],
+  ])('drops a slow answer that comes once %s has opened', async (_what, moveOn) => {
+    let answer: (store: typeof clientWorkInfo) => void = () => {}
+    const { api } = await openList('/stores', { 'GET /v1/admin/stores/4': () => new Promise((resolve) => (answer = resolve)) })
+    await rightClick('Stores', /Client Work/)
+    await choose('Delete')
+    await waitFor(() => expect(api.callsTo('GET /v1/admin/stores/4')).toHaveLength(1))
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    await moveOn()
+    await act(async () => {
+      answer(clientWorkInfo)
+      // Longer than the wait for the menu to give the focus back
+      await new Promise((resolve) => setTimeout(resolve, 700))
+    })
+    expect(question()).toBeNull()
+  })
+
+  it('counts the matters that need a new owner afresh when the server asks for one', async () => {
+    let restored = false
+    await openList('/users', {
+      'GET /v1/admin/users/8': () => ({ ...users[8]!, mattersOwned: restored ? 3 : 0 }),
+      'POST /v1/admin/users/*/delete': () => {
+        restored = true
+        return new ApiError(422, 'validation', 'x', { status: 422, code: 'validation', fields: [{ field: 'newOwnerId', code: 'required' }] })
+      },
+    })
+    await rightClick('Users', /Sally Oldham/)
+    await waitFor(() => expect(greyed()).toEqual([]))
+    await choose('Delete…')
+    const dialog = await asked()
+    await userEvent.type(within(dialog).getByRole('textbox'), users[8]!.username)
+    await userEvent.click(answerOf(dialog))
+    await waitFor(() => expect(dialog.textContent).toContain('3 matters'))
   })
 })

@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Menu as AriaMenu, Popover } from 'react-aria-components'
+import { overlayOpened } from '../overlays'
 import styles from './Menu.module.css'
 
 export interface ContextMenuProps<T> {
@@ -133,6 +134,7 @@ export function ContextMenu<T>({ target, subjectOf, label, items, onOpen, childr
     // reach, so the focus would go back to nothing.
     const focused = globalThis.document.activeElement
     if (!found.element.contains(focused) || focused?.matches(SLIDER)) found.element.focus({ preventScroll: true })
+    overlayOpened()
     onOpen?.(found.subject)
     setOpened({ subject: found.subject, point, keyboard })
   }

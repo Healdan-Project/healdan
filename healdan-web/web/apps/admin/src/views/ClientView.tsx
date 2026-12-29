@@ -16,6 +16,7 @@ import { matterColumns, matterRowOf } from '../matters/columns'
 import { NewMatterDialog } from '../matters/NewMatterDialog'
 import { useMatterMenu } from '../matters/useMatterMenu'
 import { isMatterSort, useMatterList, type MatterSort } from '../matters/useMatterList'
+import { StaleNote } from '../people/StaleNote'
 import { useClient } from '../queries'
 import { plural, t } from '../strings'
 import styles from '../clients/Clients.module.css'
@@ -46,8 +47,9 @@ export function clientSearch(search: Record<string, unknown>): ClientSearch {
 
 /**
  * A client's page, at /admin/clients/{id} (spec 8.2): its number and name, which Rename changes (only the name ever
- * does), its facts, and its matters, as the Matters list shows them, without the Client column. An address that names
- * no client, or a client the server doesn't have, says so in the app's words.
+ * does), its facts, and its matters, as the Matters list shows them, without the Client column. While a new read fails,
+ * the page and any dialog open on it stay, with a note that it couldn't refresh (P4-R15). An address that names no
+ * client, or a client the server doesn't have, says so in the app's words.
  */
 export function ClientView({ id, search }: { id: string; search: ClientSearch }) {
   const clientId = idFrom(id)
@@ -56,26 +58,15 @@ export function ClientView({ id, search }: { id: string; search: ClientSearch })
 
 function ClientPage({ id, search }: { id: number; search: ClientSearch }) {
   const asked = useClient(id)
-  if (asked.isError) {
-    if (asked.error instanceof ApiError && asked.error.status === 404) return <ClientNotFound />
-    return (
-      <div className={styles.view}>
-        <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} />
-      </div>
-    )
-  }
+  if (asked.isError && asked.error instanceof ApiError && asked.error.status === 404) return <ClientNotFound />
   if (asked.data === undefined) {
-    return (
-      <div className={styles.view}>
-        <p className={styles.empty}>{t('common.loading')}</p>
-      </div>
-    )
+    return <div className={styles.view}>{asked.isError ? <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} /> : <p className={styles.empty}>{t('common.loading')}</p>}</div>
   }
   // By its id, so another client's page, by Back or Forward too, starts afresh: no dialog carried over
-  return <Client key={asked.data.id} client={asked.data} search={search} />
+  return <Client key={asked.data.id} client={asked.data} search={search} stale={asked.isError} onRetry={() => void asked.refetch()} />
 }
 
-function Client({ client, search }: { client: A['Client']; search: ClientSearch }) {
+function Client({ client, search, stale, onRetry }: { client: A['Client']; search: ClientSearch; stale: boolean; onRetry: () => void }) {
   const navigate = useNavigate()
   const mattersId = useId()
   const [renaming, setRenaming] = useState(false)
@@ -117,6 +108,7 @@ function Client({ client, search }: { client: A['Client']; search: ClientSearch 
           </>
         }
       />
+      <StaleNote failed={stale} onRetry={onRetry} />
       <dl className={styles.facts}>
         <Fact term="admin.client.number">{client.number}</Fact>
         <Fact term="admin.client.matters">{formatCount(client.matters)}</Fact>

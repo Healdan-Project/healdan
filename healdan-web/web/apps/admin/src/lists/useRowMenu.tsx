@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useApi } from '@healdan/shell'
-import { MenuItem, toast, type ItemMenu } from '@healdan/ui'
+import { MenuItem, overlaysOpened, toast, type ItemMenu } from '@healdan/ui'
 import { menuGaveFocusBack } from '../focus'
 import { t } from '../strings'
 import { useRefusalFor } from '../strings/refusals'
@@ -23,7 +23,8 @@ export interface RowDialog<D> {
   /**
    * Opens what `read` gives, once it has come: a question names what the row's item holds now, which the list may have read
    * a while ago or not at all. A failure is a toast, as the row has nowhere to say it, and nothing opens. An answer that
-   * comes after something else was opened, or after the list has gone, is dropped.
+   * comes after something else was opened, the page's own dialogs and another menu included, or after the list has gone,
+   * is dropped.
    */
   openOnce: (read: () => Promise<D>) => void
   close: () => void
@@ -48,12 +49,14 @@ export function useRowDialog<D>(): RowDialog<D> {
     },
     openOnce: (read) => {
       const mine = ++turn.current
+      const before = overlaysOpened()
+      const wanted = () => mine === turn.current && before === overlaysOpened()
       read().then(
         async (next) => {
           await menuGaveFocusBack()
-          if (mine === turn.current) setDialog(() => next)
+          if (wanted()) setDialog(() => next)
         },
-        (error: unknown) => mine === turn.current && toast(refusalFor(error)),
+        (error: unknown) => wanted() && toast(refusalFor(error)),
       )
     },
     close: () => setDialog(undefined),
