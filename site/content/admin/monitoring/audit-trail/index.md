@@ -161,7 +161,7 @@ Views make a server's history grow faster, and nothing trims it.
 
 ## Export CSV
 
-**Export CSV**, at the top beside **Refresh**, saves the rows the filters keep as a CSV file, newest first, named
+**Export CSV**, the download icon at the top beside **Refresh**, saves the rows the filters keep as a CSV file, newest first, named
 after the day, in your time zone, such as `audit-trail-2026-11-22.csv`. It's UTF-8, marked so that a spreadsheet reads
 it as UTF-8, with these columns, in this order:
 

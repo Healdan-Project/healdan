@@ -57,10 +57,10 @@ describe('focus style', () => {
       // A rule that applies only without the focus (`:not([data-focus-visible])`, as a hover's) isn't a focus style
       const rules = [...css.matchAll(/([^{}]*\[data-focus-visible\][^{}]*)\{([^}]*)\}/g)].filter(([, selector]) => selector!.replace(/:not\(\[data-focus-visible\]\)/g, '').includes('[data-focus-visible]'))
       // The left pane's entries and the crumbs are the apps' router links, and a table's box, a heading and a setting's
-      // switch plain elements, not React Aria's parts, so they take :focus-visible
-      if (['./NavPane.module.css', './Breadcrumbs.module.css', './PlainTable.module.css', './SectionHeading.module.css', './SettingRow.module.css'].includes(file)) rules.push(...css.matchAll(/([^{}]*:focus-visible[^{}]*)\{([^}]*)\}/g))
-      // ButtonGroup, IconButton and Tooltip size and join Buttons, which draw their own focus, as CopyButton lays one out
-      const unfocused = ['Dialog', 'Overlay', 'Tray', 'VisuallyHidden', 'ProgressBar', 'StatusDot', 'GroupChip', 'ButtonGroup', 'IconButton', 'Tooltip', 'CopyButton', 'SandboxedHtml', 'PageHead', 'DialogButtons', 'Notice', 'NumberRange', 'DayRange', 'Filters', 'Note'].map((name) => `./${name}.module.css`)
+      // switch plain elements, not React Aria's parts, so they take :focus-visible, as an IconLink does
+      if (['./NavPane.module.css', './Breadcrumbs.module.css', './PlainTable.module.css', './SectionHeading.module.css', './SettingRow.module.css', './IconButton.module.css'].includes(file)) rules.push(...css.matchAll(/([^{}]*:focus-visible[^{}]*)\{([^}]*)\}/g))
+      // ButtonGroup and Tooltip join and wrap Buttons, which draw their own focus, as CopyButton lays one out
+      const unfocused = ['Dialog', 'Overlay', 'Tray', 'VisuallyHidden', 'ProgressBar', 'StatusDot', 'GroupChip', 'ButtonGroup', 'Tooltip', 'CopyButton', 'SandboxedHtml', 'PageHead', 'DialogButtons', 'Notice', 'NumberRange', 'DayRange', 'Filters', 'Note'].map((name) => `./${name}.module.css`)
       if (unfocused.includes(file)) {
         // The dialog and the tray hold focusable parts, not focus of their own; hidden text, a progress bar, a status and a
         // group's chip are never focused, a frame's own page takes the focus, not the frame, and a page's heading takes the

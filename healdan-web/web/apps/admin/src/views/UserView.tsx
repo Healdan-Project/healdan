@@ -5,10 +5,10 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom } from '@healdan/shell'
-import { Button, formatDate, formatDateTime, Icon, Note, PageHead, SectionHeading, StatusDot, Tabs, type IconName } from '@healdan/ui'
+import { ButtonGroup, formatDate, formatDateTime, IconButton, Menu, MenuItem, MenuSeparator, Note, PageHead, SectionHeading, StatusDot, Tabs } from '@healdan/ui'
+import { useFocusWhenGone } from '../focus'
 import { Crumbs } from '../frame/Crumbs'
 import { routes } from '../addresses'
-import { useFocusWhenGone } from '../focus'
 import { Problems, type Problem } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
 import { ActivityPanel } from '../monitoring/ActivityPanel'
@@ -76,16 +76,6 @@ function UserPage({ id, tab }: { id: number; tab: UserTab }) {
 
 type Open = 'edit' | 'reset' | 'disable' | 'signOut' | 'delete'
 
-/** A page's action: its icon and words */
-function Action({ icon, children }: { icon: IconName; children: ReactNode }) {
-  return (
-    <span className={page.withIcon}>
-      <Icon name={icon} size={14} />
-      {children}
-    </span>
-  )
-}
-
 /** A section of the page, named by its heading, which takes the focus when what had it goes from the section */
 function Section({ title, heading, wide = false, children }: { title: string; heading?: RefObject<HTMLHeadingElement | null>; wide?: boolean; children: ReactNode }) {
   const id = useId()
@@ -116,7 +106,7 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
   if (tab === 'overview' && !overviewOpened) setOverviewOpened(true)
   const options = useUserOptions().data
   const [open, setOpen] = useState<Open | null>(null)
-  const [busy, setBusy] = useState<'enable' | 'clear-block' | null>(null)
+  const [busy, setBusy] = useState(false)
   // What Enable or Clear Sign-In Block was refused with, said under the actions
   const [failure, setFailure] = useState<unknown>()
   const [statusSeen, setStatusSeen] = useState(person.status)
@@ -128,10 +118,6 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
   const devicesHeading = useRef<HTMLHeadingElement>(null)
   const impersonatorsHeading = useRef<HTMLHeadingElement>(null)
   const holdsHeading = useRef<HTMLHeadingElement>(null)
-  const signOutButton = useRef<HTMLButtonElement>(null)
-  const resetButton = useRef<HTMLButtonElement>(null)
-  // Clear Sign-In Block goes once the person isn't blocked, so the focus it had goes to the action before it
-  useFocusWhenGone(person.status !== 'blocked', signOutButton)
   const why = { enable: useId(), disable: useId(), delete: useId(), resetPassword: useId() }
   const close = () => setOpen(null)
   // A dialog opening takes the page's last refusal away
@@ -143,8 +129,9 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
   // The provider Unlink was opened for, kept while its dialog is open: once unlinked, a new read of the person names
   // none, and a temporary password still to be shown stays with the dialog
   const [unlinkFrom, setUnlinkFrom] = useState<A['ProviderBrief']>()
-  // Once they're unlinked and the dialog has gone, Unlink has gone too, and Reset Password stands where it was
-  useFocusWhenGone(provider === undefined && unlinkFrom === undefined, resetButton)
+  // The question gives way to the password's dialog, which then has no button of the page's to hand the focus back to
+  const moreButton = useRef<HTMLButtonElement>(null)
+  useFocusWhenGone(unlinkFrom === undefined, moreButton)
   const disabled = person.status === 'disabled'
   // Where the groups stand (edits.ts), so leaving the page over a change unsaved, or a save on its way, asks first
   const { report, standing, changing } = useEditParts()
@@ -161,18 +148,17 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
     { action: 'resetPassword', sentence: provider === undefined ? person.refusals.resetPassword : null },
   ]
   const refused: Problem[] = offered.flatMap(({ action, sentence }) => (sentence === null ? [] : [{ key: action, id: why[action], sentence }]))
-  const describedBy = (action: keyof typeof why) => (refused.some((problem) => problem.key === action) ? why[action] : undefined)
 
   /** Enable and Clear Sign-In Block: nothing is taken away, so nothing is asked */
   async function run(action: 'enable' | 'clear-block') {
-    setBusy(action)
+    setBusy(true)
     setFailure(undefined)
     try {
       await restoreAccess(person.id, action)
     } catch (error) {
       setFailure(error)
     } finally {
-      setBusy(null)
+      setBusy(false)
     }
   }
 
@@ -190,47 +176,54 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
         title={person.name}
         actions={
           <>
-            <Button onPress={() => show('edit')}>
-              <Action icon="pencil">{t('admin.user.edit')}</Action>
-            </Button>
-            {/* A provider account has no password in Healdan to reset (spec 8.7): it's unlinked instead (Stage 2 spec 7.2) */}
-            {provider === undefined ? (
-              <Button ref={resetButton} isDisabled={person.refusals.resetPassword !== null} aria-describedby={describedBy('resetPassword')} onPress={() => show('reset')}>
-                <Action icon="key">{t('admin.user.resetPassword')}</Action>
-              </Button>
-            ) : (
-              <Button
-                onPress={() => {
-                  setFailure(undefined)
-                  setUnlinkFrom(provider)
-                }}
-              >
-                <Action icon="unlink">{t('admin.user.unlink', { provider: providerName(provider.label) })}</Action>
-              </Button>
-            )}
-            <Button ref={signOutButton} onPress={() => show('signOut')}>
-              <Action icon="logout">{t('admin.user.signOut')}</Action>
-            </Button>
-            {person.status === 'blocked' && (
-              <Button isPending={busy === 'clear-block'} onPress={() => void run('clear-block')}>
-                <Action icon="lockOpen">{t('admin.user.clearBlock')}</Action>
-              </Button>
-            )}
-            {disabled ? (
-              <>
-                <Button isDisabled={person.refusals.enable !== null} aria-describedby={describedBy('enable')} isPending={busy === 'enable'} onPress={() => void run('enable')}>
-                  <Action icon="userCheck">{t('admin.user.enable')}</Action>
-                </Button>
-                {/* Only once they're disabled, the step that can be undone (issue #340, D2) */}
-                <Button variant="danger" isDisabled={person.refusals.delete !== null} aria-describedby={describedBy('delete')} onPress={() => show('delete')}>
-                  <Action icon="trash">{t('admin.user.delete')}</Action>
-                </Button>
-              </>
-            ) : (
-              <Button variant="danger" isDisabled={person.refusals.disable !== null} aria-describedby={describedBy('disable')} onPress={() => show('disable')}>
-                <Action icon="userOff">{t('admin.user.disable')}</Action>
-              </Button>
-            )}
+            <ButtonGroup label={t('admin.page.actions')}>
+              <IconButton icon="pencil" label={t('admin.user.edit')} onPress={() => show('edit')} />
+              {/* In words, as each changes how the person signs in (web polish spec §5.4); the sentences under
+                  the actions say why one is greyed out, so they describe the button that holds it */}
+              <Menu buttonRef={moreButton} icon="dots" tooltip={t('admin.user.more')} aria-describedby={refused.map((problem) => problem.id).join(' ') || undefined}>
+                {/* A provider account has no password in Healdan to reset (spec 8.7): it's unlinked instead (Stage 2 spec 7.2) */}
+                {provider === undefined ? (
+                  <MenuItem id="reset" icon="key" isDisabled={person.refusals.resetPassword !== null} onAction={() => show('reset')}>
+                    {t('admin.user.resetPassword')}
+                  </MenuItem>
+                ) : (
+                  <MenuItem
+                    id="unlink"
+                    icon="unlink"
+                    onAction={() => {
+                      setFailure(undefined)
+                      setUnlinkFrom(provider)
+                    }}
+                  >
+                    {t('admin.user.unlink', { provider: providerName(provider.label) })}
+                  </MenuItem>
+                )}
+                <MenuItem id="signOut" icon="logout" onAction={() => show('signOut')}>
+                  {t('admin.user.signOut')}
+                </MenuItem>
+                {person.status === 'blocked' && (
+                  <MenuItem id="clearBlock" icon="lockOpen" isDisabled={busy} onAction={() => void run('clear-block')}>
+                    {t('admin.user.clearBlock')}
+                  </MenuItem>
+                )}
+                <MenuSeparator />
+                {disabled ? (
+                  <>
+                    <MenuItem id="enable" icon="userCheck" isDisabled={busy || person.refusals.enable !== null} onAction={() => void run('enable')}>
+                      {t('admin.user.enable')}
+                    </MenuItem>
+                    {/* Only once they're disabled, the step that can be undone (issue #340, D2) */}
+                    <MenuItem id="delete" icon="trash" isDisabled={person.refusals.delete !== null} onAction={() => show('delete')}>
+                      {t('admin.user.delete')}
+                    </MenuItem>
+                  </>
+                ) : (
+                  <MenuItem id="disable" icon="userOff" isDisabled={person.refusals.disable !== null} onAction={() => show('disable')}>
+                    {t('admin.user.disable')}
+                  </MenuItem>
+                )}
+              </Menu>
+            </ButtonGroup>
           </>
         }
       >

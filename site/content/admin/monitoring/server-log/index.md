@@ -59,7 +59,7 @@ means only that, until the page says it has reached the start of the log.
 The Server Log opens on the log's newest entries, following it, as **Following Live** beside the search says. It asks
 for new entries every 3 seconds, and adds them at the bottom as they're written, asking again at once while it has more
 to catch up on. It asks only while the page is showing: not while its tab is hidden, and it asks at once when you come
-back. **Pause** stops it: the page then says **Paused**, and the button becomes **Follow**, which asks at once from
+back. **Pause**, an icon at the top, stops it: the page then says **Paused**, and the icon becomes **Follow**, which asks at once from
 where it stopped and takes the box back to the newest entries.
 
 At the bottom, the box keeps to the newest entries as they come. Scrolled further up, the entry you're reading stays
@@ -93,7 +93,7 @@ says "Couldn't read the earlier lines.", and Show Earlier tries again.
 
 ## Download
 
-**Download**, beside **Pause** or **Follow**, saves a zip of the log's files as they are on the server, its current
+**Download**, the icon beside **Pause** or **Follow**, saves a zip of the log's files as they are on the server, its current
 file and the older ones, each under its own name. The zip is named after the log's file and the time it was made, in
 UTC, such as `dms-20261122-104107.zip`. Downloading a log isn't recorded.
 

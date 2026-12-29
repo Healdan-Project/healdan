@@ -16,6 +16,17 @@ describe('CopyButton', () => {
     vi.unstubAllGlobals()
   })
 
+  it('can be an icon alone, named by its tooltip, which copies as the one in words does', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    const { container } = render(<CopyButton text="ABCD EFGH" {...words} label="Copy Details" iconOnly />)
+    const button = screen.getByRole('button', { name: 'Copy Details' })
+    expect(button.textContent).toBe('')
+    await userEvent.click(button)
+    expect(writeText).toHaveBeenCalledWith('ABCD EFGH')
+    await expectNoAxeViolations(container)
+  })
+
   it('puts the text on the clipboard and says so in a toast', async () => {
     const writeText = vi.fn(() => Promise.resolve())
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })

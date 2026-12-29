@@ -6,7 +6,7 @@ import { Link } from '@tanstack/react-router'
 import { Fragment, useId, useState, type Ref } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, CopyButton, Icon, IconButton, Note, SectionHeading } from '@healdan/ui'
+import { Button, CopyButton, Icon, IconButton, IconLink, Note, SectionHeading } from '@healdan/ui'
 import { routes } from '../addresses'
 import { Refusal } from '../forms/Refusal'
 import { t } from '../strings'
@@ -21,7 +21,7 @@ type A = adminComponents['schemas']
  * secure address or the machine itself). A copy it refuses says so beside the button, and the details stay to select.
  */
 function CopyDetails({ detail }: { detail: A['ErrorDetail'] }) {
-  return <CopyButton text={() => errorDetailsText(detail)} label={t('admin.errors.copy')} copied={t('admin.errors.copied')} refused={t('admin.errors.copyFailed')} />
+  return <CopyButton text={() => errorDetailsText(detail)} label={t('admin.errors.copy')} copied={t('admin.errors.copied')} refused={t('admin.errors.copyFailed')} iconOnly />
 }
 
 /** What the server logged: a fault's message or stack, its own lines kept, as text in a box named by its heading */
@@ -89,15 +89,12 @@ function Fault({ detail }: { detail: A['ErrorDetail'] }) {
       <div className={styles.buttons}>
         <Button isPending={busy} onPress={() => void mark()}>
           <span className={styles.row}>
-            <Icon name={detail.resolved ? 'refresh' : 'check'} size={14} />
+            <Icon name={detail.resolved ? 'arrowBackUp' : 'check'} size={14} />
             {t(detail.resolved ? 'admin.errors.reopen' : 'admin.errors.resolve')}
           </span>
         </Button>
         {search !== undefined && (
-          <Link to={routes.serverLog} search={search} className={styles.linkButton}>
-            <Icon name="document" size={14} />
-            {t('admin.errors.showInLog')}
-          </Link>
+          <IconLink icon="document" label={t('admin.errors.showInLog')} link={(link) => <Link to={routes.serverLog} search={search} {...link} />} />
         )}
         <CopyDetails detail={detail} />
       </div>

@@ -2,29 +2,34 @@
    SPDX-License-Identifier: LGPL-3.0-only */
 
 /* One outlined bar: the buttons' edges overlap by a pixel, so each divider is one line of the secondary button's edge, and
-   only the ends are rounded. A button may sit in the box its tooltip wraps it in (Tooltip.module.css). */
+   only the ends are rounded. A button may sit in the box its tooltip wraps it in (Tooltip.module.css),
+   and so may a link that looks like one (IconLink.tsx). */
 .group {
   display: inline-flex;
   align-items: stretch;
 }
 
 .group > button,
-.group > * > button {
+.group > * > button,
+.group > * > a {
   border-radius: 0;
 }
 
 .group > :not(:first-child) > button,
+.group > :not(:first-child) > a,
 .group > button:not(:first-child) {
   margin-inline-start: -1px;
 }
 
 .group > :first-child > button,
+.group > :first-child > a,
 .group > button:first-child {
   border-start-start-radius: var(--hd-radius);
   border-end-start-radius: var(--hd-radius);
 }
 
 .group > :last-child > button,
+.group > :last-child > a,
 .group > button:last-child {
   border-start-end-radius: var(--hd-radius);
   border-end-end-radius: var(--hd-radius);

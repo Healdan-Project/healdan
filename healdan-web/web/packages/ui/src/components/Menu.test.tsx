@@ -3,6 +3,7 @@
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createRef } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
 import '../tokens.css'
@@ -135,5 +136,21 @@ describe('Menu', () => {
     expect(await screen.findByRole('menuitem', { name: 'Rename' })).toBeTruthy()
     // A press closes the tooltip
     expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('takes a badge, a description and a ref on its icon button', async () => {
+    const button = createRef<HTMLButtonElement>()
+    const { container } = render(
+      <>
+        <Menu icon="key" tooltip="Recovery Key" badge={<Icon name="chevronDown" size={12} />} aria-describedby="why" buttonRef={button}>
+          <MenuItem id="show">Show</MenuItem>
+        </Menu>
+        <p id="why">Its key can't be entered yet.</p>
+      </>,
+    )
+    const trigger = screen.getByRole('button', { name: 'Recovery Key', description: "Its key can't be entered yet." })
+    expect(trigger.querySelectorAll('svg')).toHaveLength(2)
+    expect(button.current).toBe(trigger)
+    await expectNoAxeViolations(container)
   })
 })

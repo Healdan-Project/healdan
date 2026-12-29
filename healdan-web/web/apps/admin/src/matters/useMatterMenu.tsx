@@ -51,7 +51,7 @@ export function useMatterMenu(matters: readonly A['MatterRow'][]): RowMenu {
             <MenuItem id="move" icon="folderSymlink" onAction={() => open({ action: 'move', matter })}>
               {t('admin.matter.move')}
             </MenuItem>
-            <MenuItem id="reindex" icon="refresh" onAction={() => follow(reindexHref('matter', matter.id))}>
+            <MenuItem id="reindex" icon="fileSearch" onAction={() => follow(reindexHref('matter', matter.id))}>
               {t('admin.matter.reindex')}
             </MenuItem>
             <MenuSeparator />

@@ -38,7 +38,7 @@ on the left, and the folder you choose in it on the right.
   **Rename**, **Move To…** and **Delete**, as far as the folder takes them: a search folder holds no folders, and the
   workspace's own folder, at the top, has only the first two. In a matter's workspace, a folder below the top also has
   **Reindex**, last. On a folder in the tree, **F2** renames it and the Delete key (on a Mac, delete) deletes it.
-- **New Folder** and **New Search Folder,** above the tree, make one in the folder chosen, or beside the search folder
+- **New Folder** and **New Search Folder,** icons above the tree, make one in the folder chosen, or beside the search folder
   chosen.
 
 The top folder is changed only from its own page. On a matter's, F2 and the Delete key say "This is the matter's own
@@ -47,11 +47,11 @@ template page's **Rename** and **Delete**.
 
 ### The Folder Chosen
 
-On the right are the folder's name and, for any folder but the top, **Rename**, **Move To…** and **Delete**. Below
+On the right are the folder's name and, for any folder but the top, icons for **Rename**, **Move To…** and **Delete**. Below
 them are [Who Can Use This Folder](../permissions/#who-can-use-this-folder), and then the values the folder sets, or a
 search folder's rule.
 
-On a matter's **Workspace** tab, a folder below the top also has **Reindex**, after **Delete**, which opens the
+On a matter's **Workspace** tab, a folder below the top also has **Reindex**, after **Move To…**, which opens the
 [Search Index](../system/search-and-indexing/#reindex) with its Reindex dialog open and the folder chosen: the
 documents in the folder and in every folder inside it, at every level, are indexed again, straight through, and search
 keeps finding them meanwhile. The matter's own folder is reindexed from the matter's page, and a search folder, which

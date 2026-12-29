@@ -71,7 +71,7 @@ A Store's page, at `/admin/stores/` and its number, has its name, with **Stores*
 to the list. Under the name are its facts: **Backend** and **Files**, as in the list, then **Matters**, **Documents**,
 **Size** ("Not worked out yet" just after a start) and **Who Can Read**.
 
-Its actions are beside the name:
+Its actions are beside the name, all icons but **New Matter**:
 
 - **Rename**, which takes the Store's name alone: its matters keep theirs. The name is checked as New Store checks one,
   and "There's already a Store called Firm." shows before **Rename** when another Store has it, in any case. **Rename**

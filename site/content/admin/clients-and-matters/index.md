@@ -51,8 +51,8 @@ filter."
 ### A Client's Page
 
 - **Clients**, above the title, goes back to the list.
-- **The title** is the client's number and name, such as "1001 – Saltmarsh Shipping Ltd", with **Rename** and **New
-  Matter** beside it. **New Matter** here starts with the client chosen, so you begin with the matter's name.
+- **The title** is the client's number and name, such as "1001 – Saltmarsh Shipping Ltd", with **Rename**, an
+  icon, and **New Matter** beside it. **New Matter** here starts with the client chosen, so you begin with the matter's name.
 - **Number**, **Matters**, **Documents** and **Last Activity**. Documents and Last Activity say "Not worked out yet"
   until the figures have been worked out since the server started, and Last Activity says "None" for a client with
   nothing filed.
@@ -200,7 +200,7 @@ its client's page, once New Matter has made it, and from **Manage in Admin** on 
 
 - **Matters**, above the title, goes back to the list.
 - **The title** is the matter's number and name, such as "1001.1 Charter Dispute – MV Northern Star", with **Edit**,
-  **Move to Another Store**, **Reindex**, **Open in Healdan** and **Delete** beside it.
+  **Move to Another Store**, **Reindex**, **Open in Healdan** and **Delete** beside it, as icons.
 
 - **The line under it** names the client, the Store, the owner, the template, and the documents with their size, as in
   "Saltmarsh Shipping Ltd · Client Work · owner Tom Reeve · from template Litigation · 412 documents, 4.6 GB". It

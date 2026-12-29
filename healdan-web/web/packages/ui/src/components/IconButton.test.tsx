@@ -10,6 +10,7 @@ import { ButtonGroup } from './ButtonGroup'
 import groupCss from './ButtonGroup.module.css?raw'
 import { Dialog } from './Dialog'
 import { IconButton } from './IconButton'
+import { IconLink } from './IconLink'
 import tooltipCss from './Tooltip.module.css?raw'
 
 // A tooltip waits 500 ms for the pointer; once one has shown, the next shows at once (React Aria's warm-up), so the first
@@ -155,6 +156,38 @@ describe('IconButton', () => {
     await user.tab()
     expect(screen.getByRole('tooltip')).toBeTruthy()
     await expectNoAxeViolations(container)
+  })
+})
+
+describe('IconLink', () => {
+  it('is a link, named by its label and shown in a tooltip on keyboard focus', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<IconLink icon="external" label="Open in Healdan" link={(link) => <a href="/app/" {...link} />} />)
+    const link = screen.getByRole('link', { name: 'Open in Healdan' })
+    expect(link.getAttribute('href')).toBe('/app/')
+    expect(link.querySelector('svg')).toBeTruthy()
+    expect(link.textContent).toBe('')
+    expect(screen.queryByRole('button')).toBeNull()
+    await user.tab()
+    expect(document.activeElement).toBe(link)
+    expect(screen.getByRole('tooltip').textContent).toBe('Open in Healdan')
+    await expectNoAxeViolations(container)
+  })
+
+  it('shows its tooltip when pointed at, and joins a group with buttons', async () => {
+    const user = userEvent.setup()
+    render(
+      <ButtonGroup label="Actions">
+        <IconButton icon="edit" label="Rename" />
+        <IconLink icon="fileSearch" label="Reindex" link={(link) => <a href="/admin/search" {...link} />} />
+      </ButtonGroup>,
+    )
+    const group = screen.getByRole('group', { name: 'Actions' })
+    const link = within(group).getByRole('link', { name: 'Reindex' })
+    await user.hover(link)
+    expect((await shown()).textContent).toBe('Reindex')
+    // The group's joined edges are a link's as well as a button's
+    expect(groupCss).toMatch(/> \* > a/)
   })
 })
 

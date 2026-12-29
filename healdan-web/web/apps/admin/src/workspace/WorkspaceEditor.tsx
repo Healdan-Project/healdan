@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { ApiError, apiPath, type adminComponents, type components } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, folderIcon, Icon, matterIcon, Note, toast, toastWithAction, type ToastAction } from '@healdan/ui'
+import { ButtonGroup, folderIcon, Icon, IconButton, IconLink, matterIcon, Note, toast, toastWithAction, type ToastAction } from '@healdan/ui'
 import { reindexHref } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
 import { ServerLink, useFollow } from '../frame/ServerLink'
@@ -202,18 +202,10 @@ function Editor({ root, kind, matterId, problems }: { root: WorkspaceNode; kind:
             <h2 id={foldersId} className={styles.paneTitle}>
               {t('admin.workspace.folders')}
             </h2>
-            <Button onPress={() => setOpen({ action: 'new-folder', node: making, parent: parentOf(root, making.id) })}>
-              <span className={styles.withIcon}>
-                <Icon name="folderPlus" size={14} />
-                {t('admin.workspace.newFolder')}
-              </span>
-            </Button>
-            <Button onPress={() => setOpen({ action: 'new-search-folder', node: making, parent: parentOf(root, making.id) })}>
-              <span className={styles.withIcon}>
-                <Icon name="folderSearch" size={14} />
-                {t('admin.workspace.newSearchFolder')}
-              </span>
-            </Button>
+            <ButtonGroup>
+              <IconButton icon="folderPlus" label={t('admin.workspace.newFolder')} onPress={() => setOpen({ action: 'new-folder', node: making, parent: parentOf(root, making.id) })} />
+              <IconButton icon="folderSearch" label={t('admin.workspace.newSearchFolder')} onPress={() => setOpen({ action: 'new-search-folder', node: making, parent: parentOf(root, making.id) })} />
+            </ButtonGroup>
           </div>
           <FolderTree root={root} kind={kind} selected={node.id} onSelect={choose} expanded={expanded} onExpandedChange={setExpanded} reindexable={matterId !== undefined} onAction={act} />
         </section>
@@ -231,30 +223,12 @@ function Editor({ root, kind, matterId, problems }: { root: WorkspaceNode; kind:
             </h2>
             {!isTop && (
               <div className={styles.buttons}>
-                <Button onPress={() => act('rename', node)}>
-                  <span className={styles.withIcon}>
-                    <Icon name="pencil" size={14} />
-                    {t('admin.workspace.rename')}
-                  </span>
-                </Button>
-                <Button onPress={() => act('move', node)}>
-                  <span className={styles.withIcon}>
-                    <Icon name="arrowRight" size={14} />
-                    {t('admin.workspace.move')}
-                  </span>
-                </Button>
-                <Button onPress={() => act('delete', node)}>
-                  <span className={styles.withIcon}>
-                    <Icon name="trash" size={14} />
-                    {t('admin.workspace.delete')}
-                  </span>
-                </Button>
-                {nodeReindex !== undefined && (
-                  <ServerLink className={page.linkButton} href={nodeReindex}>
-                    <Icon name="refresh" size={14} />
-                    {t('admin.workspace.reindex')}
-                  </ServerLink>
-                )}
+                <ButtonGroup label={t('admin.page.actions')}>
+                  <IconButton icon="edit" label={t('admin.workspace.rename')} onPress={() => act('rename', node)} />
+                  <IconButton icon="folderSymlink" label={t('admin.workspace.move')} onPress={() => act('move', node)} />
+                  {nodeReindex !== undefined && <IconLink icon="fileSearch" label={t('admin.workspace.reindex')} link={(link) => <ServerLink href={nodeReindex} {...link} />} />}
+                </ButtonGroup>
+                <IconButton icon="trash" label={t('admin.workspace.delete')} onPress={() => act('delete', node)} />
               </div>
             )}
           </div>

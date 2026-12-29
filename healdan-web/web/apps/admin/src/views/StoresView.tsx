@@ -6,7 +6,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, numberKey, sortByKeys, sortSearch, textKey, useApi, type AddressSort, type SortKeys } from '@healdan/shell'
-import { Button, formatCount, formatDate, formatDateTime, formatSize, Icon, PageHead, PlainTable, SectionHeading, StatusDot, Table, TableBox, toast, VisuallyHidden, type TableColumn, type TableRow, type TableSort } from '@healdan/ui'
+import { Button, formatCount, formatDate, formatDateTime, formatSize, Icon, IconButton, PageHead, PlainTable, SectionHeading, StatusDot, Table, TableBox, toast, VisuallyHidden, type TableColumn, type TableRow, type TableSort } from '@healdan/ui'
 import { storeHref } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
 import { focusLost } from '../focus'
@@ -130,9 +130,7 @@ export function StoresView({ search }: { search: AddressSort }) {
         count={stores.data !== undefined && plural('admin.stores.count', list.length)}
         actions={
           <>
-            <Button onPress={() => storesChanged(queryClient)}>
-              <Icon name="refresh" size={14} /> {t('admin.stores.refresh')}
-            </Button>
+            <IconButton icon="refresh" label={t('admin.stores.refresh')} onPress={() => storesChanged(queryClient)} />
             <Button variant="default" onPress={() => setMaking(true)}>
               <Icon name="plus" size={14} /> {t('admin.stores.new')}
             </Button>

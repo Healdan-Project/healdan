@@ -279,3 +279,9 @@ export async function openFilters(page: Page): Promise<Locator> {
   await expect(filters).toBeVisible()
   return filters
 }
+
+/** Chooses an item of the More menu at the top of a person's page in the Admin app: Reset Password, Disable and the rest */
+export async function fromMore(page: Page, item: string) {
+  await page.getByRole('main').getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: item, exact: true }).click()
+}

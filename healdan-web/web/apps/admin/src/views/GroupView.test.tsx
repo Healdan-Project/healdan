@@ -77,9 +77,9 @@ describe("A group's page", () => {
     expect(['Rename', 'Edit Description', 'Delete', 'Add Member'].map((name) => isDisabled(action(name)))).toEqual([false, false, false, false])
     await within(main()).findByRole('grid', { name: 'Members of Trainees' })
     expect(memberRows('Trainees')).toEqual([
-      ['Jamie Clarke', 'jclarke', 'Blocked', 'Remove'],
-      ['Priya Nair', 'priya', 'Active', 'Remove'],
-      ['Sally Oldham', 'sally.old', 'Disabled', 'Remove'],
+      ['Jamie Clarke', 'jclarke', 'Blocked', ''],
+      ['Priya Nair', 'priya', 'Active', ''],
+      ['Sally Oldham', 'sally.old', 'Disabled', ''],
     ])
     // A member's row opens their page
     expect(within(membersOf('Trainees')).getByRole('link', { name: 'Priya Nair' }).getAttribute('href')).toBe(`/admin/users/${priyaRow.id}`)

@@ -6,7 +6,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, numberKey, sortByKeys, sortSearch, textKey, textPart, timeKey, type AddressSort, type SortKeys } from '@healdan/shell'
-import { Button, formatCount, formatSize, Icon, PageHead, SectionHeading, StatusDot, Table, type TableColumn, type TableRow } from '@healdan/ui'
+import { Button, formatCount, formatSize, Icon, IconButton, PageHead, SectionHeading, StatusDot, Table, type TableColumn, type TableRow } from '@healdan/ui'
 import { routes } from '../addresses'
 import { Fact } from '../facts/Fact'
 import { useFocusWhenGone } from '../focus'
@@ -201,14 +201,14 @@ function Backends({ overview, stale, onRetry, search, open, onKey }: { overview:
         titleId={headingId}
         actions={
           <>
-            <Button
+            <IconButton
+              icon="refresh"
+              label={t('admin.backends.refresh')}
               onPress={() => {
                 void queryClient.invalidateQueries({ queryKey: storageKeys.backends })
                 void queryClient.invalidateQueries({ queryKey: storageKeys.storage })
               }}
-            >
-              <Icon name="refresh" size={14} /> {t('admin.backends.refresh')}
-            </Button>
+            />
             <Button variant="default" onPress={() => setAdding(true)}>
               <Icon name="plus" size={14} /> {t('admin.backends.add')}
             </Button>

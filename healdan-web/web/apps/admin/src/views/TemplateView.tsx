@@ -5,7 +5,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom } from '@healdan/shell'
-import { Button, formatCount, Icon, PageHead, SectionHeading } from '@healdan/ui'
+import { formatCount, Icon, IconButton, PageHead, SectionHeading } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { routes } from '../addresses'
 import { DeleteTemplateDialog } from '../templates/DeleteTemplateDialog'
@@ -63,18 +63,8 @@ function Template({ template }: { template: A['TemplateInfo'] }) {
         title={template.name}
         actions={
           <>
-            <Button onPress={() => setDialog('rename')}>
-              <span className={page.withIcon}>
-                <Icon name="pencil" size={14} />
-                {t('admin.template.rename')}
-              </span>
-            </Button>
-            <Button onPress={() => setDialog('delete')}>
-              <span className={page.withIcon}>
-                <Icon name="trash" size={14} />
-                {t('admin.template.delete')}
-              </span>
-            </Button>
+            <IconButton icon="edit" label={t('admin.template.rename')} onPress={() => setDialog('rename')} />
+            <IconButton icon="trash" label={t('admin.template.delete')} onPress={() => setDialog('delete')} />
           </>
         }
       />

@@ -43,7 +43,7 @@ export function useErrorMenu(errors: readonly A['ErrorRow'][], openId: number | 
             {t('admin.rowMenu.open')}
           </MenuItem>
           <MenuSeparator />
-          <MenuItem id="mark" icon={row.resolved ? 'refresh' : 'check'} onAction={() => void mark(row)}>
+          <MenuItem id="mark" icon={row.resolved ? 'arrowBackUp' : 'check'} onAction={() => void mark(row)}>
             {t(row.resolved ? 'admin.errors.reopen' : 'admin.errors.resolve')}
           </MenuItem>
         </>

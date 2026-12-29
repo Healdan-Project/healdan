@@ -54,7 +54,7 @@ export function useBackendMenu(backends: readonly A['Backend'][]): RowMenu {
           <>
             <OpenItem href={backendHref(backend.id)} />
             <MenuSeparator />
-            <MenuItem id="test" icon="check" onAction={() => test(backend)}>
+            <MenuItem id="test" icon="plugConnected" onAction={() => test(backend)}>
               {t('admin.backend.test')}
             </MenuItem>
             <MenuItem id="edit" icon="pencil" onAction={() => openRead('edit', backend.id)}>

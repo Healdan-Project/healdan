@@ -5,7 +5,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useState, type ReactNode } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom } from '@healdan/shell'
-import { Button, formatCount, formatDateTime, formatSize, Icon, PageHead, SectionHeading, Tabs } from '@healdan/ui'
+import { ButtonGroup, formatCount, formatDateTime, formatSize, IconButton, IconLink, PageHead, SectionHeading, Tabs } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { reindexHref, routes, userAppFolderHref } from '../addresses'
 import { Fact } from '../facts/Fact'
@@ -103,33 +103,14 @@ function Matter({ matter, tab }: { matter: A['Matter']; tab: MatterTab }) {
         title={t('admin.matter.title', { number: matter.number, name: matter.name })}
         actions={
           <>
-            <Button onPress={() => setDialog('edit')}>
-              <span className={page.withIcon}>
-                <Icon name="pencil" size={14} />
-                {t('admin.matter.edit')}
-              </span>
-            </Button>
-            <Button onPress={() => setDialog('move')}>
-              <span className={page.withIcon}>
-                <Icon name="arrowRight" size={14} />
-                {t('admin.matter.move')}
-              </span>
-            </Button>
-            {/* The Search Index's Reindex dialog, with the matter chosen (P6-R18) */}
-            <ServerLink className={page.linkButton} href={reindexHref('matter', matter.id)}>
-              <Icon name="refresh" size={14} />
-              {t('admin.matter.reindex')}
-            </ServerLink>
-            <a className={page.linkButton} href={userAppFolderHref(matter.folderId)}>
-              <Icon name="arrowUpRight" size={14} />
-              {t('admin.matter.open')}
-            </a>
-            <Button onPress={() => setDialog('delete')}>
-              <span className={page.withIcon}>
-                <Icon name="trash" size={14} />
-                {t('admin.matter.delete')}
-              </span>
-            </Button>
+            <ButtonGroup label={t('admin.page.actions')}>
+              <IconButton icon="pencil" label={t('admin.matter.edit')} onPress={() => setDialog('edit')} />
+              <IconButton icon="folderSymlink" label={t('admin.matter.move')} onPress={() => setDialog('move')} />
+              {/* The Search Index's Reindex dialog, with the matter chosen (P6-R18) */}
+              <IconLink icon="fileSearch" label={t('admin.matter.reindex')} link={(link) => <ServerLink href={reindexHref('matter', matter.id)} {...link} />} />
+              <IconLink icon="arrowUpRight" label={t('admin.matter.open')} link={(link) => <a href={userAppFolderHref(matter.folderId)} {...link} />} />
+            </ButtonGroup>
+            <IconButton icon="trash" label={t('admin.matter.delete')} onPress={() => setDialog('delete')} />
           </>
         }
       />

@@ -27,7 +27,7 @@ export function useTemplateMenu(templates: readonly A['TemplateInfo'][]): RowMen
           <>
             <OpenItem href={templateHref(template.id)} />
             <MenuSeparator />
-            <MenuItem id="rename" icon="pencil" onAction={() => open({ action: 'rename', template })}>
+            <MenuItem id="rename" icon="edit" onAction={() => open({ action: 'rename', template })}>
               {t('admin.template.rename')}
             </MenuItem>
             <MenuSeparator />

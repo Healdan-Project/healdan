@@ -66,7 +66,7 @@ const ACTIONS = {
   rename: { label: 'admin.workspace.rename', icon: 'edit' },
   move: { label: 'admin.workspace.move', icon: 'folderSymlink' },
   delete: { label: 'admin.workspace.delete', icon: 'trash' },
-  reindex: { label: 'admin.workspace.reindex', icon: 'refresh' },
+  reindex: { label: 'admin.workspace.reindex', icon: 'fileSearch' },
 } as const
 
 /**

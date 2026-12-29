@@ -102,15 +102,15 @@ A backend's page, at `/admin/backends/` and its number, shows its status under i
 | Stores | the Stores that keep their files on it, or **None**. Original's are every Store that has no other backend, but the Templates Store |
 | Stores in the Trash | shown only when there are any: the deleted Stores that keep their files on it, as a restore needs them. Original's are every one that has no other backend. See [Deleting a Store](../stores/#deleting-a-store) |
 
-Its actions are at the top:
+Its actions are icons at the top:
 
 - **Test** tests it in full, and says what it found under its status: see
   [Testing a Saved Backend](adding-a-backend/#testing-a-saved-backend).
 - **Edit** changes its settings: see [Changing a Backend](adding-a-backend/#changing-a-backend).
 - **Remove**, which Original's page doesn't have. While a Store, a Store in the Trash, a file or a held copy keeps the
   backend, it says so and doesn't offer to remove it: see [Removing a Backend](removing-a-backend/).
-- For an encrypted backend, **Show Recovery Key**, **Confirm Recovery Key** while its key isn't confirmed,
-  **Enter Recovery Key** and **Key History**: see [Encryption and Recovery Keys](encryption-and-recovery-keys/).
+- **Recovery Key** (a key), for an encrypted backend, is a menu with **Show Recovery Key**, **Confirm Recovery Key**
+  while its key isn't confirmed, **Enter Recovery Key** and **Key History**: see [Encryption and Recovery Keys](encryption-and-recovery-keys/).
 
 **Backends**, in the crumb above the name, goes back to the list. An address that names no backend says "Backend Not
 Found", with **Go to Backends**.

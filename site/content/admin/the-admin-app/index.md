@@ -88,6 +88,14 @@ On a window narrower than 1,024 pixels, the left pane folds away behind the **â˜
 which opens it over the page. Esc or choosing a link closes it again. The Admin app is designed for a window 1,280
 pixels wide or more, and works at a tablet's 768.
 
+### Icon Buttons
+
+Many buttons are an icon alone: a page's actions beside its title, **Refresh** and the like on a list, and a row's
+**Edit** and **Remove**. Point at one, or Tab to it, to see its name. These pages call each by that name. An action has
+the same icon on its page and in a row's menu below. The buttons that start something, such as **New Matter** or **Add
+Backend**, and those in dialogs keep their words, as do ones where a wrong press would cost most, such as **Restore**,
+**Revoke** and **Run Now**.
+
 ### Columns
 
 The columns of these lists resize: **Clients**, **Matters**, **Users**, **Groups**, **Stores**, **Backends**,

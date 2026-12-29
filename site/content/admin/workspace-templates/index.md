@@ -52,7 +52,7 @@ name and the template it copies.
 ## A Template's Page
 
 - **Workspace Templates**, above the title, goes back to the list.
-- **The title** is the template's name, with **Rename** and **Delete** beside it.
+- **The title** is the template's name, with icons for **Rename** and **Delete** beside it.
 - **Folders** and **Matters Made From It**, as the list shows them, and a line that says changing the template
   doesn't change matters already made from it.
 - **What New Matter Would Refuse,** when there's anything to say (see

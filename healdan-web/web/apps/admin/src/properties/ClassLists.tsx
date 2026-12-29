@@ -6,7 +6,7 @@ import { Link } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, formatCount, Icon, PlainTable, SectionHeading, TableBox, Tag, toast, VisuallyHidden } from '@healdan/ui'
+import { Button, formatCount, Icon, IconButton, PlainTable, SectionHeading, TableBox, Tag, toast, VisuallyHidden } from '@healdan/ui'
 import { routes } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
 import { Refusal } from '../forms/Refusal'
@@ -122,9 +122,13 @@ export function ClassLists({ page }: { page: A['PropertiesPage'] }) {
                     </td>
                     <td>
                       {!one.held && !one.isDefault && (
-                        <Button variant="quiet" aria-label={t('admin.settings.properties.removeName', { name: one.name })} onPress={() => setOpen({ kind: 'removeClass', target: one })}>
-                          {t('admin.settings.properties.remove')}
-                        </Button>
+                        <IconButton
+                          size="small"
+                          variant="quiet"
+                          icon="close"
+                          label={t('admin.settings.properties.removeName', { name: one.name })}
+                          onPress={() => setOpen({ kind: 'removeClass', target: one })}
+                        />
                       )}
                     </td>
                   </tr>
@@ -180,23 +184,25 @@ export function ClassLists({ page }: { page: A['PropertiesPage'] }) {
                       <td>
                         <MoveButtons id={one.name} name={one.name} index={index} count={subclasses.length} ordering={subclassOrder} />
                       </td>
-                      <td className={styles.actions}>
-                        <Button
-                          variant="quiet"
-                          aria-label={t('admin.settings.properties.renameName', { name: one.name })}
-                          onPress={() => setOpen({ kind: 'renameSubclass', docClass: current.name, target: one })}
-                        >
-                          {t('admin.settings.properties.rename')}
-                        </Button>
-                        {!one.held && (
-                          <Button
+                      <td>
+                        <div className={styles.actions}>
+                          <IconButton
+                            size="small"
                             variant="quiet"
-                            aria-label={t('admin.settings.properties.removeName', { name: one.name })}
-                            onPress={() => setOpen({ kind: 'removeSubclass', docClass: current.name, target: one })}
-                          >
-                            {t('admin.settings.properties.remove')}
-                          </Button>
-                        )}
+                            icon="edit"
+                            label={t('admin.settings.properties.renameName', { name: one.name })}
+                            onPress={() => setOpen({ kind: 'renameSubclass', docClass: current.name, target: one })}
+                          />
+                          {!one.held && (
+                            <IconButton
+                              size="small"
+                              variant="quiet"
+                              icon="close"
+                              label={t('admin.settings.properties.removeName', { name: one.name })}
+                              onPress={() => setOpen({ kind: 'removeSubclass', docClass: current.name, target: one })}
+                            />
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}

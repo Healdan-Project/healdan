@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
-import { ADMIN_PASSWORD, ADMIN_USERNAME, escaped, signIn } from './helpers'
+import { ADMIN_PASSWORD, ADMIN_USERNAME, escaped, fromMore, signIn } from './helpers'
 
 // Healdan Admin's Phase 4 end to end (admin spec 8.7 and 17.1), as the stack's admin, with a person and a group of this
 // run's own: New User makes a password account and shows its temporary password once; the run's own New Group gets the
@@ -186,7 +186,7 @@ test('Reset Password, shown; with it the person signs in in a second browser, ch
   await expect(main(admin).getByRole('heading', { level: 1, name: names.person })).toBeVisible()
 
   await test.step('Reset Password asks first, then shows the temporary password once', async () => {
-    await main(admin).getByRole('button', { name: 'Reset Password' }).click()
+    await fromMore(admin, 'Reset Password')
     const question = admin.getByRole('alertdialog', { name: `Reset the Password of ${names.person}?` })
     await expect(question).toContainText('They get a temporary password, which they must change at their next sign-in.')
     await question.getByRole('button', { name: 'Reset Password' }).click()
@@ -221,14 +221,13 @@ test('Reset Password, shown; with it the person signs in in a second browser, ch
 })
 
 test("Disable, after its question: the person's browser is refused at its next request, and says it's signed out", async () => {
-  await main(admin).getByRole('button', { name: 'Disable', exact: true }).click()
+  await fromMore(admin, 'Disable')
   const question = admin.getByRole('alertdialog', { name: `Disable ${names.person}?` })
   await expect(question).toContainText("They can't sign in until their account is enabled again.")
   await question.getByRole('button', { name: 'Disable', exact: true }).click()
   await toast(admin, `Disabled ${names.person}`)
   await expect(question).toBeHidden()
   await expect(status(admin)).toHaveText('Disabled')
-  await expect(main(admin).getByRole('button', { name: 'Enable', exact: true })).toBeVisible()
 
   // The disable closed their session: the next request their browser makes is refused
   await expect.poll(() => meStatus(person), { message: "the person's next request" }).toBe(401)
@@ -238,10 +237,9 @@ test("Disable, after its question: the person's browser is refused at its next r
 })
 
 test('Enable: the person signs in again, with the password they chose', async () => {
-  await main(admin).getByRole('button', { name: 'Enable', exact: true }).click()
+  await fromMore(admin, 'Enable')
   await toast(admin, `Enabled ${names.person}`)
   await expect(status(admin)).toHaveText('Active')
-  await expect(main(admin).getByRole('button', { name: 'Disable', exact: true })).toBeVisible()
 
   await person.goto('/signin/')
   await signIn(person, { username: names.username, password: CHOSEN })

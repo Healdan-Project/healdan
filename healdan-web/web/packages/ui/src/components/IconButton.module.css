@@ -3,6 +3,7 @@
 
 /* An icon button: Button's faces, sized for an icon alone, or an icon and a badge (web polish spec §5.3) */
 .regular > button,
+.regular > .link,
 .small > button {
   display: inline-flex;
   align-items: center;
@@ -13,7 +14,8 @@
 }
 
 /* The class twice, so a quiet one takes this width too: Button's `.button.quiet` (two classes) sets a narrower one */
-.regular.regular > button {
+.regular.regular > button,
+.regular.regular > .link {
   min-width: 30px;
   height: 28px;
   padding: 0 6px;
@@ -24,4 +26,21 @@
   min-width: 26px;
   height: 24px;
   padding: 0 var(--hd-space-2);
+}
+
+/* A link with the same face (IconLink.tsx): it isn't React Aria's, so its hover and focus are the browser's own states,
+   drawn as Button.module.css draws a button's */
+.link:hover {
+  background: var(--hd-hover);
+  box-shadow: inset 0 0 0 1px var(--hd-hover-edge);
+}
+
+.link:active {
+  filter: brightness(0.92);
+}
+
+.link:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+  box-shadow: 0 0 0 5px var(--hd-focus-ring);
 }

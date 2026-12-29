@@ -6,7 +6,7 @@ import { Link } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, CheckField, Note, SectionHeading, TextField, toast } from '@healdan/ui'
+import { Button, CheckField, IconButton, Note, SectionHeading, TextField, toast } from '@healdan/ui'
 import { routes } from '../addresses'
 import { Problems } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
@@ -111,9 +111,13 @@ export function PasswordOptions({ screen }: { screen: A['SignInScreen'] }) {
             {options.recipients.map((username) => (
               <li key={username} className={styles.chip}>
                 <span>{username}</span>
-                <Button aria-label={t('admin.signIn.alert.remove', { name: username })} onPress={() => change({ recipients: options.recipients.filter((one) => one !== username) })}>
-                  {t('admin.signIn.alert.removeShort')}
-                </Button>
+                <IconButton
+                  size="small"
+                  variant="quiet"
+                  icon="close"
+                  label={t('admin.signIn.alert.remove', { name: username })}
+                  onPress={() => change({ recipients: options.recipients.filter((one) => one !== username) })}
+                />
               </li>
             ))}
           </ul>

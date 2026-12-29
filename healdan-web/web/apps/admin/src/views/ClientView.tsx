@@ -5,7 +5,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom } from '@healdan/shell'
-import { Button, formatCount, formatDateTime, Icon, PageHead, SectionHeading, Table, type TableSort } from '@healdan/ui'
+import { Button, formatCount, formatDateTime, Icon, IconButton, PageHead, SectionHeading, Table, type TableSort } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { matterHref, routes } from '../addresses'
 import { ClientDialog } from '../clients/ClientDialog'
@@ -98,9 +98,7 @@ function Client({ client, search, stale, onRetry }: { client: A['Client']; searc
         title={t('admin.client.label', { number: client.number, name: client.name })}
         actions={
           <>
-            <Button onPress={() => setRenaming(true)}>
-              <Icon name="pencil" size={14} /> {t('admin.client.rename')}
-            </Button>
+            <IconButton icon="edit" label={t('admin.client.rename')} onPress={() => setRenaming(true)} />
             {/* Set to this client (spec 8.2) */}
             <Button variant="default" onPress={() => setAdding(true)}>
               <Icon name="plus" size={14} /> {t('admin.matters.new')}

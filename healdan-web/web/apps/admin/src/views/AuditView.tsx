@@ -4,7 +4,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import type { adminComponents } from '@healdan/api'
 import { FiltersBeside, useApi, useFiltersBeside } from '@healdan/shell'
-import { Button, FilterChips, Icon, PageHead } from '@healdan/ui'
+import { ButtonGroup, FilterChips, IconButton, PageHead } from '@healdan/ui'
 import { routes, searchId } from '../addresses'
 import { useDownload } from '../download'
 import { Refusal } from '../forms/Refusal'
@@ -102,21 +102,11 @@ export function AuditView({ search }: { search: AuditSearch }) {
         <PageHead
           title={t('admin.audit.title')}
           actions={
-            <>
-              <Button isPending={refreshing} onPress={refresh}>
-                <span className={styles.label}>
-                  <Icon name="refresh" size={14} />
-                  {t('admin.audit.refresh')}
-                </span>
-              </Button>
+            <ButtonGroup label={t('admin.page.actions')}>
+              <IconButton icon="refresh" label={t('admin.audit.refresh')} isPending={refreshing} onPress={refresh} />
               {/* With the browser's own session, so the file comes as the server sends it, row by row */}
-              <Button isPending={download.checking} onPress={() => void download.start(() => auditCheck(api, query))}>
-                <span className={styles.label}>
-                  <Icon name="download" size={14} />
-                  {t('admin.audit.export')}
-                </span>
-              </Button>
-            </>
+              <IconButton icon="download" label={t('admin.audit.export')} isPending={download.checking} onPress={() => void download.start(() => auditCheck(api, query))} />
+            </ButtonGroup>
           }
         />
         <Refusal failure={download.failure} />

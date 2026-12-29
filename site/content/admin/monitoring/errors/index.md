@@ -83,8 +83,8 @@ fault's row. They show:
 Under them are:
 
 - **Mark Resolved**, which becomes **Reopen** once the fault is resolved (see [Resolving a Fault](#resolving-a-fault));
-- **Show in Server Log** (see [Show in Server Log](#show-in-server-log));
-- **Copy Details**, which copies the message, the facts, the documents named and the stack as plain text, to paste
+- **Show in Server Log**, an icon (see [Show in Server Log](#show-in-server-log));
+- **Copy Details**, an icon, which copies the message, the facts, the documents named and the stack as plain text, to paste
   into an issue or a message, and says "Copied the error's details". A message can name documents, folders or people,
   so read what you paste before you post it anywhere. Where the browser gives Healdan no clipboard, it isn't there, and
   where the browser refuses the copy, the page says so: select the details and copy them yourself.

@@ -13,7 +13,20 @@ import { renderApp, type Rendered } from '../test/renderApp'
 type A = adminComponents['schemas']
 
 const main = () => screen.getByRole('main')
-const actions = () => within(main()).getAllByRole('button').map((one) => one.textContent)
+const actions = () => within(main()).getAllByRole('button').map((one) => one.getAttribute('aria-label'))
+/** Chooses an item of the Recovery Key menu */
+async function chooseKey(name: string) {
+  await userEvent.click(within(main()).getByRole('button', { name: 'Recovery Key' }))
+  await userEvent.click(await screen.findByRole('menuitem', { name }))
+}
+/** What the Recovery Key menu offers: opened, read and closed, as the page is hidden behind it */
+async function keyItems() {
+  await userEvent.click(within(main()).getByRole('button', { name: 'Recovery Key' }))
+  const items = within(await screen.findByRole('menu')).getAllByRole('menuitem').map((item) => item.textContent)
+  await userEvent.keyboard('{Escape}')
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+  return items
+}
 /** The page's facts, each term with what it says */
 const facts = () => within(main()).getAllByRole('term').map((term) => [term.textContent, term.nextElementSibling?.textContent])
 
@@ -53,7 +66,8 @@ describe("A backend's page", () => {
       ['Key Last Shown', `${formatDateTime('2026-10-02T09:15:00Z')} to sam`],
       ['Stores', 'Client Work'],
     ])
-    expect(actions()).toEqual(['Test', 'Edit', 'Show Recovery Key', 'Enter Recovery Key', 'Key History', 'Remove'])
+    expect(actions()).toEqual(['Test', 'Edit', 'Recovery Key', 'Remove'])
+    expect(await keyItems()).toEqual(['Show Recovery Key', 'Enter Recovery Key', 'Key History'])
     const crumbs = within(main()).getByRole('navigation', { name: 'Breadcrumb' })
     expect(within(crumbs).getByRole('link', { name: 'Backends' }).getAttribute('href')).toBe('/admin/backends')
     await expectNoAxeViolations(view.container)
@@ -66,7 +80,8 @@ describe("A backend's page", () => {
     expect(facts()).toContainEqual(['Recovery Key', 'Not Confirmed'])
     expect(facts()).toContainEqual(['Key Last Shown', 'Never'])
     expect(facts()).toContainEqual(['Stores', 'None'])
-    expect(actions()).toEqual(['Test', 'Edit', 'Show Recovery Key', 'Confirm Recovery Key', 'Enter Recovery Key', 'Key History', 'Remove'])
+    expect(actions()).toEqual(['Test', 'Edit', 'Recovery Key', 'Remove'])
+    expect(await keyItems()).toEqual(['Show Recovery Key', 'Confirm Recovery Key', 'Enter Recovery Key', 'Key History'])
     await expectNoAxeViolations(view.container)
   })
 
@@ -120,7 +135,7 @@ describe("A backend's page", () => {
 describe('Show Recovery Key', () => {
   it('asks first, saying the showing is recorded, and shows the key only in its dialog', async () => {
     const rendered = await page(2, { 'POST /v1/admin/backends/2/recovery-key/show': { recoveryKey: RECOVERY_KEY } satisfies A['RecoveryKey'] })
-    await userEvent.click(within(main()).getByRole('button', { name: 'Show Recovery Key' }))
+    await chooseKey('Show Recovery Key')
     const ask = await screen.findByRole('alertdialog', { name: 'Show the Recovery Key of Wasabi EU?' })
     expect(within(ask).getByText(/Each showing is recorded, with who and when/)).toBeTruthy()
     expect(rendered.api.callsTo('POST /v1/admin/backends/2/recovery-key/show')).toEqual([])
@@ -137,6 +152,8 @@ describe('Show Recovery Key', () => {
     await expectNoAxeViolations(rendered.view.container)
     await userEvent.click(within(shown).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Recovery Key of Wasabi EU' })).toBeNull())
+    // The focus is back on the menu the question came from
+    await waitFor(() => expect(document.activeElement).toBe(within(main()).getByRole('button', { name: 'Recovery Key' })))
     // Its last showing is asked for again
     await waitFor(() => expect(rendered.api.callsTo('GET /v1/admin/backends/2').length).toBeGreaterThanOrEqual(2))
     expect(keptAnywhere(rendered, RECOVERY_KEY)).toBe(false)
@@ -147,7 +164,7 @@ describe('Show Recovery Key', () => {
       'POST /v1/admin/backends/4/recovery-key/show': { recoveryKey: RECOVERY_KEY } satisfies A['RecoveryKey'],
       'POST /v1/admin/backends/4/recovery-key/confirm': { ...nasBackend, keyConfirmed: true, offered: true },
     })
-    await userEvent.click(within(main()).getByRole('button', { name: 'Show Recovery Key' }))
+    await chooseKey('Show Recovery Key')
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Show Recovery Key' }))
     const shown = await screen.findByRole('dialog', { name: 'Recovery Key of Office NAS' })
     // The question's dialog went as this one came: the focus is on the field it asks for
@@ -158,12 +175,12 @@ describe('Show Recovery Key', () => {
     expect(api.callsTo('POST /v1/admin/backends/4/recovery-key/confirm')[0]!.body).toEqual({ lastGroup: '4jp8' })
     // The page shows the answer at once
     await waitFor(() => expect(facts()).toContainEqual(['Recovery Key', 'Confirmed']))
-    expect(actions()).not.toContain('Confirm Recovery Key')
+    expect(await keyItems()).not.toContain('Confirm Recovery Key')
   })
 
   it("says the rule's sentence when the key can't be shown", async () => {
     await page(2, { 'POST /v1/admin/backends/2/recovery-key/show': () => problem(409, 'refused', 'The key file of Wasabi EU is missing: enter its recovery key to put it back.') })
-    await userEvent.click(within(main()).getByRole('button', { name: 'Show Recovery Key' }))
+    await chooseKey('Show Recovery Key')
     const ask = await screen.findByRole('alertdialog')
     await userEvent.click(within(ask).getByRole('button', { name: 'Show Recovery Key' }))
     expect((await within(ask).findByRole('alert')).textContent).toBe('The key file of Wasabi EU is missing: enter its recovery key to put it back.')
@@ -175,7 +192,7 @@ describe('Show Recovery Key', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     try {
       await page(2, { 'POST /v1/admin/backends/2/recovery-key/show': { recoveryKey: RECOVERY_KEY } satisfies A['RecoveryKey'] })
-      await userEvent.click(within(main()).getByRole('button', { name: 'Show Recovery Key' }))
+      await chooseKey('Show Recovery Key')
       await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Show Recovery Key' }))
       const shown = await screen.findByRole('dialog', { name: 'Recovery Key of Wasabi EU' })
       await userEvent.click(within(shown).getByRole('button', { name: 'Copy' }))
@@ -197,7 +214,7 @@ describe('Confirm Recovery Key', () => {
       'POST /v1/admin/backends/4/recovery-key/confirm': ({ body }: { body?: unknown }) =>
         (body as A['RecoveryKeyConfirmation']).lastGroup === '4JP8' ? { ...nasBackend, keyConfirmed: true, offered: true } : problem(409, 'refused', "That isn't the last group of its recovery key."),
     })
-    await userEvent.click(within(main()).getByRole('button', { name: 'Confirm Recovery Key' }))
+    await chooseKey('Confirm Recovery Key')
     const dialog = await screen.findByRole('dialog', { name: 'Confirm the Recovery Key of Office NAS' })
     expect(within(dialog).queryByRole('group', { name: 'Recovery Key' })).toBeNull()
     const confirm = within(dialog).getByRole('button', { name: 'Confirm' })
@@ -218,7 +235,7 @@ describe('Confirm Recovery Key', () => {
   it("can't be cancelled while it's on its way", async () => {
     const slow = slowAnswer<A['Backend']>()
     const { api } = await page(4, { 'POST /v1/admin/backends/4/recovery-key/confirm': () => slow.answered })
-    await userEvent.click(within(main()).getByRole('button', { name: 'Confirm Recovery Key' }))
+    await chooseKey('Confirm Recovery Key')
     const dialog = await screen.findByRole('dialog', { name: 'Confirm the Recovery Key of Office NAS' })
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Last Group' }), '4JP8')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
@@ -237,7 +254,7 @@ describe('Enter Recovery Key', () => {
       'POST /v1/admin/backends/2/recovery-key/enter': ({ body }: { body?: unknown }) =>
         (body as A['RecoveryKeyEntry']).recoveryKey === RECOVERY_KEY ? wasabiBackend : problem(409, 'refused', "That recovery key isn't the key of Wasabi EU, so nothing was written."),
     })
-    await userEvent.click(within(main()).getByRole('button', { name: 'Enter Recovery Key' }))
+    await chooseKey('Enter Recovery Key')
     const dialog = await screen.findByRole('dialog', { name: 'Enter the Recovery Key of Wasabi EU' })
     expect(within(dialog).getByText(/writes nothing if it isn't the backend's/)).toBeTruthy()
     const field = within(dialog).getByRole('textbox', { name: 'Recovery Key' })
@@ -260,7 +277,7 @@ describe('Enter Recovery Key', () => {
 describe('Key History', () => {
   it('lists each showing and entering of the recovery key, newest first, with who and when', async () => {
     const { view } = await page(2)
-    await userEvent.click(within(main()).getByRole('button', { name: 'Key History' }))
+    await chooseKey('Key History')
     const dialog = await screen.findByRole('dialog', { name: 'Key History of Wasabi EU' })
     const table = await within(dialog).findByRole('table')
     expect(within(table).getAllByRole('columnheader').map((one) => one.textContent)).toEqual(['When', 'What', 'By'])
@@ -272,11 +289,12 @@ describe('Key History', () => {
     await expectNoAxeViolations(view.container)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Key History of Wasabi EU' })).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(within(main()).getByRole('button', { name: 'Recovery Key' })))
   })
 
   it('says when nothing is recorded', async () => {
     await page(4)
-    await userEvent.click(within(main()).getByRole('button', { name: 'Key History' }))
+    await chooseKey('Key History')
     const dialog = await screen.findByRole('dialog', { name: 'Key History of Office NAS' })
     expect(await within(dialog).findByText('No showing or entering of its recovery key is recorded.')).toBeTruthy()
   })

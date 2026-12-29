@@ -130,10 +130,12 @@ test('the Backends screen: Smoke Garage reachable and its page, and the settings
     await expect(fact(page, 'Encrypted')).toHaveText('Yes')
     await expect(fact(page, 'Recovery Key')).toHaveText('Confirmed')
     await expect(fact(page, 'Stores')).toContainText('Smoke Cloud')
-    // The backend's actions are there, and none is pressed; a confirmed key has no Confirm Recovery Key
-    for (const action of ['Test', 'Edit', 'Show Recovery Key', 'Enter Recovery Key', 'Key History', 'Remove'])
-      await expect(main(page).getByRole('button', { name: action, exact: true })).toBeVisible()
-    await expect(main(page).getByRole('button', { name: 'Confirm Recovery Key' })).toHaveCount(0)
+    // The backend's actions are there, and none is pressed but the menu; a confirmed key has no Confirm Recovery Key
+    for (const action of ['Test', 'Edit', 'Recovery Key', 'Remove']) await expect(main(page).getByRole('button', { name: action, exact: true })).toBeVisible()
+    await main(page).getByRole('button', { name: 'Recovery Key', exact: true }).click()
+    await expect(page.getByRole('menuitem')).toHaveText(['Show Recovery Key', 'Enter Recovery Key', 'Key History'])
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
     await main(page).getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Backends' }).click()
     await expect(main(page).getByRole('heading', { level: 1, name: 'Backends' })).toBeVisible()
   })
@@ -211,7 +213,8 @@ test('a local-folder backend of its own run: added encrypted, its recovery key c
     await expect(main(page).getByText('OK', { exact: true })).toBeVisible()
 
     // The add's showing of the key is recorded, and nothing else
-    await main(page).getByRole('button', { name: 'Key History' }).click()
+    await main(page).getByRole('button', { name: 'Recovery Key', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Key History' }).click()
     const history = page.getByRole('dialog', { name: `Key History of ${name}` })
     const shown = history.getByRole('row').filter({ hasText: 'Recovery Key Shown' })
     await expect(shown).toHaveCount(1)

@@ -117,6 +117,8 @@ export const adminEnUS = {
 
   // A page's way back to its list, above its title
   'admin.crumbs.label': 'Breadcrumb',
+  // The group of icon buttons at the end of a page's title
+  'admin.page.actions': 'Actions',
 
   // The lists whose columns are chosen, as the Columns panel names them: "For Users"
   'admin.columns.kind.matters': '{matters}',
@@ -566,6 +568,7 @@ export const adminEnUS = {
   // A backend's page (spec 8.6): its status, facts and actions
   'admin.backend.test': 'Test',
   'admin.backend.edit': 'Edit',
+  'admin.backend.recoveryKey': 'Recovery Key',
   'admin.backend.remove': 'Remove',
   'admin.backend.showKey': 'Show Recovery Key',
   'admin.backend.confirmKey': 'Confirm Recovery Key',
@@ -868,6 +871,7 @@ export const adminEnUS = {
 
   // A person's page (spec 8.7): their details, groups, devices and what they hold, and the actions at its top
   'admin.user.edit': 'Edit',
+  'admin.user.more': 'More',
   'admin.user.resetPassword': 'Reset Password',
   // For an account linked to a sign-in provider, where Reset Password is for a password account (spec 7.2)
   'admin.user.unlink': 'Unlink from {provider}…',
@@ -1163,7 +1167,6 @@ export const adminEnUS = {
   'admin.groupMembers.username': 'Username',
   'admin.groupMembers.status': 'Status',
   'admin.groupMembers.actions': 'Actions',
-  'admin.groupMembers.remove': 'Remove',
   'admin.groupMembers.removeName': 'Remove {name}',
   'admin.groupMembers.shown': '{shown} of {total} shown',
   // Said in place of a member's Remove, as the server would refuse it
@@ -1695,7 +1698,6 @@ export const adminEnUS = {
   'admin.signIn.alert.add': 'Add a Recipient',
   'admin.signIn.alert.nobody': 'Nobody yet.',
   'admin.signIn.alert.remove': 'Remove {name}',
-  'admin.signIn.alert.removeShort': 'Remove',
   'admin.signIn.alert.noEmail': "Outgoing email isn't set up, so this email can't be sent until it is.",
   'admin.signIn.options.labelEmpty': "The password link's words can't be empty.",
   'admin.signIn.options.labelLong': "The password link's words can't be longer than {max} characters.",
@@ -1797,7 +1799,6 @@ export const adminEnUS = {
   'admin.groupMap.value': 'Provider Group',
   'admin.groupMap.group': 'Healdan Group',
   'admin.groupMap.deleted': '{name}, deleted: this row goes at the next save.',
-  'admin.groupMap.remove': 'Remove',
   'admin.groupMap.removeName': 'Remove Row {n}',
   'admin.groupMap.add': 'Add a Row',
   // Linked People (Stage 2 spec 7.1)
@@ -2070,7 +2071,6 @@ export const adminEnUS = {
   'admin.settings.properties.moveDownName': 'Move {name} Down',
   'admin.settings.properties.moved': '{name} is now {position} of {count}.',
   'admin.settings.properties.dragHint': 'Drag a row, or use Move Up and Move Down, to change the order people see.',
-  'admin.settings.properties.rename': 'Rename…',
   'admin.settings.properties.renameName': 'Rename {name}',
   'admin.settings.properties.remove': 'Remove',
   'admin.settings.properties.removeName': 'Remove {name}',
@@ -2151,7 +2151,6 @@ export const adminEnUS = {
   'admin.settings.properties.custom.appliesTo': 'Applies To',
   'admin.settings.properties.custom.none': 'The firm has added no properties yet.',
   'admin.settings.properties.custom.noChoices': '—',
-  'admin.settings.properties.edit': 'Edit…',
   'admin.settings.properties.editName': 'Edit {name}',
   'admin.settings.properties.kind.TEXT': 'Text',
   'admin.settings.properties.kind.NUMBER': 'Number',

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { ErrorPanel } from '@healdan/shell'
-import { Button, formatCount, Icon, Note, PageHead, Tag, type IconName } from '@healdan/ui'
+import { ButtonGroup, formatCount, IconButton, Note, PageHead, Tag } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { groupIdFrom, routes } from '../addresses'
 import { Fact } from '../facts/Fact'
@@ -55,16 +55,6 @@ function GroupPage({ id }: { id: number }) {
 
 type Open = 'rename' | 'description' | 'delete'
 
-/** A page's action: its icon and words */
-function Action({ icon, children }: { icon: IconName; children: ReactNode }) {
-  return (
-    <span className={page.withIcon}>
-      <Icon name={icon} size={14} />
-      {children}
-    </span>
-  )
-}
-
 function Group({ group, stale, onRetry }: { group: A['GroupDetail']; stale: boolean; onRetry: () => void }) {
   const navigate = useNavigate({ from: routes.group })
   const [open, setOpen] = useState<Open | null>(null)
@@ -88,15 +78,23 @@ function Group({ group, stale, onRetry }: { group: A['GroupDetail']; stale: bool
         title={group.name}
         actions={
           <>
-            <Button isDisabled={renameRefused !== undefined} aria-describedby={renameRefused === undefined ? undefined : renameWhy} onPress={() => setOpen('rename')}>
-              <Action icon="pencil">{t('admin.group.rename')}</Action>
-            </Button>
-            <Button onPress={() => setOpen('description')}>
-              <Action icon="pencil">{t('admin.group.editDescription')}</Action>
-            </Button>
-            <Button isDisabled={group.fixed || deleteRefused !== undefined} aria-describedby={deleteDescribedBy} onPress={() => setOpen('delete')}>
-              <Action icon="trash">{t('admin.group.delete')}</Action>
-            </Button>
+            <ButtonGroup label={t('admin.page.actions')}>
+              <IconButton
+                icon="edit"
+                label={t('admin.group.rename')}
+                isDisabled={renameRefused !== undefined}
+                aria-describedby={renameRefused === undefined ? undefined : renameWhy}
+                onPress={() => setOpen('rename')}
+              />
+              <IconButton icon="fileDescription" label={t('admin.group.editDescription')} onPress={() => setOpen('description')} />
+            </ButtonGroup>
+            <IconButton
+              icon="trash"
+              label={t('admin.group.delete')}
+              isDisabled={group.fixed || deleteRefused !== undefined}
+              aria-describedby={deleteDescribedBy}
+              onPress={() => setOpen('delete')}
+            />
           </>
         }
       >
