@@ -17,6 +17,7 @@ import { isStorageUnavailable, storageKeys, useBackends, useStorageSettings } fr
 import { RecoveryKeyDialog } from '../storage/RecoveryKeyDialog'
 import { StorageSettingsForm } from '../storage/StorageSettingsForm'
 import { StuckFilesDialog, useStuckRetry } from '../storage/StuckFiles'
+import { useBackendMenu } from '../storage/useBackendMenu'
 import { keyShownOf, kindOf, statusDot, statusLine, stuckOf, waitingOf, whereOf } from '../storage/text'
 import { t } from '../strings'
 import { Refusal } from '../forms/Refusal'
@@ -184,6 +185,7 @@ function Backends({ overview, search, open, onKey }: { overview: A['BackendOverv
   const widths = useListWidths('backends', columns)
   // No order of its own: the server's, Original first, is no column's
   const { sort, onSort } = useListSort(columns, undefined, search)
+  const menu = useBackendMenu(overview.backends)
   const rows = useMemo(
     () => sortByKeys(overview.backends.map((backend): BackendRow => ({ id: String(backend.id), textValue: backend.name, backend })), sort, KEYS),
     [overview.backends, sort],
@@ -221,6 +223,7 @@ function Backends({ overview, search, open, onKey }: { overview: A['BackendOverv
           onSort={onSort}
           rows={rows}
           selectionMode="none"
+          contextMenu={menu.contextMenu}
           onOpen={(key) => {
             const id = idFrom(key)
             if (id !== undefined) open(id)
@@ -230,6 +233,7 @@ function Backends({ overview, search, open, onKey }: { overview: A['BackendOverv
       </div>
       <OtherFiles files={overview.otherFiles} />
       <Settings />
+      {menu.dialogs}
       {adding && (
         <BackendDialog
           onAdded={(answer) => {

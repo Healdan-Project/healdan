@@ -9,6 +9,7 @@ import { Button, formatCount, Icon, PageHead, Table, type TableColumn, type Tabl
 import { routes, templateHref } from '../addresses'
 import { DeletedTemplates } from '../templates/DeletedTemplates'
 import { TemplateDialog } from '../templates/TemplateDialog'
+import { useTemplateMenu } from '../templates/useTemplateMenu'
 import { useListSort, useListWidths } from '../lists/useListColumns'
 import { t } from '../strings'
 import { useDeletedTemplates, useTemplates } from '../workspace/queries'
@@ -26,6 +27,9 @@ const KEYS: SortKeys<TemplateRow> = {
   folders: ({ template }) => numberKey(template.folders),
   matters: ({ template }) => numberKey(template.matters),
 }
+
+/** No templates yet, the same at every render */
+const NONE: A['TemplateInfo'][] = []
 
 /** The list's own order, the server's */
 const BY_NAME: TableSort = { column: 'name', direction: 'ascending' }
@@ -78,6 +82,7 @@ export function TemplatesView({ search }: { search: TemplatesSearch }) {
   const columns = useMemo(() => templateColumns(), [])
   const widths = useListWidths('templates', columns)
   const { sort, onSort } = useListSort(columns, BY_NAME, search)
+  const menu = useTemplateMenu(templates.data ?? NONE)
   const rows = useMemo(
     () => sortByKeys((templates.data ?? []).map((template): TemplateRow => ({ id: String(template.id), textValue: template.name, template })), sort, KEYS),
     [templates.data, sort],
@@ -123,6 +128,7 @@ export function TemplatesView({ search }: { search: TemplatesSearch }) {
                 onSort={onSort}
                 rows={rows}
                 selectionMode="none"
+                contextMenu={menu.contextMenu}
                 onOpen={(key) => {
                   const id = idFrom(key)
                   if (id !== undefined) void navigate({ href: templateHref(id) })
@@ -134,6 +140,7 @@ export function TemplatesView({ search }: { search: TemplatesSearch }) {
           { id: 'deleted', label: deleted.data === undefined ? t('admin.templates.tab.deletedUncounted') : t('admin.templates.tab.deleted', { count: deleted.data.length }), content: <DeletedTemplates deleted={deleted} /> },
         ]}
       />
+      {menu.dialogs}
       {making && <TemplateDialog onSaved={(made) => void navigate({ href: templateHref(made.id) })} onClose={() => setMaking(false)} />}
     </div>
   )

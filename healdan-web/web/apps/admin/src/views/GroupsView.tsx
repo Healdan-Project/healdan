@@ -13,6 +13,7 @@ import { groupColumns, groupRowOf } from '../people/groupColumns'
 import { NewGroupDialog } from '../people/GroupDialogs'
 import { isGroupSort, useGroupList, type GroupSort } from '../people/groupQueries'
 import { StaleNote } from '../people/StaleNote'
+import { useGroupMenu } from '../people/useGroupMenu'
 import { typed } from '../pickers/typing'
 import { plural, t } from '../strings'
 import styles from '../matters/Matters.module.css'
@@ -57,6 +58,7 @@ export function GroupsView({ search }: { search: GroupsSearch }) {
   // Built when the list first draws, and kept, so typing in the words doesn't draw every row again
   const columns = useMemo(() => groupColumns(), [])
   const widths = useListWidths('groups', columns)
+  const menu = useGroupMenu(listing.items)
   const rows = useMemo(() => listing.items.map(groupRowOf), [listing.items])
   const shown: TableSort = { column: search.sort ?? 'name', direction: search.order === 'desc' ? 'descending' : 'ascending' }
 
@@ -99,6 +101,7 @@ export function GroupsView({ search }: { search: GroupsSearch }) {
           selectionMode="none"
           sort={shown}
           onSort={sortBy}
+          contextMenu={menu.contextMenu}
           onOpen={(key) => {
             // A row's key is its group's id, which is negative for LogicalDOC's own groups
             const id = groupIdFrom(key)
@@ -111,6 +114,7 @@ export function GroupsView({ search }: { search: GroupsSearch }) {
           busy={listing.isStale}
         />
       )}
+      {menu.dialogs}
       {adding && <NewGroupDialog onCreated={(group) => void navigate({ href: groupHref(group.id) })} onClose={() => setAdding(false)} />}
     </div>
   )

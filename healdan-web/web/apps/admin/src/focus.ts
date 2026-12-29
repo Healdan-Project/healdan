@@ -22,3 +22,17 @@ export function useFocusWhenGone(gone: boolean, target: RefObject<HTMLElement | 
     if (gone && !was && focusLost()) target.current?.focus()
   }, [gone, target])
 }
+
+/** As many frames as `menuGaveFocusBack` waits, about half a second, so what follows it always comes */
+const FRAMES = 30
+
+/**
+ * Waits until a menu that closed has given the focus back, which it does a frame after it has gone. A dialog opened before
+ * then finds the focus on nothing, and leaves it there as it closes. A dialog a menu item opens at once needs no wait, as
+ * React Aria then hands the menu's focus on to it.
+ */
+export async function menuGaveFocusBack(): Promise<void> {
+  for (let frame = 0; frame < FRAMES && (focusLost() || document.activeElement?.closest('[role="menu"]')); frame++) {
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+  }
+}

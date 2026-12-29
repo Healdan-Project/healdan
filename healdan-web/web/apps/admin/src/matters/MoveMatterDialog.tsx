@@ -15,7 +15,7 @@ import styles from '../clients/Clients.module.css'
 type A = adminComponents['schemas']
 
 export interface MoveMatterDialogProps {
-  matter: A['Matter']
+  matter: A['MatterRow']
   /** The dialog closes: Cancel, Esc, a click outside, or once moved. The caller stops drawing it. */
   onClose: () => void
 }

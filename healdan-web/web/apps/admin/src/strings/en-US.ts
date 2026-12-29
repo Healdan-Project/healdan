@@ -191,6 +191,8 @@ export const adminEnUS = {
   'admin.matters.noneMatch': 'No {matterLower} matches the filters.',
   // On the Matters list and a client's page
   'admin.matters.new': 'New {matter}',
+  // First in each list's right-click menu: the row's page, or a fault's details
+  'admin.rowMenu.open': 'Open',
 
   // New Matter (spec 8.3): its fields, what it will contain, and what its check finds
   'admin.newMatter.title': 'New {matter}',
@@ -598,6 +600,10 @@ export const adminEnUS = {
   'admin.removeBackend.keptTitle': "{name} Can't Be Removed Yet",
   'admin.removeBackend.inUse': 'Files are recorded on it, or old copies held there. It can be removed once every file has moved off it and the holding period has ended.',
   'admin.removeBackend.close': 'Close',
+  // Test from a backend's menu in the list: its answer, which its page says in place
+  'admin.testBackend.title': 'Test {name}',
+  'admin.testBackend.testing': 'Testing…',
+  'admin.testBackend.close': 'Close',
 
   // Add Backend and Edit: a folder's path, or an S3 bucket's settings, tested before they're saved
   'admin.backendDialog.addTitle': 'Add a Storage Backend',

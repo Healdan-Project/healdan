@@ -9,6 +9,7 @@ import { routes } from '../addresses'
 import { ClientDialog } from '../clients/ClientDialog'
 import { clientColumns, clientRowOf } from '../clients/columns'
 import { isClientSort, useClientList, type ClientSort } from '../clients/useClientList'
+import { useClientMenu } from '../clients/useClientMenu'
 import type { SortOrder } from '../lists/usePagedList'
 import { useListColumns } from '../lists/useListColumns'
 import { useWords } from '../lists/useWords'
@@ -58,6 +59,7 @@ export function ClientsView({ search }: { search: ClientsSearch }) {
 
   const words = useWords(search.q ?? '', (q) => change({ q: q === '' ? undefined : q }))
 
+  const menu = useClientMenu(listing.clients)
   const rows = useMemo(() => listing.clients.map(clientRowOf), [listing.clients])
   const shown: TableSort = { column: sort ?? 'number', direction: order === 'desc' ? 'descending' : 'ascending' }
 
@@ -103,6 +105,7 @@ export function ClientsView({ search }: { search: ClientsSearch }) {
           selectionMode="none"
           sort={shown}
           onSort={sortBy}
+          contextMenu={menu.contextMenu}
           onOpen={(key) => {
             const id = idFrom(key)
             if (id !== undefined) open(id)
@@ -114,6 +117,7 @@ export function ClientsView({ search }: { search: ClientsSearch }) {
           busy={listing.isStale}
         />
       )}
+      {menu.dialogs}
       {adding && <ClientDialog onSaved={(client) => open(client.id)} onClose={() => setAdding(false)} />}
     </div>
   )

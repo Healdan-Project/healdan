@@ -1,33 +1,32 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { ApiError, apiPath, type adminComponents } from '@healdan/api'
-import { ErrorPanel, idFrom, useApi, useMe } from '@healdan/shell'
-import { Button, formatDate, formatDateTime, Icon, Note, PageHead, SectionHeading, StatusDot, Tabs, toast, type IconName } from '@healdan/ui'
+import { ApiError, type adminComponents } from '@healdan/api'
+import { ErrorPanel, idFrom } from '@healdan/shell'
+import { Button, formatDate, formatDateTime, Icon, Note, PageHead, SectionHeading, StatusDot, Tabs, type IconName } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { routes } from '../addresses'
-import { Confirm } from '../dialogs/Confirm'
 import { useFocusWhenGone } from '../focus'
 import { Problems, type Problem } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
 import { ActivityPanel } from '../monitoring/ActivityPanel'
+import { DisableUserDialog, SignOutUserDialog, useRestoreAccess } from '../people/AccountQuestions'
 import { CheckoutsPanel } from '../people/CheckoutsPanel'
 import { DeleteUserDialog } from '../people/DeleteUserDialog'
 import { DevicesPanel } from '../people/DevicesPanel'
 import { EditUserDialog } from '../people/EditUserDialog'
 import { GroupsEditor } from '../people/GroupsEditor'
 import { ImpersonatorsPanel } from '../people/ImpersonatorsPanel'
-import { peopleChanged, personChanged, useUser, useUserOptions } from '../people/queries'
+import { useUser, useUserOptions } from '../people/queries'
 import { ResetPasswordDialog } from '../people/ResetPasswordDialog'
 import { StaleNote } from '../people/StaleNote'
 import { providerOf, statusDot, statusWords } from '../people/text'
 import { providerName } from '../signin/text'
 import { UnlinkDialog } from '../signin/UnlinkDialog'
 import { mattersInSentence } from '../stores/text'
-import { plural, t } from '../strings'
+import { t } from '../strings'
 import { EditsContext, useEditParts } from '../workspace/edits'
 import { LeavePageQuestion } from '../workspace/LeavePageQuestion'
 import page from '../matters/MatterPage.module.css'
@@ -109,14 +108,12 @@ function signsInWith(person: A['User']): string {
 }
 
 function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserTab; stale: boolean; onRetry: () => void }) {
-  const api = useApi()
+  const restoreAccess = useRestoreAccess()
   const navigate = useNavigate({ from: routes.user })
   // Once opened, the Overview stays mounted behind Activity, with a change to their groups unsaved, or on its way, still
   // there, as a matter's Workspace does; nothing of it is asked for until it's opened
   const [overviewOpened, setOverviewOpened] = useState(tab === 'overview')
   if (tab === 'overview' && !overviewOpened) setOverviewOpened(true)
-  const queryClient = useQueryClient()
-  const own = useMe().data?.id === person.id
   const options = useUserOptions().data
   const [open, setOpen] = useState<Open | null>(null)
   const [busy, setBusy] = useState<'enable' | 'clear-block' | null>(null)
@@ -171,32 +168,12 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
     setBusy(action)
     setFailure(undefined)
     try {
-      const saved = await api.send<A['User']>('POST', action === 'enable' ? apiPath`/v1/admin/users/${person.id}/enable` : apiPath`/v1/admin/users/${person.id}/clear-block`)
-      peopleChanged(queryClient, saved)
-      toast(t(action === 'enable' ? 'admin.user.enabled' : 'admin.user.blockCleared', { name: saved.name }))
+      await restoreAccess(person.id, action)
     } catch (error) {
       setFailure(error)
     } finally {
       setBusy(null)
     }
-  }
-
-  async function disable() {
-    const saved = await api.send<A['User']>('POST', apiPath`/v1/admin/users/${person.id}/disable`)
-    // The devices it signed out
-    peopleChanged(queryClient, saved, { devices: true })
-    toast(t('admin.disableUser.done', { name: saved.name }))
-  }
-
-  async function signOut() {
-    const out = await api.send<A['SignedOut']>('POST', apiPath`/v1/admin/users/${person.id}/sign-out`)
-    toast(
-      out.sessions === 0 && out.devices === 0
-        ? t('admin.signOutUser.nothing', { name: person.name })
-        : t('admin.signOutUser.done', { name: person.name, sessions: plural('admin.signOutUser.sessions', out.sessions), devices: plural('admin.signOutUser.devices', out.devices) }),
-    )
-    // Signed out here too, when it was the caller's own: the next request is a 401, which signs the app out
-    personChanged(queryClient, person.id, { devices: true })
   }
 
   const language = options?.languages.find((one) => one.code === person.language)?.name ?? person.language
@@ -333,22 +310,12 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
       {unlinkFrom !== undefined && (
         <UnlinkDialog person={{ id: person.id, name: person.name, email: person.email, devices: person.devices }} provider={unlinkFrom} onDone={() => setUnlinkFrom(undefined)} />
       )}
-      {open === 'disable' && (
-        <Confirm title={t('admin.disableUser.title', { name: person.name })} confirm={t('admin.disableUser.confirm')} run={disable} onClose={close}>
-          <p className={styles.line}>{t('admin.disableUser.line')}</p>
-          <p className={styles.line}>{person.devices > 0 ? plural('admin.disableUser.devices', person.devices) : t('admin.disableUser.noDevices')}</p>
-        </Confirm>
-      )}
+      {open === 'disable' && <DisableUserDialog person={person} onClose={close} />}
       {open === 'delete' && (
         // Their page goes as they do, a change left in their groups with it, so without asking
         <DeleteUserDialog person={person} onDeleted={() => navigate({ to: routes.users, ignoreBlocker: true })} onClose={close} />
       )}
-      {open === 'signOut' && (
-        <Confirm title={t('admin.signOutUser.title', { name: person.name })} confirm={t('admin.signOutUser.confirm')} run={signOut} onClose={close}>
-          <p className={styles.line}>{t('admin.signOutUser.line')}</p>
-          {own && <p className={styles.line}>{t('admin.signOutUser.yourself')}</p>}
-        </Confirm>
-      )}
+      {open === 'signOut' && <SignOutUserDialog person={person} onClose={close} />}
     </div>
   )
 }

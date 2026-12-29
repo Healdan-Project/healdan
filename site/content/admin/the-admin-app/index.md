@@ -107,6 +107,32 @@ members, and the stuck files.
 Each list keeps its own columns and widths, in this browser, and a change in one tab shows in the others. Another
 browser starts from the usual ones.
 
+### Right-Click Menus
+
+Right-click a row of these lists for a menu of what you can do with it, without opening its page. On a Mac,
+Control-click does the same. With the keyboard, press Shift-F10, or the menu key, on the row that has the focus.
+
+| List | Its menu, after **Open** |
+| --- | --- |
+| **Clients** | **Rename**, **New Matter** |
+| **Matters**, and the matters on a client's page and on a Store's page | **Open in Healdan**, **Edit**, **Move to Another Store**, **Reindex**, **Delete** |
+| **Workspace Templates** | **Rename**, **Delete** |
+| **Users** | **Edit**; **Reset Password**, or **Unlink from** their sign-in provider; **Sign Out Everywhere**; **Clear Sign-In Block** while they're blocked; and **Disable**, or **Enable** and **Delete…** while they're disabled |
+| **Groups** | **Rename**, **Edit Description**, **Delete** |
+| **Stores** | **Rename**, **Change Backend** where storage backends are in use, **New Matter**, **Delete** |
+| **Backends** | **Test**, **Edit**, and **Remove** on any but Original |
+| **Errors** | **Mark Resolved** or **Reopen**; **Open** shows the error's details |
+
+- **Each action works as it does on the row's page,** in the same windows and with the same rules. Your install's word
+  for a matter stands in **New Matter**.
+- **Nothing is deleted straight from a menu.** **Delete** and **Remove** ask first, as on the page, and say what goes
+  with it. **Cancel** or Esc leaves everything as it was. Deleting a person also asks you to type their username.
+  **Disable**, **Sign Out Everywhere** and **Unlink** ask first too.
+- **A greyed-out action** is one Healdan would refuse, such as **Delete** on a fixed group. The row's page says why. A
+  person's actions are greyed out for a moment, until Healdan has read what it would refuse.
+
+A folder in a workspace's folder tree has a menu too: see [The Folder Tree](../top-level-folders/#the-folder-tree).
+
 ### Filters
 
 **Matters**, **Users**, **Errors**, the audit trail, **Checked Out** and **Signed In** have a **Filters** button, a

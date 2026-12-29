@@ -14,6 +14,7 @@ import type { SortOrder } from '../lists/usePagedList'
 import { useListWidths } from '../lists/useListColumns'
 import { matterColumns, matterRowOf } from '../matters/columns'
 import { NewMatterDialog } from '../matters/NewMatterDialog'
+import { useMatterMenu } from '../matters/useMatterMenu'
 import { isMatterSort, useMatterList, type MatterSort } from '../matters/useMatterList'
 import { useClient } from '../queries'
 import { plural, t } from '../strings'
@@ -84,6 +85,7 @@ function Client({ client, search }: { client: A['Client']; search: ClientSearch 
   // Built when the page first draws, so the firm's own word for a matter heads its column, and kept
   const columns = useMemo(() => matterColumns(['client']), [])
   const widths = useListWidths('clientMatters', columns)
+  const menu = useMatterMenu(listing.matters)
   const rows = useMemo(() => listing.matters.map(matterRowOf), [listing.matters])
   const shown: TableSort = { column: search.sort ?? 'number', direction: search.order === 'desc' ? 'descending' : 'ascending' }
 
@@ -143,6 +145,7 @@ function Client({ client, search }: { client: A['Client']; search: ClientSearch 
           selectionMode="none"
           sort={shown}
           onSort={sortBy}
+          contextMenu={menu.contextMenu}
           onOpen={(key) => {
             const id = idFrom(key)
             if (id !== undefined) void navigate({ href: matterHref(id) })
@@ -154,6 +157,7 @@ function Client({ client, search }: { client: A['Client']; search: ClientSearch 
           busy={listing.isStale}
         />
       )}
+      {menu.dialogs}
       {renaming && <ClientDialog client={client} onClose={() => setRenaming(false)} />}
       {adding && <NewMatterDialog client={{ id: client.id, number: client.number, name: client.name }} onClose={() => setAdding(false)} />}
     </div>

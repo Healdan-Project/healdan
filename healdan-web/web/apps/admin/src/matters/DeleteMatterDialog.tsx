@@ -18,9 +18,9 @@ type A = adminComponents['schemas']
 const USER_TRASH = '/app/trash'
 
 export interface DeleteMatterDialogProps {
-  matter: A['Matter']
+  matter: A['MatterRow']
   /** It's in the Trash: where to go next is the caller's, which the matter's page is forgotten after, so it isn't asked again */
-  onDeleted: () => Promise<void> | void
+  onDeleted?: () => Promise<void> | void
   onClose: () => void
 }
 
@@ -39,7 +39,7 @@ export function DeleteMatterDialog({ matter, onDeleted, onClose }: DeleteMatterD
   async function run() {
     await api.send<A['DeletedMatter']>('DELETE', apiPath`/v1/admin/matters/${matter.id}`)
     toastWithLink(t('admin.deleteMatter.done', { matter: label }), USER_TRASH)
-    await onDeleted()
+    await onDeleted?.()
     matterDeleted(queryClient, matter.id)
   }
 

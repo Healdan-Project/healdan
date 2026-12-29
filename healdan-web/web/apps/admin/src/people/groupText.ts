@@ -82,7 +82,7 @@ export function isGuest(group: Pick<A['Group'], 'name'>): boolean {
 }
 
 /** Why the group isn't renamed, as the server would refuse it, or undefined: a fixed group keeps its name */
-export function renameRefusal(group: A['GroupDetail']): string | undefined {
+export function renameRefusal(group: A['Group']): string | undefined {
   return group.fixed ? t('admin.group.fixed', { name: group.name }) : undefined
 }
 
@@ -91,7 +91,7 @@ export function renameRefusal(group: A['GroupDetail']): string | undefined {
  * map names, and one whose name is too long for a deleted group to keep (`<name>.<id>` within the column). A fixed group's
  * sentence is Rename's too, so it's said once.
  */
-export function deleteRefusal(group: A['GroupDetail']): string | undefined {
+export function deleteRefusal(group: A['Group']): string | undefined {
   if (group.fixed) return undefined
   if (group.mappedBy.length > 0) return plural('admin.group.mappedDelete', group.mappedBy.length, { providers: mappersOf(group), name: group.name })
   const room = GROUP_TEXT_MAX - 1 - String(group.id).length

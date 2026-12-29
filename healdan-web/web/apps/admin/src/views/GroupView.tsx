@@ -1,19 +1,18 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useState, type ReactNode } from 'react'
-import { ApiError, apiPath, type adminComponents } from '@healdan/api'
-import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, formatCount, Icon, Note, PageHead, Tag, toast, type IconName } from '@healdan/ui'
+import { ApiError, type adminComponents } from '@healdan/api'
+import { ErrorPanel } from '@healdan/shell'
+import { Button, formatCount, Icon, Note, PageHead, Tag, type IconName } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { groupIdFrom, routes } from '../addresses'
-import { Confirm } from '../dialogs/Confirm'
 import { Fact } from '../facts/Fact'
 import { Problems, type Problem } from '../forms/Problems'
+import { DeleteGroupDialog } from '../people/DeleteGroupDialog'
 import { GroupDescriptionDialog, RenameGroupDialog } from '../people/GroupDialogs'
-import { groupChanged, groupKeys, useGroup } from '../people/groupQueries'
+import { useGroup } from '../people/groupQueries'
 import { deleteRefusal, isEveryone, isGuest, mappersOf, renameRefusal } from '../people/groupText'
 import { MembersPanel } from '../people/MembersPanel'
 import { StaleNote } from '../people/StaleNote'
@@ -67,8 +66,6 @@ function Action({ icon, children }: { icon: IconName; children: ReactNode }) {
 }
 
 function Group({ group, stale, onRetry }: { group: A['GroupDetail']; stale: boolean; onRetry: () => void }) {
-  const api = useApi()
-  const queryClient = useQueryClient()
   const navigate = useNavigate({ from: routes.group })
   const [open, setOpen] = useState<Open | null>(null)
   const close = () => setOpen(null)
@@ -83,16 +80,6 @@ function Group({ group, stale, onRetry }: { group: A['GroupDetail']; stale: bool
   ]
   const deleteDescribedBy = group.fixed ? renameWhy : deleteRefused !== undefined ? deleteWhy : undefined
   const mapped = group.mappedBy.length > 0
-
-  async function remove() {
-    await api.send<void>('DELETE', apiPath`/v1/admin/groups/${group.id}`)
-    toast(t('admin.deleteGroup.done', { name: group.name }))
-    // Off its page first, so nothing asks for it again
-    await navigate({ to: routes.groups })
-    queryClient.removeQueries({ queryKey: groupKeys.group(group.id) })
-    // Its name was in the people's groups, the group menus and the folders' and Stores' access
-    groupChanged(queryClient)
-  }
 
   return (
     <div className={page.page}>
@@ -138,13 +125,8 @@ function Group({ group, stale, onRetry }: { group: A['GroupDetail']; stale: bool
       </div>
       {open === 'rename' && <RenameGroupDialog group={group} onClose={close} />}
       {open === 'description' && <GroupDescriptionDialog group={group} onClose={close} />}
-      {open === 'delete' && (
-        <Confirm title={t('admin.deleteGroup.title', { name: group.name })} confirm={t('admin.deleteGroup.confirm')} run={remove} onClose={close}>
-          <p className={styles.line}>{group.members > 0 ? plural('admin.deleteGroup.members', group.members) : t('admin.deleteGroup.nobody')}</p>
-          <p className={styles.line}>{group.folders > 0 ? plural('admin.deleteGroup.folders', group.folders) : t('admin.deleteGroup.noFolders')}</p>
-          <p className={styles.line}>{t('admin.deleteGroup.final')}</p>
-        </Confirm>
-      )}
+      {/* Off its page first, so nothing asks for it again */}
+      {open === 'delete' && <DeleteGroupDialog group={group} onDeleted={() => navigate({ to: routes.groups })} onClose={close} />}
     </div>
   )
 }

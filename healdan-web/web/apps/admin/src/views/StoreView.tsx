@@ -1,28 +1,28 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
-import { ApiError, apiPath, type adminComponents } from '@healdan/api'
-import { ErrorPanel, idFrom, useApi } from '@healdan/shell'
-import { Button, formatCount, formatDateTime, formatSize, Icon, PageHead, StatusDot, Table, type TableSort, Tabs, toast } from '@healdan/ui'
+import { ApiError, type adminComponents } from '@healdan/api'
+import { ErrorPanel, idFrom } from '@healdan/shell'
+import { Button, formatCount, formatDateTime, formatSize, Icon, PageHead, StatusDot, Table, type TableSort, Tabs } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { matterHref, routes } from '../addresses'
-import { Confirm } from '../dialogs/Confirm'
 import { Fact } from '../facts/Fact'
 import type { SortOrder } from '../lists/usePagedList'
 import { useListWidths } from '../lists/useListColumns'
 import { useRowsHeight } from '../lists/useRowsHeight'
 import { matterColumns, matterRowOf } from '../matters/columns'
 import { NewMatterDialog } from '../matters/NewMatterDialog'
+import { useMatterMenu } from '../matters/useMatterMenu'
 import { isMatterSort, useMatterList, type MatterSort } from '../matters/useMatterList'
 import { SwitchBackendDialog } from '../storage/SwitchBackendDialog'
-import { storeKeys, storesChanged, useStore } from '../stores/queries'
+import { DeleteStoreDialog } from '../stores/DeleteStoreDialog'
+import { useStore } from '../stores/queries'
 import { RenameStoreDialog } from '../stores/RenameStoreDialog'
 import { StoreAccessPanel } from '../stores/StoreAccessPanel'
 import { StoreStoragePanel } from '../stores/StoreStoragePanel'
-import { backendLabel, filesState, mattersInSentence, ORIGINAL_BACKEND_ID, readersOf } from '../stores/text'
+import { backendLabel, filesState, readersOf } from '../stores/text'
 import { plural, t } from '../strings'
 import { EditsContext, useEditParts } from '../workspace/edits'
 import { LeavePageQuestion } from '../workspace/LeavePageQuestion'
@@ -96,8 +96,6 @@ function StorePage({ id, search }: { id: number; search: StoreSearch }) {
 type Dialog = 'rename' | 'backend' | 'delete' | 'matter'
 
 function Store({ store, search }: { store: A['StoreInfo']; search: StoreSearch }) {
-  const api = useApi()
-  const queryClient = useQueryClient()
   const navigate = useNavigate({ from: routes.store })
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const close = () => setDialog(null)
@@ -115,15 +113,6 @@ function Store({ store, search }: { store: A['StoreInfo']; search: StoreSearch }
   function choose(next: string) {
     // A tab isn't a step of its own, as an order isn't
     void navigate({ to: routes.store, params: { id: String(store.id) }, search: (prev) => ({ ...prev, tab: next === 'access' || next === 'storage' ? next : undefined }), replace: true })
-  }
-
-  async function remove() {
-    await api.send<A['DeletedFolder']>('DELETE', apiPath`/v1/admin/stores/${store.id}`)
-    toast(t('admin.deleteStore.done', { name: store.name }))
-    // Off its page first, so nothing asks for it again; a change left in who could see it went with it, so without asking
-    await navigate({ to: routes.stores, ignoreBlocker: true })
-    queryClient.removeQueries({ queryKey: storeKeys.store(store.id) })
-    storesChanged(queryClient, undefined, { matters: true })
   }
 
   const tabs = [
@@ -188,16 +177,8 @@ function Store({ store, search }: { store: A['StoreInfo']; search: StoreSearch }
       <LeavePageQuestion standing={standing} name={store.name} changing={changing} />
       {dialog === 'rename' && <RenameStoreDialog store={store} onClose={close} />}
       {dialog === 'backend' && store.backend !== null && <SwitchBackendDialog store={store} current={store.backend} onClose={close} />}
-      {dialog === 'delete' && (
-        <Confirm title={t('admin.deleteStore.title', { name: store.name })} confirm={t('admin.deleteStore.confirm')} run={remove} onClose={close}>
-          <p className={page.line}>
-            {store.matters > 0 ? t('admin.deleteStore.holds', { name: store.name, count: mattersInSentence(store.matters) }) : t('admin.deleteStore.empty', { name: store.name })}
-          </p>
-          <p className={page.line}>{t('admin.deleteStore.restore')}</p>
-          {/* Its files stay where they are for its restore, so that backend is kept until it's restored and moved (P3-R38) */}
-          {store.backend !== null && store.backend.id !== ORIGINAL_BACKEND_ID && <p className={page.line}>{t('admin.deleteStore.backend', { backend: store.backend.name })}</p>}
-        </Confirm>
-      )}
+      {/* Off its page first, so nothing asks for it again; a change left in who could see it went with it, so without asking */}
+      {dialog === 'delete' && <DeleteStoreDialog store={store} onDeleted={() => navigate({ to: routes.stores, ignoreBlocker: true })} onClose={close} />}
       {dialog === 'matter' && <NewMatterDialog storeId={store.id} onClose={close} />}
     </div>
   )
@@ -213,6 +194,7 @@ function StoreMatters({ store, search }: { store: A['StoreInfo']; search: StoreS
   // Built when the list first draws, so the firm's own word for a matter heads its column, and kept
   const columns = useMemo(() => matterColumns(['store']), [])
   const widths = useListWidths('storeMatters', columns)
+  const menu = useMatterMenu(listing.matters)
   const rows = useMemo(() => listing.matters.map(matterRowOf), [listing.matters])
   const shown: TableSort = { column: search.sort ?? 'number', direction: search.order === 'desc' ? 'descending' : 'ascending' }
   const { boxRef, height } = useRowsHeight(rows.length, ROWS_SHOWN)
@@ -237,6 +219,7 @@ function StoreMatters({ store, search }: { store: A['StoreInfo']; search: StoreS
           selectionMode="none"
           sort={shown}
           onSort={sortBy}
+          contextMenu={menu.contextMenu}
           onOpen={(key) => {
             const id = idFrom(key)
             if (id !== undefined) void navigate({ href: matterHref(id) })
@@ -248,6 +231,7 @@ function StoreMatters({ store, search }: { store: A['StoreInfo']; search: StoreS
           busy={listing.isStale}
         />
       </div>
+      {menu.dialogs}
     </div>
   )
 }

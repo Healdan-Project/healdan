@@ -15,6 +15,7 @@ import { useListSort, useListWidths } from '../lists/useListColumns'
 import { useRowsHeight } from '../lists/useRowsHeight'
 import { NewStoreDialog } from '../stores/NewStoreDialog'
 import { storesChanged, useDeletedStores } from '../stores/queries'
+import { useStoreMenu } from '../stores/useStoreMenu'
 import { backendLabel, filesState, mattersInSentence, readersOf } from '../stores/text'
 import { plural, t } from '../strings'
 import clientStyles from '../clients/Clients.module.css'
@@ -115,6 +116,7 @@ export function StoresView({ search }: { search: AddressSort }) {
   const columns = useMemo(() => storeColumns(storage), [storage])
   const widths = useListWidths('stores', columns)
   const { sort, onSort } = useListSort(columns, BY_NAME, search)
+  const menu = useStoreMenu(list)
   const rows = useMemo(() => sortByKeys(list.map((store): StoreRow => ({ id: String(store.id), textValue: store.name, store })), sort, KEYS), [list, sort])
   const { boxRef, height } = useRowsHeight(rows.length, ROWS_SHOWN)
   // One summary gives every Store's figures
@@ -152,6 +154,7 @@ export function StoresView({ search }: { search: AddressSort }) {
               onSort={onSort}
               rows={rows}
               selectionMode="none"
+              contextMenu={menu.contextMenu}
               onOpen={(key) => {
                 const id = idFrom(key)
                 if (id !== undefined) void navigate({ href: storeHref(id) })
@@ -162,6 +165,7 @@ export function StoresView({ search }: { search: AddressSort }) {
         </>
       )}
       <DeletedStores />
+      {menu.dialogs}
       {making && <NewStoreDialog onSaved={(made) => void navigate({ href: storeHref(made.id) })} onClose={() => setMaking(false)} />}
     </div>
   )

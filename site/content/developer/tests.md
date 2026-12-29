@@ -1491,7 +1491,9 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     container of the image has, outside its volumes and apart from Original, staging, the read cache, the key files and
     the conf folder; it first removes a backend an earlier run of it left there. Last, it makes a Store of its own on
     Original with **New Store**, Everyone able to see it, opens its page and its tabs, renames it, deletes it, finds it
-    under **Deleted Stores** and restores it. It changes neither `Smoke Garage`, Smoke Cloud nor matters 1.2 and 1.3,
+    under **Deleted Stores** and restores it, then opens its right-click menu in the list, where **Delete** asks first:
+    **Cancel** sends nothing, and the question's **Move to Trash**, reached by Shift+F10 and the keys, deletes it. It
+    changes neither `Smoke Garage`, Smoke Cloud nor matters 1.2 and 1.3,
     which steps 5f and 8 check. As its backends share one folder per browser, and each run first removes what an
     earlier one left there, run one `test-web.sh` at a time against a stack: two at once could remove each other's
     backend.
