@@ -4,10 +4,9 @@
 import { useQueryClient } from '@tanstack/react-query'
 import type { adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { formatCount } from '@healdan/ui'
+import { formatCount, SettingList, SettingNumber, SettingRow, SettingsSection } from '@healdan/ui'
 import { wholeProblem } from '../settings/checks'
 import { saveSettings, useDocumentSettings } from '../settings/queries'
-import { SettingList, SettingNumber, SettingRow, SettingsSection } from '../settings/SettingRow'
 import { SettingsPage } from '../settings/SettingsPage'
 import { t } from '../strings'
 

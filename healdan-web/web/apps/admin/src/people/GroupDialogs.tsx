@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, Dialog, DialogButtons, TextField, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, Note, TextField, toast } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { typed, useDebounced } from '../pickers/typing'
 import { useAdminQuery } from '../queries'
@@ -125,7 +125,7 @@ export function NewGroupDialog({ onCreated, onClose }: NewGroupDialogProps) {
                 sending.clear()
               }}
             />
-            <p className={formStyles.note}>{t('admin.newGroup.note')}</p>
+            <Note>{t('admin.newGroup.note')}</Note>
           </fieldset>
           <Refusal>{refusal}</Refusal>
           <DialogButtons>
@@ -198,7 +198,7 @@ export function RenameGroupDialog({ group, onClose }: GroupDialogProps) {
                 sending.clear()
               }}
             />
-            <p className={formStyles.note}>{t('admin.renameGroup.note')}</p>
+            <Note>{t('admin.renameGroup.note')}</Note>
           </fieldset>
           <Refusal>{refusal}</Refusal>
           <DialogButtons>

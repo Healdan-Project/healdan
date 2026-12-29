@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi, useMe } from '@healdan/shell'
-import { Button, formatCount, Icon, Table, TextField, toast, type TableSort } from '@healdan/ui'
+import { Button, formatCount, Icon, Note, SectionHeading, Table, TextField, toast, type TableSort } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { useFocusWhenGone } from '../focus'
 import { useListWidths } from '../lists/useListColumns'
@@ -85,7 +85,7 @@ export function MembersPanel({ group }: { group: A['GroupDetail'] }) {
 
   function list() {
     if (listing.isError && !kept) return <ErrorPanel error={listing.error} onRetry={listing.refetch} />
-    if (listing.isPending) return <p className={styles.note}>{t('common.loading')}</p>
+    if (listing.isPending) return <Note>{t('common.loading')}</Note>
     if (members.length === 0) return <p className={styles.line}>{t(words === '' ? 'admin.groupMembers.none' : 'admin.groupMembers.noneMatch')}</p>
     return (
       <div ref={boxRef} className={groupStyles.list} style={{ height }}>
@@ -109,9 +109,9 @@ export function MembersPanel({ group }: { group: A['GroupDetail'] }) {
   return (
     <section aria-labelledby={headingId} className={`${styles.section} ${styles.wide}`}>
       <div className={groupStyles.head}>
-        <h2 id={headingId} ref={heading} tabIndex={-1} className={styles.sectionTitle}>
+        <SectionHeading look="panel" id={headingId} ref={heading}>
           {t('admin.group.members')}
-        </h2>
+        </SectionHeading>
         {changes && (
           <Button onPress={() => setAdding(true)}>
             <span className={page.withIcon}>
@@ -128,7 +128,7 @@ export function MembersPanel({ group }: { group: A['GroupDetail'] }) {
       {list()}
       {listing.loadMore !== undefined && (
         <div className={groupStyles.more}>
-          <span className={styles.note}>{t('admin.groupMembers.shown', { shown: formatCount(members.length), total: formatCount(listing.total ?? members.length) })}</span>
+          <Note as="span">{t('admin.groupMembers.shown', { shown: formatCount(members.length), total: formatCount(listing.total ?? members.length) })}</Note>
         </div>
       )}
       {adding && <AddMemberDialog group={group} onClose={() => setAdding(false)} />}

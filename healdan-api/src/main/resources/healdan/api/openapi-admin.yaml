@@ -815,8 +815,9 @@ paths:
           name or client's name contains it. Without it, or blank, every
           matter.
         - `clientId`, `storeId` and `ownerId` keep the matters of that
-          client, in that Store, or owned by that person. An id that names
-          nothing keeps none.
+          client, in that Store, or owned by that person. `storeId` can be
+          repeated, and then keeps those in any of the Stores. An id that
+          names nothing keeps none.
         - `documents`, `bytes` and `lastActivity` come from the summary the
           server keeps in memory for the Dashboard's Usage, worked out at
           most every 15 minutes and never by a request: `figuresAt` says
@@ -852,11 +853,15 @@ paths:
         - name: storeId
           in: query
           required: false
-          description: Only the matters in this Store
+          description: Only the matters in this Store, or, the parameter repeated, in any of these
+          style: form
+          explode: true
           schema:
-            type: integer
-            format: int64
-            minimum: 0
+            type: array
+            items:
+              type: integer
+              format: int64
+              minimum: 0
         - name: ownerId
           in: query
           required: false

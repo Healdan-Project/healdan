@@ -6,13 +6,12 @@ import { Link } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { useApi, useMe } from '@healdan/shell'
-import { Button, StatusDot } from '@healdan/ui'
+import { Button, Note, SettingNumber, SettingRow, SettingSelect, SettingsSection, SettingText, StatusDot } from '@healdan/ui'
 import { routes } from '../addresses'
 import { adminKeys } from '../queries'
 import { textProblem, wholeProblem } from '../settings/checks'
 import { saveSettings, useEmailPage, type EmailPage } from '../settings/queries'
 import { SentEmailSection } from '../settings/SentEmail'
-import { SettingNumber, SettingRow, SettingSelect, SettingsSection, SettingText } from '../settings/SettingRow'
 import { SettingsPage } from '../settings/SettingsPage'
 import { TestEmailAnswer, type Tested } from '../settings/TestEmailAnswer'
 import { signInKeys } from '../signin/queries'
@@ -101,12 +100,12 @@ export function EmailSettingsView() {
       {({ values, stored, change, error, dirty, saving }) => (
         <>
           <p className={styles.banner}>{t(stored.setUp ? 'admin.settings.email.setUpLine' : 'admin.settings.email.notSetUpLine')}</p>
-          <p className={`${styles.note} ${styles.wayIn}`}>
+          <Note className={styles.wayIn}>
             {t('admin.settings.email.messagesLine')}{' '}
             <Link to={routes.settingsEmailMessages} className={styles.link}>
               {t('admin.settings.messages.title')}
             </Link>
-          </p>
+          </Note>
           <SettingsSection title={t('admin.settings.email.serverSection')}>
             <SettingRow label={t('admin.settings.email.kind')} hint={t('admin.settings.email.kindHint')} error={error('kind')}>
               {(control) => (
@@ -199,7 +198,7 @@ function TestEmail({ unsaved }: { unsaved: boolean }) {
 
   return (
     <div className={styles.saveBar}>
-      <p className={styles.note}>{email ? t('admin.settings.email.testTo', { email }) : t('admin.settings.email.testToYou')}</p>
+      <Note>{email ? t('admin.settings.email.testTo', { email }) : t('admin.settings.email.testToYou')}</Note>
       <div className={styles.buttons}>
         <Button isDisabled={unsaved} aria-describedby={unsaved ? why : undefined} isPending={sending} onPress={() => void send()}>
           {t('admin.settings.email.test')}

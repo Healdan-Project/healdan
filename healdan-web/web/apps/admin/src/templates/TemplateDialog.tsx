@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { fieldErrors, idFrom, useApi } from '@healdan/shell'
-import { Button, Dialog, DialogButtons, SelectField, TextField, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, Note, SelectField, TextField, toast } from '@healdan/ui'
 import { t } from '../strings'
 import { useRefusalFor } from '../strings/refusals'
 import { useTemplates, workspaceKeys } from '../workspace/queries'
@@ -105,7 +105,7 @@ export function TemplateDialog({ template, onSaved, onClose }: TemplateDialogPro
                   setFailure(undefined)
                 }}
               />
-              {copyOf !== '' && <p className={styles.note}>{t('admin.templateDialog.copyNote')}</p>}
+              {copyOf !== '' && <Note>{t('admin.templateDialog.copyNote')}</Note>}
             </>
           )}
           <Refusal>{refusal}</Refusal>

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { adminComponents } from '@healdan/api'
-import { formatCount, formatDateTime, type TableColumn, type TableRow } from '@healdan/ui'
+import { formatCount, formatDateTime, Tag, type TableColumn, type TableRow } from '@healdan/ui'
 import { t } from '../strings'
 import { areaWords } from './errorText'
 import styles from './Monitoring.module.css'
@@ -37,7 +37,7 @@ export function errorColumns(): TableColumn<ErrorTableRow>[] {
           {fault.resolved && (
             <>
               {' '}
-              <span className={styles.tag}>{t('admin.errors.resolvedTag')}</span>
+              <Tag>{t('admin.errors.resolvedTag')}</Tag>
             </>
           )}
         </span>
@@ -45,7 +45,7 @@ export function errorColumns(): TableColumn<ErrorTableRow>[] {
     },
     { id: 'area', name: t('admin.errors.column.area'), width: '1fr', minWidth: 110, cell: ({ fault }) => <span className={styles.cellText}>{areaWords(fault.area)}</span> },
     { id: 'times', name: t('admin.errors.column.times'), align: 'end', width: 80, cell: ({ fault }) => formatCount(fault.times) },
-    { id: 'firstSeen', name: t('admin.errors.column.firstSeen'), width: '1fr', minWidth: 140, cell: ({ fault }) => <span className={styles.cellText}>{formatDateTime(fault.firstSeen)}</span> },
-    { id: 'lastSeen', name: t('admin.errors.column.lastSeen'), width: '1fr', minWidth: 140, cell: ({ fault }) => <span className={styles.cellText}>{formatDateTime(fault.lastSeen)}</span> },
+    { id: 'firstSeen', name: t('admin.errors.column.firstSeen'), width: '1fr', minWidth: 172, cell: ({ fault }) => <span className={styles.cellText}>{formatDateTime(fault.firstSeen)}</span> },
+    { id: 'lastSeen', name: t('admin.errors.column.lastSeen'), width: '1fr', minWidth: 172, cell: ({ fault }) => <span className={styles.cellText}>{formatDateTime(fault.lastSeen)}</span> },
   ]
 }

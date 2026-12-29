@@ -120,7 +120,7 @@ test('New User makes a password account, and shows its temporary password once',
 
   // And the list has them, by their name, with their username
   await main(admin).getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Users' }).click()
-  await main(admin).getByRole('group', { name: 'Filter Users' }).getByRole('textbox', { name: 'Name, Username or Email' }).fill(names.username)
+  await main(admin).getByRole('textbox', { name: 'Name, Username or Email' }).fill(names.username)
   await expect(row(list, names.person)).toBeVisible()
   await expect(row(list, names.person)).toContainText(names.username)
   await expect(row(list, names.person)).toContainText('Password')
@@ -251,7 +251,7 @@ test('Enable: the person signs in again, with the password they chose', async ()
 
   // On the list as active again
   await pane(admin).getByRole('link', { name: 'Users' }).click()
-  await main(admin).getByRole('group', { name: 'Filter Users' }).getByRole('textbox', { name: 'Name, Username or Email' }).fill(names.username)
+  await main(admin).getByRole('textbox', { name: 'Name, Username or Email' }).fill(names.username)
   const list = main(admin).getByRole('grid', { name: 'Users' })
   await expect(row(list, names.person)).toContainText('Active')
   await expect(row(list, names.person)).toContainText(names.group)

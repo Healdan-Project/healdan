@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { ApiError, apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, numberKey, sortByKeys, textKey, timeKey, useApi, type SortKeys } from '@healdan/shell'
-import { Button, formatCount, formatDate, formatDateTime, Table, toast, type TableColumn, type TableRow, type TableSort } from '@healdan/ui'
+import { Button, formatCount, formatDate, formatDateTime, Note, SectionHeading, Table, toast, type TableColumn, type TableRow, type TableSort } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { useFocusWhenGone } from '../focus'
 import { useListWidths } from '../lists/useListColumns'
@@ -107,10 +107,10 @@ export function DeletedTemplates({ deleted }: { deleted: ReturnType<typeof useDe
 
   return (
     <section aria-labelledby={headingId} className={own.deleted}>
-      <h2 id={headingId} ref={heading} tabIndex={-1} className={own.heading}>
+      <SectionHeading id={headingId} ref={heading}>
         {t('admin.deletedTemplates.title')}
-      </h2>
-      <p className={people.note}>{t('admin.deletedTemplates.about')}</p>
+      </SectionHeading>
+      <Note>{t('admin.deletedTemplates.about')}</Note>
       {deleted.isError ? (
         <ErrorPanel error={deleted.error} onRetry={() => void deleted.refetch()} />
       ) : (

@@ -23,43 +23,12 @@
   white-space: nowrap;
 }
 
-/* The filters: the kinds on a line of their own, the searches, the days and the words under them */
-.filters {
-  display: flex;
-  flex-direction: column;
-  gap: var(--hd-space-3);
-  padding-bottom: var(--hd-space-3);
-  border-bottom: 1px solid var(--hd-line);
-}
-
-/* Each filter at the top, so the line To Date's error adds under its box moves none of the others; Clear Filters, with no
-   label, set down to be level with their boxes */
-.fields {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--hd-space-3) var(--hd-space-4);
-}
-
-.fields > button {
-  margin-top: var(--hd-field-box-top);
-}
-
-.filter {
-  flex: 0 1 220px;
-  min-width: 160px;
-}
-
+/* A date's own width, in an Activity tab's row */
 .day {
   flex: 0 0 auto;
 }
 
-.words {
-  flex: 1 1 240px;
-  max-width: 320px;
-}
-
-/* The kinds' tick boxes, in a row after their name */
+/* An Activity tab's kinds, in a row after their name */
 .kinds > [role='group'] {
   flex-direction: row;
   flex-wrap: wrap;

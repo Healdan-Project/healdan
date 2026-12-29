@@ -5,7 +5,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { adminComponents } from '@healdan/api'
-import { formatDateTime } from '@healdan/ui'
+import { formatDateTime, formatDay } from '@healdan/ui'
 import { FOLLOW_SHORT_PAGES } from '../lists/useCursorList'
 import { AUDIT_PAGE_SIZE } from '../monitoring/queries'
 import { fullTime } from '../monitoring/text'
@@ -15,6 +15,7 @@ import { auditPage, auditRoutes, auditRow, auditRows, auditTrail, priyaShah, pro
 import { bringObservedIntoView } from '../test/intersection'
 import { answerFrame, downloadFrames, removeDownloadFrames } from '../test/frames'
 import { renderApp } from '../test/renderApp'
+import { chips, clearAll, filtersPane, funnel, openFilters } from '../test/filters'
 import { auditSearch } from './AuditView'
 
 type A = adminComponents['schemas']
@@ -31,8 +32,8 @@ const whats = () => rows().map((row) => cellsOf(row)[3])
 const details = () => within(main()).getByRole('region', { name: 'Row Details' })
 /** The details' facts, each term with what it says */
 const facts = () => Array.from(details().querySelectorAll('dt'), (term) => [term.textContent, term.nextElementSibling?.textContent])
-const kinds = () => within(main()).getByRole('group', { name: 'Kind' })
-const box = (name: string) => within(main()).getByRole('combobox', { name }) as HTMLInputElement
+const kinds = () => within(filtersPane()).getByRole('group', { name: 'Kind' })
+const box = (name: string) => within(filtersPane()).getByRole('combobox', { name }) as HTMLInputElement
 const words = () => within(main()).getByRole('textbox', { name: 'Doc #, Name or Address' }) as HTMLInputElement
 const pause = () => act(() => new Promise((resolve) => setTimeout(resolve, TYPING_DELAY_MS + 100)))
 /** What each request for the list asked */
@@ -418,6 +419,7 @@ describe("The Audit Trail's list", () => {
 describe("The Audit Trail's filters", () => {
   it('keeps the kinds ticked in the address, in the server’s order, and sends them; none ticked is every kind', async () => {
     const { api, router, view } = await openAudit()
+    await openFilters()
     await waitFor(() => expect(rows()).toHaveLength(auditRows.length))
     expect(within(kinds()).getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(['Sign-In', 'Document', 'Folder', 'User', 'Administration'])
     await userEvent.click(within(kinds()).getByRole('checkbox', { name: 'Folder' }))
@@ -435,6 +437,7 @@ describe("The Audit Trail's filters", () => {
 
   it('finds a person among the Users list, keeps them in the address, and sends their id; emptied, it keeps everyone', async () => {
     const { api, router } = await openAudit()
+    await openFilters()
     await userEvent.type(box('Person'), 'nair')
     await pause()
     const list = await screen.findByRole('listbox')
@@ -452,6 +455,7 @@ describe("The Audit Trail's filters", () => {
 
   it('finds a deleted person too, marked beside the username they had, whose rows stay theirs (issue #340, D8)', async () => {
     const { api, router } = await openAudit()
+    await openFilters()
     await userEvent.type(box('Person'), 'priya')
     await pause()
     const list = await screen.findByRole('listbox')
@@ -465,12 +469,14 @@ describe("The Audit Trail's filters", () => {
 
   it('names a deleted person an address holds by id, as after a reload, among the deleted', async () => {
     const { api } = await openAudit(`/audit?user=${priyaShah.id}`)
+    await openFilters()
     await waitFor(() => expect(box('Person').value).toBe('Priya Shah'))
     expect(api.callsTo(`GET /v1/admin/users/deleted/${priyaShah.id}`)).toHaveLength(1)
   })
 
   it('finds a matter by its number, name or client, keeps it in the address, and sends its id', async () => {
     const { api, router } = await openAudit()
+    await openFilters()
     await userEvent.type(box('Matter'), 'vessel')
     await pause()
     const list = await screen.findByRole('listbox')
@@ -482,6 +488,7 @@ describe("The Audit Trail's filters", () => {
 
   it('names the person and the matter an address holds by id, as after a reload, asking the server for each', async () => {
     const { api } = await openAudit('/audit?user=7&matter=12')
+    await openFilters()
     await waitFor(() => expect(box('Person').value).toBe('Priya Nair'))
     await waitFor(() => expect(box('Matter').value).toBe('1001.2 – Vessel Sale'))
     expect(api.callsTo('GET /v1/admin/users/7')).toHaveLength(1)
@@ -491,6 +498,7 @@ describe("The Audit Trail's filters", () => {
 
   it("names a person and a matter the server can't name, as ones that have gone, by their ids, the filters still sent", async () => {
     const { api } = await openAudit('/audit?user=99&matter=999')
+    await openFilters()
     await waitFor(() => expect(box('Person').value).toBe('Person 99'))
     await waitFor(() => expect(box('Matter').value).toBe('Matter 999'))
     expect(asked(api)[0]).toEqual({ userId: 99, matterId: 999, zone: ZONE, limit: AUDIT_PAGE_SIZE })
@@ -498,7 +506,8 @@ describe("The Audit Trail's filters", () => {
 
   it('keeps the days typed in the address, and sends them with the time zone they are days in', async () => {
     const { api, router } = await openAudit('/audit?to=2026-11-19')
-    expect(within(within(main()).getByRole('group', { name: 'To Date' })).getByRole('spinbutton', { name: /day/i }).textContent).toBe('19')
+    await openFilters()
+    expect(within(within(filtersPane()).getByRole('group', { name: 'To Date' })).getByRole('spinbutton', { name: /day/i }).textContent).toBe('19')
     await userEvent.click(within(within(main()).getByRole('group', { name: 'From Date' })).getByRole('spinbutton', { name: /month/i }))
     await userEvent.keyboard('11012026')
     await waitFor(() => expect(router.state.location.search).toEqual({ from: '2026-11-01', to: '2026-11-19' }))
@@ -507,18 +516,21 @@ describe("The Audit Trail's filters", () => {
 
   it('says a To Date before the From Date keeps no row, and offers no day before the From Date', async () => {
     const { view } = await openAudit('/audit?from=2026-11-10&to=2026-11-02')
+    await openFilters()
     const to = within(main()).getByRole('group', { name: 'To Date' })
     expect(within(main()).getByText('The To Date is before the From Date, so no row can match.')).toBeTruthy()
     expect(to.closest('[data-invalid]')).toBeTruthy()
     view.unmount()
     // In order, nothing is said
     const { router } = await openAudit('/audit?from=2026-11-02&to=2026-11-10')
+    await openFilters()
     expect(router.state.location.search).toEqual({ from: '2026-11-02', to: '2026-11-10' })
     expect(within(main()).queryByText('The To Date is before the From Date, so no row can match.')).toBeNull()
   })
 
   it('sends a bare number typed in its words box as the doc #, and anything else as words, once the typing pauses', async () => {
     const { api, router } = await openAudit()
+    await openFilters()
     await userEvent.type(words(), ' 10388 ')
     await waitFor(() => expect(router.state.location.search).toEqual({ doc: '10388' }))
     await waitFor(() => expect(asked(api).at(-1)).toEqual({ docNumber: 10388, zone: ZONE, limit: AUDIT_PAGE_SIZE }))
@@ -546,18 +558,25 @@ describe("The Audit Trail's filters", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({ q: '# 10391 v2' }))
   })
 
-  it('takes every filter off with Clear Filters', async () => {
+  it('has a chip for each filter in use, and Clear All takes them off, the words kept', async () => {
     const { router } = await openAudit('/audit?kind=user&user=7&matter=12&from=2026-11-01&q=reeve')
-    await waitFor(() => expect(box('Person').value).toBe('Priya Nair'))
-    await userEvent.click(within(main()).getByRole('button', { name: 'Clear Filters' }))
-    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    await waitFor(() => expect(chips()).toEqual(['Kind: User', 'Person: Priya Nair', 'Matter: 1001.2 – Vessel Sale', `Date: From ${formatDay('2026-11-01')}`]))
+    await openFilters()
+    await clearAll()
+    await waitFor(() => expect(router.state.location.search).toEqual({ q: 'reeve' }))
     expect(box('Person').value).toBe('')
     expect(box('Matter').value).toBe('')
-    expect(words().value).toBe('')
+    expect(words().value).toBe('reeve')
     expect(within(kinds()).getAllByRole('checkbox').filter((one) => (one as HTMLInputElement).checked)).toEqual([])
-    expect(within(main()).queryByRole('button', { name: 'Clear Filters' })).toBeNull()
-    // The button went, so the focus it had goes to the words box
-    expect(document.activeElement).toBe(words())
+    expect(chips()).toEqual([])
+    // The chips went, so the focus goes to the funnel
+    expect(document.activeElement).toBe(funnel())
+  })
+
+  it('takes both days off with the Date chip', async () => {
+    const { router } = await openAudit('/audit?from=2026-11-01&to=2026-11-19&kind=user')
+    await userEvent.click(within(main()).getByRole('button', { name: 'Remove Date Filter' }))
+    await waitFor(() => expect(router.state.location.search).toEqual({ kind: ['user'] }))
   })
 })
 
@@ -606,6 +625,7 @@ describe('Export CSV', () => {
       ['q', 'reeve'],
     ])
     removeDownloadFrames()
+    await openFilters()
     await userEvent.click(within(kinds()).getByRole('checkbox', { name: 'Sign-In' }))
     await userEvent.click(exportButton())
     await waitFor(() => expect(downloadFrames()).toHaveLength(1))

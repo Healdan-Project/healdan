@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { Ref } from 'react'
-import { IconButton, t } from '@healdan/ui'
-import styles from './filters.module.css'
+import { t } from '../strings'
+import { IconButton } from './IconButton'
+import styles from './Filters.module.css'
 
 export interface FiltersButtonProps {
   /** Filters are showing in the right region */
@@ -27,7 +28,7 @@ export function FiltersButton({ open, active, onPress, ref }: FiltersButtonProps
       label={t('filters.button')}
       name={active > 0 ? t('filters.buttonInUse', { n: active }) : undefined}
       aria-pressed={open}
-      badge={active > 0 ? <span className={styles.badge}>{active}</span> : undefined}
+      badge={active > 0 ? <span className={styles.filtersBadge}>{active}</span> : undefined}
       onPress={onPress}
     />
   )

@@ -4,7 +4,7 @@
 import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel } from '@healdan/shell'
-import { Button, formatCount, Table, TextField } from '@healdan/ui'
+import { Button, formatCount, Note, SectionHeading, Table, TextField } from '@healdan/ui'
 import { useFocusWhenGone } from '../focus'
 import { useListWidths } from '../lists/useListColumns'
 import { useRowsHeight } from '../lists/useRowsHeight'
@@ -50,7 +50,7 @@ export function LinkedPeople({ provider }: { provider: Pick<A['SignInProvider'],
 
   function list() {
     if (listing.isError && !kept) return <ErrorPanel error={listing.error} onRetry={listing.refetch} />
-    if (listing.isPending) return <p className={styles.note}>{t('common.loading')}</p>
+    if (listing.isPending) return <Note>{t('common.loading')}</Note>
     if (people.length === 0) return <p className={styles.line}>{t(words === '' ? 'admin.linked.none' : 'admin.linked.noneMatch')}</p>
     return (
       <div ref={boxRef} className={styles.peopleList} style={{ height }}>
@@ -71,9 +71,9 @@ export function LinkedPeople({ provider }: { provider: Pick<A['SignInProvider'],
 
   return (
     <section aria-labelledby={headingId} className={`${styles.section} ${styles.wide}`}>
-      <h2 id={headingId} ref={heading} tabIndex={-1}>
+      <SectionHeading id={headingId} ref={heading}>
         {t('admin.provider.tab.people', { n: provider.linked })}
-      </h2>
+      </SectionHeading>
       <StaleNote failed={listing.isError && kept} onRetry={listing.refetch} />
       <div className={styles.peopleHead}>
         <div role="group" aria-label={t('admin.linked.filters')}>
@@ -82,8 +82,8 @@ export function LinkedPeople({ provider }: { provider: Pick<A['SignInProvider'],
         {provider.linked > 0 && <Button onPress={() => setEveryone(true)}>{t('admin.linked.unlinkAll')}</Button>}
       </div>
       {list()}
-      {listing.loadMore !== undefined && <p className={styles.note}>{t('admin.linked.shown', { shown: formatCount(people.length), total: formatCount(listing.total ?? people.length) })}</p>}
-      <p className={styles.note}>{t('admin.linked.note')}</p>
+      {listing.loadMore !== undefined && <Note>{t('admin.linked.shown', { shown: formatCount(people.length), total: formatCount(listing.total ?? people.length) })}</Note>}
+      <Note>{t('admin.linked.note')}</Note>
       {unlinking !== undefined && (
         <UnlinkDialog
           person={{ id: unlinking.userId, name: unlinking.name }}

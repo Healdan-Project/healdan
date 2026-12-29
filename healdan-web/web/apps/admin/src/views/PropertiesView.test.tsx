@@ -54,7 +54,7 @@ describe('Settings > Properties: the page', () => {
     expect(rowsOf('Classes').map((row) => cellsOf(row).slice(0, 3))).toEqual([
       ['Agreements', '2', '212'],
       ['Correspondence', '3', '488'],
-      ['DocsDefault', '0', '391'],
+      ['Docs Default', '0', '391'],
       ['Email', '0', '0'],
       ['Pleadings', '2', '53'],
       ['Research', '0', '0'],

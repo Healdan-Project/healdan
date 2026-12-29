@@ -23,10 +23,12 @@ describe('focus style', () => {
       './DialogButtons.module.css',
       './Fields.module.css',
       './FilterRow.module.css',
+      './Filters.module.css',
       './GroupChip.module.css',
       './IconButton.module.css',
       './Menu.module.css',
       './NavPane.module.css',
+      './Note.module.css',
       './Notice.module.css',
       './NumberRange.module.css',
       './Overlay.module.css',
@@ -35,6 +37,8 @@ describe('focus style', () => {
       './ProgressBar.module.css',
       './SandboxedHtml.module.css',
       './SearchPicker.module.css',
+      './SectionHeading.module.css',
+      './SettingRow.module.css',
       './Splitter.module.css',
       './StatusDot.module.css',
       './Table.module.css',
@@ -52,15 +56,16 @@ describe('focus style', () => {
     it(`${file} uses the shared focus outline on focus-visible`, () => {
       // A rule that applies only without the focus (`:not([data-focus-visible])`, as a hover's) isn't a focus style
       const rules = [...css.matchAll(/([^{}]*\[data-focus-visible\][^{}]*)\{([^}]*)\}/g)].filter(([, selector]) => selector!.replace(/:not\(\[data-focus-visible\]\)/g, '').includes('[data-focus-visible]'))
-      // The left pane's entries and the crumbs are the apps' router links, and a table's box a plain element, not React
-      // Aria's parts, so they take :focus-visible
-      if (['./NavPane.module.css', './Breadcrumbs.module.css', './PlainTable.module.css'].includes(file)) rules.push(...css.matchAll(/([^{}]*:focus-visible[^{}]*)\{([^}]*)\}/g))
+      // The left pane's entries and the crumbs are the apps' router links, and a table's box, a heading and a setting's
+      // switch plain elements, not React Aria's parts, so they take :focus-visible
+      if (['./NavPane.module.css', './Breadcrumbs.module.css', './PlainTable.module.css', './SectionHeading.module.css', './SettingRow.module.css'].includes(file)) rules.push(...css.matchAll(/([^{}]*:focus-visible[^{}]*)\{([^}]*)\}/g))
       // ButtonGroup, IconButton and Tooltip size and join Buttons, which draw their own focus, as CopyButton lays one out
-      const unfocused = ['Dialog', 'Overlay', 'Tray', 'VisuallyHidden', 'ProgressBar', 'StatusDot', 'GroupChip', 'ButtonGroup', 'IconButton', 'Tooltip', 'CopyButton', 'SandboxedHtml', 'PageHead', 'DialogButtons', 'Notice', 'NumberRange', 'DayRange'].map((name) => `./${name}.module.css`)
+      const unfocused = ['Dialog', 'Overlay', 'Tray', 'VisuallyHidden', 'ProgressBar', 'StatusDot', 'GroupChip', 'ButtonGroup', 'IconButton', 'Tooltip', 'CopyButton', 'SandboxedHtml', 'PageHead', 'DialogButtons', 'Notice', 'NumberRange', 'DayRange', 'Filters', 'Note'].map((name) => `./${name}.module.css`)
       if (unfocused.includes(file)) {
         // The dialog and the tray hold focusable parts, not focus of their own; hidden text, a progress bar, a status and a
         // group's chip are never focused, a frame's own page takes the focus, not the frame, and a page's heading takes the
-        // style of the page that moves the focus to it; a number range holds text fields and a day range date pickers, which draw their own
+        // style of the page that moves the focus to it; a number range holds text fields and a day range date pickers, which draw
+        // their own, as the buttons of the filters' pane and chips do
         expect(rules).toHaveLength(0)
         return
       }

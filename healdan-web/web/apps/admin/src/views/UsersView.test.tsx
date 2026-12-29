@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { formatDateTime } from '@healdan/ui'
@@ -10,6 +10,7 @@ import { expectNoAxeViolations } from '../test/axe'
 import { adminRow, feeEarners, groupList, helenRow, peopleRoutes, problem, publisherGroup, userList, userRow, userRows, type Routes } from '../test/fakeApi'
 import { bringObservedIntoView } from '../test/intersection'
 import { renderApp } from '../test/renderApp'
+import { chips, clearAll, filtersPane, funnel, openFilters } from '../test/filters'
 
 const table = () => screen.getByRole('grid', { name: 'Users' })
 const rows = () => within(table()).getAllByRole('row').slice(1)
@@ -18,6 +19,7 @@ const cells = (name: string) => {
   const row = rows().find((one) => within(one).getAllByRole('rowheader')[0]?.textContent?.startsWith(name))
   return within(row!).getAllByRole('gridcell').map((cell) => cell.textContent)
 }
+const status = (name: string) => within(within(filtersPane()).getByRole('radiogroup', { name: 'Status' })).getByRole('radio', { name }) as HTMLInputElement
 const pause = () => act(() => new Promise((resolve) => setTimeout(resolve, TYPING_DELAY_MS + 100)))
 const queries = (api: { callsTo: (pattern: string) => { query?: Record<string, unknown> }[] }) => api.callsTo('GET /v1/admin/users').map((call) => call.query)
 
@@ -71,14 +73,15 @@ describe('The Users list', () => {
     await waitFor(() => expect(queries(api).at(-1)).toEqual({ sort: 'email', order: 'asc', offset: 0, limit: 100 }))
   })
 
-  it('filters by the words typed once the typing pauses, by status and by group, and Clear Filters takes them all off', async () => {
+  it('filters by the words typed once the typing pauses, by status and by group, and Clear All takes the filters off', async () => {
     const { api, router } = await openUsers()
     await userEvent.type(screen.getByRole('textbox', { name: 'Name, Username or Email' }), '  example ')
     await pause()
     await waitFor(() => expect(router.state.location.search).toEqual({ q: 'example' }))
     await waitFor(() => expect(queries(api).at(-1)).toEqual({ q: 'example', offset: 0, limit: 100 }))
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), { target: { value: 'disabled' } })
+    await openFilters()
+    await userEvent.click(status('Disabled'))
     await waitFor(() => expect(router.state.location.search).toEqual({ q: 'example', status: 'disabled' }))
     await waitFor(() => expect(names()).toEqual(['Sally Oldham']))
 
@@ -90,23 +93,29 @@ describe('The Users list', () => {
     await waitFor(() => expect(queries(api).at(-1)).toEqual({ q: 'example', status: 'disabled', groupId: feeEarners.id, offset: 0, limit: 100 }))
     await waitFor(() => expect(screen.getByText('Nobody matches these filters.')).toBeTruthy())
 
-    await userEvent.click(screen.getByRole('button', { name: 'Clear Filters' }))
-    await waitFor(() => expect(router.state.location.search).toEqual({}))
-    await waitFor(() => expect(names()).toHaveLength(userRows.length))
-    expect((screen.getByRole('textbox', { name: 'Name, Username or Email' }) as HTMLInputElement).value).toBe('')
+    expect(chips()).toEqual(['Group: Fee Earners', 'Status: Disabled'])
+
+    // The words stay, as they're no filter of the pane's
+    await clearAll()
+    await waitFor(() => expect(router.state.location.search).toEqual({ q: 'example' }))
+    await waitFor(() => expect(names().length).toBeGreaterThan(1))
+    expect(document.activeElement).toBe(funnel())
+    expect(status('All').checked).toBe(true)
   })
 
   it('reads its filters and order from the address, the group by its name as a row names it, and ignores what it can\'t read', async () => {
     const { api } = await openUsers(`/users?group=${feeEarners.id}&status=active&sort=nope&order=sideways&x=1`)
     await waitFor(() => expect(queries(api).at(-1)).toEqual({ groupId: feeEarners.id, status: 'active', offset: 0, limit: 100 }))
     expect(names()).toEqual(['Helen Ashcombe'])
+    await openFilters()
     await waitFor(() => expect((screen.getByRole('combobox', { name: 'Group' }) as HTMLInputElement).value).toBe('Fee Earners'))
-    expect((screen.getByRole('combobox', { name: 'Status' }) as HTMLSelectElement).value).toBe('active')
+    expect(status('Active').checked).toBe(true)
   })
 
   it("filters by LogicalDOC's publisher, whose id is negative, its id kept in the address both ways", async () => {
     const groups = { 'GET /v1/admin/groups': ({ query }: { query?: Record<string, unknown> }) => groupList(query) }
     const { api, router, view } = await openUsers('/users', groups)
+    await openFilters()
     await userEvent.type(screen.getByRole('combobox', { name: 'Group' }), 'pub')
     await userEvent.click(await screen.findByRole('option', { name: 'publisher' }))
     await waitFor(() => expect(router.state.location.search).toEqual({ group: String(publisherGroup.id) }))
@@ -117,7 +126,15 @@ describe('The Users list', () => {
     const again = await openUsers(`/users?group=${publisherGroup.id}`, { ...groups, 'GET /v1/admin/users': ({ query }: { query?: Record<string, unknown> }) => userList(query, [...userRows, userRow({ id: 50, username: 'pubby', name: 'Pat Ubby', groups: [{ id: publisherGroup.id, name: 'publisher' }] })]) })
     await waitFor(() => expect(queries(again.api).at(-1)).toEqual({ groupId: publisherGroup.id, offset: 0, limit: 100 }))
     expect(names()).toEqual(['Pat Ubby'])
+    await openFilters()
     await waitFor(() => expect((screen.getByRole('combobox', { name: 'Group' }) as HTMLInputElement).value).toBe('publisher'))
+  })
+
+  it("names a group the server can't name by its id, so the filter still says what it holds", async () => {
+    await renderApp('/users?group=99', { ...peopleRoutes(), 'GET /v1/admin/users': userList({}, []), 'GET /v1/admin/groups/*': problem(404, 'not-found') })
+    await waitFor(() => expect(chips()).toEqual(['Group: Group 99']))
+    await openFilters()
+    expect((screen.getByRole('combobox', { name: 'Group' }) as HTMLInputElement).value).toBe('Group 99')
   })
 
   it('asks for the next 100 people as the end of the list comes into view', async () => {

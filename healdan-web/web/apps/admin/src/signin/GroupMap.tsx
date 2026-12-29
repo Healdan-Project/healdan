@@ -3,7 +3,7 @@
 
 import { useId, useRef } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { Button, Icon, TextField } from '@healdan/ui'
+import { Button, Icon, Note, SectionHeading, TextField } from '@healdan/ui'
 import { GroupPicker } from '../pickers/GroupPicker'
 import { t } from '../strings'
 import type { MapRow } from './draft'
@@ -31,9 +31,9 @@ export function GroupMap({ provider, rows, onChange }: GroupMapProps) {
   const set = (key: string, change: Partial<MapRow>) => onChange(rows.map((row) => (row.key === key ? { ...row, ...change } : row)))
   return (
     <section aria-labelledby={headingId} className={styles.section}>
-      <h2 id={headingId}>{t('admin.provider.tab.groups', { n: rows.length })}</h2>
+      <SectionHeading id={headingId}>{t('admin.provider.tab.groups', { n: rows.length })}</SectionHeading>
       <p className={styles.line}>{t('admin.groupMap.rules', { provider: providerName(provider.label) })}</p>
-      {rows.length === 0 && <p className={styles.note}>{t('admin.groupMap.none')}</p>}
+      {rows.length === 0 && <Note>{t('admin.groupMap.none')}</Note>}
       {rows.map((row, index) => {
         const n = index + 1
         return (

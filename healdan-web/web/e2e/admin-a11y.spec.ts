@@ -3,7 +3,7 @@
 
 import { expect, test, type BrowserContext, type Locator, type Page, type Request, type Route } from '@playwright/test'
 import { expectNoViolations } from './axe'
-import { ADMIN_PASSWORD, ADMIN_USERNAME, expectListUnder, signIn, tabTo } from './helpers'
+import { ADMIN_PASSWORD, ADMIN_USERNAME, expectListUnder, openFilters, signIn, tabTo } from './helpers'
 
 // An axe pass on Healdan Admin's Dashboard (admin spec 8.1 and 17.1), with its frame's find, Help and person menus, on
 // Phase 2's screens (8.2 to 8.5: Clients, Matters, a matter's Overview and Workspace, and Workspace Templates), on
@@ -439,7 +439,8 @@ for (const scheme of ['light', 'dark'] as const) {
           await check("the Audit Trail with a row's details")
           // The person this theme made, by their username, and matter 1.1, each list drawn after its field, as the forms' are;
           // Esc closes each list, and the typing is taken away, with nothing picked
-          const filters = main().getByRole('group', { name: 'Filters' })
+          const filters = await openFilters(page)
+          await check('the Audit Trail with its Filters pane')
           const person = filters.getByRole('combobox', { name: 'Person' })
           await person.fill(own.username)
           await expect(page.getByRole('option', { name: new RegExp(own.username) })).toBeVisible()
@@ -501,7 +502,7 @@ for (const scheme of ['light', 'dark'] as const) {
           await check("a matter's Activity with a To Date before its From Date")
 
           await entry('Users').click()
-          await main().getByRole('group', { name: 'Filter Users' }).getByRole('textbox', { name: 'Name, Username or Email' }).fill(own.username)
+          await main().getByRole('textbox', { name: 'Name, Username or Email' }).fill(own.username)
           await rows('Users').filter({ has: page.getByRole('gridcell', { name: own.username, exact: true }) }).getByRole('rowheader').click()
           await expect(main().getByRole('heading', { level: 1, name: own.person })).toBeVisible()
           await main().getByRole('tab', { name: 'Activity' }).click()

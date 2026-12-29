@@ -138,6 +138,7 @@ CE's `UrlRewriteFilter` isn't anchored at the start of the path, and `login.jsp`
 ### 7.2 Rules for every screen
 
 - **Anything that can grow long is a search** (owner): matters, clients and people, in forms and in the filters above lists. Short lists, Stores and workspace templates, stay plain menus.
+  - **Changed (owner, 2026-12-29):** the filters of Matters, Users, Errors, the Audit Trail, Checked Out and Signed In are in a pane at the right, as the User app's are, with a funnel, a count and chips. The box for words stays above the list. Store is several ticks, not a menu. Clients, Groups and the Server Log keep what they have above the list.
 - **A list leads to a page** (owner, from Matters: B). A list has its filters and New button. Selecting a row opens that thing's own page, with its actions at the top and tabs below.
 - **Problems are said before the button, not after it.** A form checks what the server would refuse and says how to fix it (§8.3).
 - **Every dangerous action asks first and names what it affects.**

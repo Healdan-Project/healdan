@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useCallback, useRef, useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { idFrom } from '@healdan/shell'
-import { Button, CheckGroup, DatePicker, TextField } from '@healdan/ui'
-import { useFocusWhenGone } from '../focus'
+import { CheckGroup, DatePicker, daysText, FiltersGroup, formatList, TextField, type FilterChip } from '@healdan/ui'
+import { FilterStack } from '../lists/ListFilters'
 import { useChosen } from '../lists/useChosen'
 import { useWords } from '../lists/useWords'
-import { MatterPicker } from '../pickers/MatterPicker'
+import { MatterPicker, matterLabel } from '../pickers/MatterPicker'
 import { useMatterNamed, usePersonNamed } from '../pickers/named'
 import { PersonPicker } from '../pickers/PersonPicker'
 import { t } from '../strings'
@@ -24,12 +24,14 @@ export interface KindsFilterProps {
   /** The kinds ticked; none is every kind */
   value: readonly A['AuditKind'][]
   onChange: (kinds: A['AuditKind'][] | undefined) => void
+  /** One under the other, as the Filters pane has them, not in a row as an Activity tab does */
+  stacked?: boolean
 }
 
-/** The kinds of row kept, as tick boxes in a row: none ticked keeps every kind. The kinds go out in the server's order. */
-export function KindsFilter({ offered, value, onChange }: KindsFilterProps) {
+/** The kinds of row kept, as tick boxes: none ticked keeps every kind. The kinds go out in the server's order. */
+export function KindsFilter({ offered, value, onChange, stacked = false }: KindsFilterProps) {
   return (
-    <div className={styles.kinds}>
+    <div className={stacked ? undefined : styles.kinds}>
       <CheckGroup
         label={t('admin.audit.kinds')}
         choices={offered.map((kind) => ({ value: kind, label: kindLabel(kind) }))}
@@ -74,19 +76,13 @@ function docNumberIn(words: string): number | undefined {
   return number === undefined ? undefined : idFrom(number)
 }
 
-export interface AuditFiltersProps {
-  search: AuditSearch
-  /** A change of filters, which the Audit Trail puts in its address */
-  onChange: (next: Partial<AuditSearch>) => void
-}
-
 /**
- * The Audit Trail's filters (spec 8.8): the kinds; a person and a matter, each a search (P5-R23) showing who or what is
- * chosen, by name, from the address too, and emptied to take it off; the first and the last day; and one box for a doc #,
- * a name or an address, a bare number being a doc # and anything else words, sent once the typing pauses. Clear Filters
- * takes them all off.
+ * The Audit Trail's filters (spec 8.8). One box above the list finds a doc #, a name or an address, a bare number being a
+ * doc # and anything else words, sent once the typing pauses. The Filters pane has the kinds; a person and a matter, each a
+ * search (P5-R23) showing who or what is chosen, by name, from the address too, and emptied to take it off; and the first
+ * and the last day. `chips` are those in use, which `remove` and `clear` take off; what's typed in the box stays.
  */
-export function AuditFilters({ search, onChange }: AuditFiltersProps) {
+export function useAuditFilters(search: AuditSearch, onChange: (next: Partial<AuditSearch>) => void): { find: ReactNode; controls: ReactNode; chips: FilterChip[]; remove: (id: string) => void; clear: () => void } {
   // The person and the matter the address names, by name: as picked here, else as the server names them by id
   const [chosenPerson, choosePerson] = useChosen<A['PersonBrief']>(search.user)
   const [chosenMatter, chooseMatter] = useChosen<A['MatterBrief']>(search.matter)
@@ -103,20 +99,28 @@ export function AuditFilters({ search, onChange }: AuditFiltersProps) {
     setTypedDoc(doc === undefined ? undefined : typed)
     onChange(doc !== undefined ? { doc, q: undefined } : { doc: undefined, q: typed === '' ? undefined : typed })
   })
-  const filtered = Object.values(search).some((value) => value !== undefined)
 
-  // Clear Filters goes once nothing is filtered, so the focus it had goes to the words box
-  const wordsInput = useRef<HTMLInputElement | null>(null)
-  const wordsBox = useCallback((element: HTMLDivElement | null) => {
-    wordsInput.current = element?.querySelector('input') ?? null
-  }, [])
-  useFocusWhenGone(!filtered, wordsInput)
+  const chips: FilterChip[] = []
+  if (search.kind !== undefined) chips.push({ id: 'kind', name: t('admin.audit.kinds'), text: formatList(search.kind.map(kindLabel)) })
+  if (search.user !== undefined) chips.push({ id: 'user', name: t('admin.audit.person'), text: person?.name ?? '…' })
+  if (search.matter !== undefined) chips.push({ id: 'matter', name: t('admin.matterPicker.label'), text: matter === null ? '…' : matterLabel(matter) })
+  const days = daysText(search)
+  if (days !== undefined) chips.push({ id: 'days', name: t('admin.audit.days'), text: days })
 
-  return (
-    <div role="group" aria-label={t('admin.audit.filters')} className={styles.filters}>
-      <KindsFilter offered={auditKinds} value={search.kind ?? []} onChange={(kind) => onChange({ kind })} />
-      <div className={styles.fields}>
-        <div className={styles.filter}>
+  function take(ids: readonly string[]) {
+    if (ids.includes('user')) choosePerson(null)
+    if (ids.includes('matter')) chooseMatter(null)
+    onChange(Object.fromEntries(ids.flatMap((id) => (id === 'days' ? ['from', 'to'] : [id])).map((id) => [id, undefined])))
+  }
+
+  return {
+    find: <TextField label={t('admin.audit.text')} value={words.text} onChange={words.type} />,
+    controls: (
+      <>
+        <FiltersGroup>
+          <KindsFilter stacked offered={auditKinds} value={search.kind ?? []} onChange={(kind) => onChange({ kind })} />
+        </FiltersGroup>
+        <FiltersGroup>
           {/* Over the Users list, so whoever matches is offered, those who have left too, then the deleted people, whose
               rows stay theirs (issue #340, the design's D8) */}
           <PersonPicker
@@ -128,8 +132,8 @@ export function AuditFilters({ search, onChange }: AuditFiltersProps) {
               onChange({ user: next?.id })
             }}
           />
-        </div>
-        <div className={styles.filter}>
+        </FiltersGroup>
+        <FiltersGroup>
           <MatterPicker
             value={matter}
             onChange={(next) => {
@@ -137,24 +141,16 @@ export function AuditFilters({ search, onChange }: AuditFiltersProps) {
               onChange({ matter: next?.id })
             }}
           />
-        </div>
-        <DaysFilter from={search.from} to={search.to} onChange={onChange} />
-        <div ref={wordsBox} className={`${styles.filter} ${styles.words}`}>
-          <TextField label={t('admin.audit.text')} value={words.text} onChange={words.type} />
-        </div>
-        {filtered && (
-          <Button
-            onPress={() => {
-              words.clear()
-              choosePerson(null)
-              chooseMatter(null)
-              onChange({ kind: undefined, user: undefined, matter: undefined, doc: undefined, from: undefined, to: undefined, q: undefined })
-            }}
-          >
-            {t('admin.audit.clear')}
-          </Button>
-        )}
-      </div>
-    </div>
-  )
+        </FiltersGroup>
+        <FiltersGroup>
+          <FilterStack>
+            <DaysFilter from={search.from} to={search.to} onChange={onChange} />
+          </FilterStack>
+        </FiltersGroup>
+      </>
+    ),
+    chips,
+    remove: (id) => take([id]),
+    clear: () => take(['kind', 'user', 'matter', 'days']),
+  }
 }

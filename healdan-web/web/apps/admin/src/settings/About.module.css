@@ -20,11 +20,6 @@
 
 .cardTitle {
   margin: 0 0 var(--hd-space-2);
-  color: var(--hd-section-text);
-  font-size: var(--hd-font-size-small);
-  font-weight: var(--hd-weight-bold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .facts {

@@ -1,0 +1,31 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* No margin of its own, and at no specificity, so the page's class says where it stands */
+:where(.sectionHeading) {
+  margin: 0;
+}
+
+.sectionHeading {
+  font-weight: var(--hd-weight-bold);
+}
+
+.sectionHeading:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+}
+
+.headingSection {
+  font-size: var(--hd-font-size-title);
+}
+
+.headingPanel {
+  font-size: var(--hd-font-size);
+}
+
+.headingGroup {
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}

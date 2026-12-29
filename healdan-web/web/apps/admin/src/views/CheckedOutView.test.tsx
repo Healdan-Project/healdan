@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { formatDateTime } from '@healdan/ui'
 import { expectNoAxeViolations } from '../test/axe'
 import { checkoutList, checkoutRoutes, jamieRow, peopleRoutes, priyaRow, problem, type Routes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
+import { chips, clearAll, funnel, openFilters } from '../test/filters'
 
 const main = () => screen.getByRole('main')
 const pane = () => screen.getByRole('navigation', { name: 'Navigation' })
@@ -80,8 +81,9 @@ describe('Checked Out', () => {
     expect(within(table()).getByRole('columnheader', { name: 'Held By' }).getAttribute('aria-sort')).toBeNull()
   })
 
-  it('filters by a person and a matter, each a search, and by Older Than; Clear Filters takes them off', async () => {
+  it('filters by a person and a matter, each a search, and by Older Than; Clear All takes them off', async () => {
     const { api, router } = await openCheckedOut()
+    await openFilters()
     await userEvent.type(within(main()).getByRole('combobox', { name: 'Person' }), 'pri')
     await userEvent.click(await screen.findByRole('option', { name: /Priya Nair/ }))
     await waitFor(() => expect(router.state.location.search).toEqual({ user: String(priyaRow.id) }))
@@ -93,13 +95,14 @@ describe('Checked Out', () => {
     await waitFor(() => expect(queries(api).at(-1)).toEqual({ user: priyaRow.id, matter: 31, offset: 0, limit: 100 }))
     await waitFor(() => expect(within(main()).getByText('No check-out matches these filters.')).toBeTruthy())
 
-    await userEvent.click(within(main()).getByRole('button', { name: 'Clear Filters' }))
+    expect(chips()).toEqual(['Person: Priya Nair', expect.stringMatching(/^Matter: 1003\.1/)])
+    await clearAll()
     await waitFor(() => expect(router.state.location.search).toEqual({}))
     await waitFor(() => expect(titles()).toHaveLength(4))
 
-    const older = within(main()).getByRole('combobox', { name: 'Older Than' }) as HTMLSelectElement
-    expect(Array.from(older.options, (option) => option.textContent)).toEqual(['Any Age', '7 Days', '30 Days', '90 Days'])
-    fireEvent.change(older, { target: { value: '30' } })
+    const older = within(main()).getByRole('radiogroup', { name: 'Older Than' })
+    expect(within(older).getAllByRole('radio').map((one) => one.closest('label')?.textContent)).toEqual(['Any Age', '7 Days', '30 Days', '90 Days'])
+    await userEvent.click(within(older).getByRole('radio', { name: '30 Days' }))
     await waitFor(() => expect(router.state.location.search).toEqual({ olderThan: '30' }))
     await waitFor(() => expect(queries(api).at(-1)).toEqual({ olderThan: 30, offset: 0, limit: 100 }))
     await waitFor(() => expect(titles()).toEqual(['Heads of Terms.docx']))
@@ -108,8 +111,9 @@ describe('Checked Out', () => {
   it('reads its filters and order from the address, the person by name, and ignores what it can\'t read', async () => {
     const { api } = await openCheckedOut(`/checked-out?user=${jamieRow.id}&olderThan=30&sort=nope&order=up&matter=x`)
     await waitFor(() => expect(queries(api).at(-1)).toEqual({ user: jamieRow.id, olderThan: 30, offset: 0, limit: 100 }))
+    await openFilters()
     await waitFor(() => expect((within(main()).getByRole('combobox', { name: 'Person' }) as HTMLInputElement).value).toBe('Jamie Clarke'))
-    expect((within(main()).getByRole('combobox', { name: 'Older Than' }) as HTMLSelectElement).value).toBe('30')
+    expect((within(main()).getByRole('radio', { name: '30 Days' }) as HTMLInputElement).checked).toBe(true)
   })
 
   it("asks before releasing a row, in the words a person's page uses, and releases it through the public route", async () => {
@@ -218,7 +222,7 @@ describe('Checked Out', () => {
     await waitFor(() => expect(titles()).toEqual(['Heads of Terms.docx', 'Costs Schedule.xlsx', 'Letter to Counterparty.docx']))
   })
 
-  it('gives the focus to the heading once the row released has gone, and to the Person box once Clear Filters has', async () => {
+  it('gives the focus to the heading once the row released has gone, and to the funnel once Clear All has', async () => {
     await openCheckedOut('/checked-out?olderThan=7')
     const heading = within(main()).getByRole('heading', { level: 1, name: 'Checked Out' })
     await userEvent.click(within(rowOf('Heads of Terms.docx')).getByRole('button', { name: 'Release Heads of Terms.docx' }))
@@ -226,8 +230,8 @@ describe('Checked Out', () => {
     await waitFor(() => expect(within(main()).getByText('No check-out matches these filters.')).toBeTruthy())
     await waitFor(() => expect(document.activeElement).toBe(heading))
 
-    await userEvent.click(within(main()).getByRole('button', { name: 'Clear Filters' }))
-    await waitFor(() => expect(document.activeElement).toBe(within(main()).getByRole('combobox', { name: 'Person' })))
+    await clearAll()
+    await waitFor(() => expect(document.activeElement).toBe(funnel()))
   })
 
   it('lets the chosen rows go when the order or a filter changes, as another list comes', async () => {

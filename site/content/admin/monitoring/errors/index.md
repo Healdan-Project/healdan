@@ -44,16 +44,14 @@ The buttons on the right of the title's line set the window: **1 Hour**, **24 Ho
 of the hour the window begins in: so 1 Hour's count covers the current hour and the whole hour before it, and can
 include errors up to two hours old.
 
-The filters above the list all apply together:
+**Message or Logger**, above the list, keeps the faults whose latest message, or the name of the logger it was logged
+through, holds what you type, in any case. It compares the message as the list shows it, with a URL's user name and
+password taken out, as the Server Log's search does, so it never finds a fault by its password. The list follows once
+you pause typing. The funnel beside it opens the rest of the filters (see [Filters](../../the-admin-app/#filters)):
 
-- **Message or Logger** keeps the faults whose latest message, or the name of the logger it was logged through, holds
-  what you type, in any case. It compares the message as the list shows it, with a URL's user name and password taken
-  out, as the Server Log's search does, so it never finds a fault by its password. The list follows once you pause
-  typing.
 - **Area** keeps one area's faults: **Previews**, **Storage**, **Search Index** (reading documents' text included),
   **Email**, **Sign-In**, **Background Jobs**, or **Server** for anything else. **Every Area** keeps them all.
 - **Unresolved Only** keeps the faults nobody has marked resolved since they last happened.
-- **Clear Filters**, there while a filter is set, takes them all off.
 
 With no faults in the window, the list says so, as in "No errors in the last 24 hours.", and with none that the
 filters keep, "No errors match these filters."

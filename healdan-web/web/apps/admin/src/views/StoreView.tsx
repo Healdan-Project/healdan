@@ -209,7 +209,7 @@ const ROWS_SHOWN = 12
 /** The Store's matters, through the Matters list's own route, sorted by any column but Store, the order in the address */
 function StoreMatters({ store, search }: { store: A['StoreInfo']; search: StoreSearch }) {
   const navigate = useNavigate({ from: routes.store })
-  const listing = useMatterList({ storeId: store.id, sort: search.sort, order: search.order })
+  const listing = useMatterList({ storeId: [store.id], sort: search.sort, order: search.order })
   // Built when the list first draws, so the firm's own word for a matter heads its column, and kept
   const columns = useMemo(() => matterColumns(['store']), [])
   const widths = useListWidths('storeMatters', columns)

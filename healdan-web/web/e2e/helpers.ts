@@ -268,3 +268,14 @@ export async function downloadBy(page: Page, start: () => Promise<unknown>, expe
     page.off('response', note)
   }
 }
+
+/** Opens the Filters pane beside an Admin app's list, by its funnel, unless it's open already, as it stays from list to list */
+export async function openFilters(page: Page): Promise<Locator> {
+  const main = page.getByRole('main')
+  const funnel = main.getByRole('button', { name: /^Filters( \d+ in Use)?$/ })
+  await expect(funnel).toBeVisible()
+  if ((await funnel.getAttribute('aria-pressed')) !== 'true') await funnel.click()
+  const filters = main.getByRole('region', { name: 'Filters', exact: true })
+  await expect(filters).toBeVisible()
+  return filters
+}

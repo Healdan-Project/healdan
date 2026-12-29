@@ -4,8 +4,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
-import { appliesTo, ErrorPanel, fieldErrors, useApi } from '@healdan/shell'
-import { Button, DatePicker, formatDay, SelectField, TextField, toast } from '@healdan/ui'
+import { appliesTo, ErrorPanel, fieldErrors, isNumber, numberOk, personOf, propertyValue, useApi } from '@healdan/shell'
+import { Button, DatePicker, formatDay, Note, SectionHeading, SelectField, TextField, toast } from '@healdan/ui'
 import { PersonPicker } from '../pickers/PersonPicker'
 import { t } from '../strings'
 import { useRefusalFor } from '../strings/refusals'
@@ -27,16 +27,10 @@ export interface PropertiesPanelProps {
 /** The property a Subclass's options belong to by their `class` */
 const CLASS = 'docclass'
 
-const isNumber = (property: Property) => property.type === 'integer' || property.type === 'decimal'
 /** A folder or a document, which the field holds as its id, a whole number */
 const isId = (property: Property) => property.type === 'folder' || property.type === 'document'
 /** Typed as a number: a number, or a folder's or a document's id */
 const isNumeric = (property: Property) => isNumber(property) || isId(property)
-
-/** A person a `user` property names */
-function personOf(value: Property['value']): A['PropertyUser'] | null {
-  return value !== null && typeof value === 'object' && 'id' in value ? value : null
-}
 
 /** What the form holds for the folder's own value, as text: empty while it sets none and inherits */
 function draftOf(property: Property): string {
@@ -54,11 +48,7 @@ function draftOf(property: Property): string {
  */
 function valueOf(property: Property, draft: string, initial: string): A['FolderPropertyValue'] {
   if (draft === initial) return property.source === 'local' ? property.value : null
-  if (draft.trim() === '') return null
-  if (property.type === 'boolean') return draft === 'true'
-  if (property.type === 'user') return { id: Number(draft) }
-  if (isNumeric(property)) return Number(draft)
-  return property.type === 'date' ? `${draft}T00:00:00Z` : draft
+  return isId(property) && draft.trim() !== '' ? Number(draft) : propertyValue(property, draft)
 }
 
 /** A value as words: an option's label, Yes or No, a person's name, a day */
@@ -72,10 +62,7 @@ function textOf(property: Property, value: Property['value']): string {
 }
 
 /** Whether what was typed into a number field is a number of its kind: a whole number for an integer or an id */
-function numberOk(property: Property, draft: string): boolean {
-  const number = Number(draft)
-  return Number.isFinite(number) && (property.type === 'decimal' || Number.isInteger(number))
-}
+const typedOk = (property: Property, draft: string) => numberOk(isId(property) ? { type: 'integer' } : property, draft)
 
 /**
  * The values a folder sets for what's filed below it (spec 8.4): each property that passes down from folders, such as
@@ -89,16 +76,16 @@ export function PropertiesPanel({ node, root, kind }: PropertiesPanelProps) {
   const asked = useFolderProperties(node.id)
   return (
     <section aria-labelledby={headingId} className={styles.section}>
-      <h3 id={headingId} className={styles.sectionTitle}>
+      <SectionHeading level={3} look="panel" id={headingId} className={styles.sectionTitle}>
         {t('admin.properties.title')}
-      </h3>
-      {kind === 'template' && <p className={styles.note}>{t('admin.properties.template')}</p>}
+      </SectionHeading>
+      {kind === 'template' && <Note>{t('admin.properties.template')}</Note>}
       {asked.isError ? (
         <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} />
       ) : asked.data === undefined ? (
-        <p className={styles.note}>{t('common.loading')}</p>
+        <Note>{t('common.loading')}</Note>
       ) : asked.data.properties.length === 0 ? (
-        <p className={styles.note}>{t('admin.properties.none')}</p>
+        <Note>{t('admin.properties.none')}</Note>
       ) : (
         <ValuesForm values={asked.data} node={node} root={root} kind={kind} />
       )}
@@ -137,10 +124,10 @@ function ValuesForm({ values, node, root, kind }: { values: A['FolderProperties'
   const fields = fieldErrors(failure)
   const errorOf = (property: Property): string | undefined => {
     const text = shown[property.name] ?? ''
-    if (isNumeric(property) && text.trim() !== '' && !numberOk(property, text)) return t('fields.type')
+    if (isNumeric(property) && text.trim() !== '' && !typedOk(property, text)) return t('fields.type')
     return fields.get(property.name) ?? fields.get(`values.${property.name}`)
   }
-  const invalid = applying.some((property) => isNumeric(property) && (shown[property.name] ?? '').trim() !== '' && !numberOk(property, shown[property.name]!))
+  const invalid = applying.some((property) => isNumeric(property) && (shown[property.name] ?? '').trim() !== '' && !typedOk(property, shown[property.name]!))
   const refusal = failure !== undefined && !applying.some((property) => fields.has(property.name) || fields.has(`values.${property.name}`)) ? refusalFor(failure) : undefined
 
   function set(name: string, value: string) {
@@ -242,7 +229,7 @@ function ValuesForm({ values, node, root, kind }: { values: A['FolderProperties'
           return (
             <div key={property.name} className={styles.field}>
               {field(property)}
-              {source && <p className={styles.note}>{source}</p>}
+              {source && <Note>{source}</Note>}
             </div>
           )
         })}

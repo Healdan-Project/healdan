@@ -107,6 +107,8 @@ export const adminEnUS = {
 
   // The pickers: a client is offered and shown by its number and name
   'admin.client.field': 'Client',
+  // A client a filter's address names by an id the server can't name, as for one that has gone
+  'admin.client.byId': 'Client {id}',
   'admin.client.label': '{number} – {name}',
   // Beside the name of someone who has left (a disabled account), in a picker that offers them
   'admin.person.disabled': '{username} · Disabled',
@@ -169,12 +171,11 @@ export const adminEnUS = {
 
   // The Matters list (spec 8.3): its filters, its columns and what it says when it has no rows
   'admin.matters.title': '{matters}',
-  'admin.matters.filters': 'Filter {matters}',
   'admin.matters.text': 'Number or Name',
   'admin.matters.store': 'Store',
-  'admin.matters.allStores': 'All Stores',
+  // As admin.client.byId, for a Store
+  'admin.matters.storeById': 'Store {id}',
   'admin.matters.owner': 'Owner',
-  'admin.matters.clear': 'Clear Filters',
   'admin.matters.column.number': '{matter}',
   'admin.matters.column.name': 'Name',
   'admin.matters.column.client': 'Client',
@@ -825,12 +826,12 @@ export const adminEnUS = {
   'admin.nav.users': 'Users',
   'admin.users.title': 'Users',
   'admin.users.new': 'New User',
-  'admin.users.filters': 'Filter Users',
   'admin.users.text': 'Name, Username or Email',
   'admin.users.group': 'Group',
+  // As admin.client.byId, for a group
+  'admin.users.groupById': 'Group {id}',
   'admin.users.status': 'Status',
   'admin.users.allStatuses': 'All',
-  'admin.users.clear': 'Clear Filters',
   'admin.users.column.name': 'Name',
   'admin.users.column.username': 'Username',
   'admin.users.column.groups': 'Groups',
@@ -1193,7 +1194,6 @@ export const adminEnUS = {
   'admin.errors.window.24h': '24 Hours',
   'admin.errors.window.7d': '7 Days',
   'admin.errors.window.30d': '30 Days',
-  'admin.errors.filters': 'Error Filters',
   'admin.errors.text': 'Message or Logger',
   'admin.errors.area': 'Area',
   'admin.errors.allAreas': 'Every Area',
@@ -1205,7 +1205,6 @@ export const adminEnUS = {
   'admin.errors.area.backgroundJobs': 'Background Jobs',
   'admin.errors.area.server': 'Server',
   'admin.errors.unresolved': 'Unresolved Only',
-  'admin.errors.clear': 'Clear Filters',
   'admin.errors.column.message': 'What Happened',
   'admin.errors.column.area': 'Area',
   'admin.errors.column.times': 'Times',
@@ -1338,7 +1337,6 @@ export const adminEnUS = {
   // Monitoring: the Audit Trail and Activity
   'admin.audit.refresh': 'Refresh',
   'admin.audit.export': 'Export CSV',
-  'admin.audit.filters': 'Filters',
   // The kinds of row, as a filter and in the Kind column
   'admin.audit.kinds': 'Kind',
   'admin.audit.kind.sign-in': 'Sign-In',
@@ -1347,12 +1345,13 @@ export const adminEnUS = {
   'admin.audit.kind.user': 'User',
   'admin.audit.kind.administration': 'Administration',
   'admin.audit.person': 'Person',
+  // The chip of From Date and To Date
+  'admin.audit.days': 'Date',
   'admin.audit.from': 'From Date',
   'admin.audit.to': 'To Date',
   'admin.audit.toBeforeFrom': 'The To Date is before the From Date, so no row can match.',
   // One box: a bare number is a doc #, anything else words
   'admin.audit.text': 'Doc #, Name or Address',
-  'admin.audit.clear': 'Clear Filters',
   // The person or the matter an address names by an id the server can't name, as for one that has gone
   'admin.audit.personById': 'Person {id}',
   'admin.audit.matterById': '{matter} {id}',
@@ -2083,6 +2082,18 @@ export const adminEnUS = {
   'admin.settings.properties.columns.hint': 'The columns a folder of this Class starts with. Each person can still change their own.',
   'admin.settings.properties.columns.useStandard': 'Use Standard',
   'admin.settings.properties.columns.preview': 'Preview',
+  'admin.settings.properties.columns.previewHint': 'How a folder of this Class starts out, with a made-up document in it.',
+  // The made-up document
+  'admin.settings.properties.columns.sample.title': 'Charter Agreement.docx',
+  'admin.settings.properties.columns.sample.emailTitle': 'Charter terms for review.eml',
+  'admin.settings.properties.columns.sample.person': 'Dana Whitlock',
+  'admin.settings.properties.columns.sample.typist': 'Sam Okafor',
+  'admin.settings.properties.columns.sample.matter': '1001.1 – Charter Dispute',
+  'admin.settings.properties.columns.sample.client': 'Saltmarsh Shipping',
+  'admin.settings.properties.columns.sample.location': 'Documents',
+  'admin.settings.properties.columns.sample.from': 'Rowan Ellery',
+  'admin.settings.properties.columns.sample.to': 'Dana Whitlock',
+  'admin.settings.properties.columns.sample.text': 'Sample text',
   'admin.settings.properties.columns.propertiesOf': 'Properties of {class}',
   // A change refused, or failed, once another Class was chosen or the tab left
   'admin.settings.properties.columns.failed': "The list columns of {name} couldn't be saved. {reason}",
@@ -2262,12 +2273,10 @@ export const adminEnUS = {
   // Monitoring: Checked Out (Stage 2 spec 7.10): everyone's check-outs, each released as a person's page releases one
   'admin.nav.checkedOut': 'Checked Out',
   'admin.checkedOut.title': 'Checked Out',
-  'admin.checkedOut.filters': 'Filters',
   'admin.checkedOut.person': 'Person',
   'admin.checkedOut.olderThan': 'Older Than',
   'admin.checkedOut.anyAge': 'Any Age',
   'admin.checkedOut.days': '{n} Days',
-  'admin.checkedOut.clear': 'Clear Filters',
   'admin.checkedOut.releaseChosen': 'Release Chosen…',
   'admin.checkedOut.column.docNumber': 'Doc #',
   'admin.checkedOut.column.title': 'Title',
@@ -2298,13 +2307,11 @@ export const adminEnUS = {
   // Monitoring: Signed In (Stage 2 spec 7.11): the sessions open now, each signed out on its own
   'admin.nav.signedIn': 'Signed In',
   'admin.signedIn.title': 'Signed In',
-  'admin.signedIn.filters': 'Filters',
   'admin.signedIn.person': 'Person',
   'admin.signedIn.through': 'Through',
   'admin.signedIn.throughAny': 'Browser or Device',
   'admin.signedIn.throughBrowser': 'The Browser',
   'admin.signedIn.throughDevice': 'A Device',
-  'admin.signedIn.clear': 'Clear Filters',
   'admin.signedIn.column.person': 'Person',
   'admin.signedIn.column.through': 'Through',
   'admin.signedIn.column.signedIn': 'Signed In',

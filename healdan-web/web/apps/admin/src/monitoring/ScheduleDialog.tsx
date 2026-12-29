@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, Dialog, DialogButtons, formatCount, RadioChoices, SelectField, TextField, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, formatCount, Note, RadioChoices, SelectField, TextField, toast } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { t } from '../strings'
 import { useRefusalFor } from '../strings/refusals'
@@ -178,7 +178,7 @@ export function ScheduleDialog({ job, onClose }: ScheduleDialogProps) {
                 }}
               />
             )}
-            <p className={formStyles.note}>{t('admin.schedule.keeps')}</p>
+            <Note>{t('admin.schedule.keeps')}</Note>
           </fieldset>
           <Refusal>{refusal}</Refusal>
           <DialogButtons>

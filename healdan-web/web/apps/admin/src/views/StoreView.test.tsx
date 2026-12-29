@@ -38,7 +38,7 @@ const GB = 1024 ** 3
 /** The matters the server lists for a storeId */
 const MATTERS: Routes = {
   'GET /v1/admin/matters': ({ query }: { query?: Record<string, unknown> }) =>
-    matterList(query?.storeId === undefined ? matterRows : matterRows.filter((one) => one.store.id === query.storeId)),
+    matterList(query?.storeId === undefined ? matterRows : matterRows.filter((one) => (query.storeId as number[]).includes(one.store.id))),
 }
 
 /** Client Work's page (Store 4), once its title has come */
@@ -89,7 +89,7 @@ describe("A Store's page", () => {
     await within(table).findByRole('row', { name: /1001\.1/ })
     const listed = within(table).getAllByRole('row').slice(1)
     expect(listed.map((row) => cellsOf(row)[0])).toEqual(['1001.1', '1001.2', '1002.1', '1002.2', '1003.1', '1003.2'])
-    expect(api.callsTo('GET /v1/admin/matters').map((call) => call.query)).toEqual([{ storeId: 4, offset: 0, limit: 100 }])
+    expect(api.callsTo('GET /v1/admin/matters').map((call) => call.query)).toEqual([{ storeId: [4], offset: 0, limit: 100 }])
     expect(within(main()).getByText('6 Matters')).toBeTruthy()
     await expectNoAxeViolations(view.container)
   })
@@ -99,7 +99,7 @@ describe("A Store's page", () => {
     const table = await within(main()).findByRole('grid', { name: 'Matters in Client Work' })
     await within(table).findByRole('row', { name: /1001\.1/ })
     await userEvent.click(within(table).getByRole('columnheader', { name: 'Documents' }))
-    await waitFor(() => expect(lastQuery(api)).toEqual({ storeId: 4, sort: 'documents', order: 'asc', offset: 0, limit: 100 }))
+    await waitFor(() => expect(lastQuery(api)).toEqual({ storeId: [4], sort: 'documents', order: 'asc', offset: 0, limit: 100 }))
     expect(router.state.location.search).toEqual({ sort: 'documents', order: 'asc' })
     await userEvent.click(within(table).getByRole('rowheader', { name: '1001.1' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/matters/11'))

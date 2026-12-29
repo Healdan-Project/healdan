@@ -3,7 +3,7 @@
 
 import { Link } from '@tanstack/react-router'
 import type { adminComponents } from '@healdan/api'
-import { Button, StatusDot, type TableColumn, type TableRow } from '@healdan/ui'
+import { Button, Note, StatusDot, Tag, type TableColumn, type TableRow } from '@healdan/ui'
 import { routes } from '../addresses'
 import { t } from '../strings'
 import { isMemberSort } from './groupQueries'
@@ -47,7 +47,7 @@ export function memberColumns(changes: boolean, onRemove: (member: A['GroupMembe
           {member.readOnly && (
             <>
               {' '}
-              <span className={styles.tag}>{t('admin.users.readOnly')}</span>
+              <Tag>{t('admin.users.readOnly')}</Tag>
             </>
           )}
         </span>
@@ -70,9 +70,9 @@ export function memberColumns(changes: boolean, onRemove: (member: A['GroupMembe
       cell: ({ member, lock }) =>
         lock !== undefined ? (
           // The whole sentence is its name for a screen reader, and shows when pointed at, should the column cut it short
-          <span className={`${styles.cellText} ${styles.note}`} title={lock}>
+          <Note as="span" className={styles.cellText} title={lock}>
             {lock}
-          </span>
+          </Note>
         ) : (
           <Button aria-label={t('admin.groupMembers.removeName', { name: member.name })} onPress={() => onRemove(member)}>
             {t('admin.groupMembers.remove')}

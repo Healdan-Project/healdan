@@ -109,11 +109,8 @@
 
 .sectionTitle {
   margin: 0 auto 0 0;
-  font-size: var(--hd-font-size);
-  font-weight: var(--hd-weight-bold);
 }
 
-.note,
 .followed {
   margin: 0;
   color: var(--hd-text-secondary);

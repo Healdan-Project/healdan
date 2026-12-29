@@ -6,7 +6,7 @@ import { Link } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, formatCount, Icon, PlainTable, TableBox, toast, VisuallyHidden } from '@healdan/ui'
+import { Button, formatCount, Icon, PlainTable, SectionHeading, TableBox, Tag, toast, VisuallyHidden } from '@healdan/ui'
 import { routes } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
 import { Refusal } from '../forms/Refusal'
@@ -68,9 +68,9 @@ export function ClassLists({ page }: { page: A['PropertiesPage'] }) {
     <div className={styles.columns}>
       <section className={styles.column} aria-labelledby={classesId}>
         <div className={styles.head}>
-          <h2 id={classesId} className={styles.heading}>
+          <SectionHeading id={classesId} className={styles.heading}>
             {t('admin.settings.properties.classes.title')}
-          </h2>
+          </SectionHeading>
           <Button onPress={() => setOpen({ kind: 'addClass' })}>
             <Icon name="plus" size={14} /> {t('admin.settings.properties.classes.add')}
           </Button>
@@ -108,7 +108,12 @@ export function ClassLists({ page }: { page: A['PropertiesPage'] }) {
                       >
                         {one.name}
                       </button>
-                      {one.isDefault && <span className={styles.tag}>{t('admin.settings.properties.default')}</span>}
+                      {one.isDefault && (
+                        <>
+                          {' '}
+                          <Tag>{t('admin.settings.properties.default')}</Tag>
+                        </>
+                      )}
                     </td>
                     <td className={styles.number}>{formatCount(one.subclasses.length)}</td>
                     <td className={styles.number}>{formatCount(one.documents)}</td>
@@ -134,9 +139,9 @@ export function ClassLists({ page }: { page: A['PropertiesPage'] }) {
       {current !== undefined && (
         <section className={styles.column} aria-labelledby={subclassesId}>
           <div className={styles.head}>
-            <h2 id={subclassesId} className={styles.heading}>
+            <SectionHeading id={subclassesId} className={styles.heading}>
               {t('admin.settings.properties.subclasses.title', { name: current.name })}
-            </h2>
+            </SectionHeading>
             <Button onPress={() => setOpen({ kind: 'renameClass', target: current })}>{t('admin.settings.properties.renameClass')}</Button>
             <Button onPress={() => setOpen({ kind: 'addSubclass', docClass: current.name })}>
               <Icon name="plus" size={14} /> {t('admin.settings.properties.subclasses.add')}

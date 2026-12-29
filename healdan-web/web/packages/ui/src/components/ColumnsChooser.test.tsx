@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
 import { ColumnsChooser } from './ColumnsChooser'
+import css from './ColumnsPanel.module.css?raw'
 
 const offered = [
   { id: 'title', name: 'Title' },
@@ -135,6 +136,32 @@ describe('ColumnsChooser', () => {
     rerender(chooser(['title', 'version', 'p.amount']))
     expect(within(row()).getByText('Invoice, Credit Note')).toBeTruthy()
     expect(screen.getByRole('checkbox', { name: 'Amount', description: 'Invoice, Credit Note 3 of 3' })).toBeTruthy()
+  })
+
+  // The same tick boxes with other faces, so everything the keys and a screen reader do in the panel holds on a page
+  it('on a page names its lists Shown, in This Order and Available, and draws what each tick box does', async () => {
+    const calls = { onShow: vi.fn(), onHide: vi.fn(), onMove: vi.fn() }
+    const { container } = render(<ColumnsChooser layout="page" offered={offered} shown={['title', 'docNumber', 'version']} {...calls} />)
+    const names = (group: string) => within(screen.getByRole('group', { name: group })).getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))
+    expect(names('Shown, in This Order')).toEqual(['Title', 'Doc #', 'Version'])
+    expect(names('Available')).toEqual(['Author'])
+    expect(screen.queryByRole('group', { name: 'Shown' })).toBeNull()
+    // Title can't be hidden, so its lock has no tooltip that says it can
+    const titles = [...container.querySelectorAll('[data-column] label span[title]')].map((face) => face.getAttribute('title')).filter(Boolean)
+    expect(titles).toEqual(['Hide Doc #', 'Hide Version', 'Show Author'])
+    await userEvent.click(screen.getByTitle('Hide Version'))
+    expect(calls.onHide).toHaveBeenCalledWith('version')
+    await userEvent.click(screen.getByTitle('Show Author'))
+    expect(calls.onShow).toHaveBeenCalledWith('author')
+    act(() => screen.getByRole('checkbox', { name: 'Doc #' }).focus())
+    await userEvent.click(screen.getByRole('button', { name: 'Move Down' }))
+    expect(calls.onMove).toHaveBeenCalledWith('docNumber', 2)
+    await expectNoAxeViolations(container)
+  })
+
+  it('on a page has no box of its own to scroll, and shows every grip', () => {
+    expect(css).toMatch(/\.page \.columns \{[^}]*max-height: none;[^}]*overflow: visible;/)
+    expect(css).toMatch(/\.page \.row\[draggable='true'\] \.grip \{\s*visibility: visible;/)
   })
 
   it('draws no title, For line or Reset of its own', () => {

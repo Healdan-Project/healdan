@@ -51,12 +51,6 @@
   margin-bottom: var(--hd-space-6);
 }
 
-.section h2 {
-  margin: 0;
-  font-size: var(--hd-font-size-title);
-  font-weight: var(--hd-weight-bold);
-}
-
 .line {
   margin: 0;
 }
@@ -64,12 +58,6 @@
 .muted {
   margin: 0;
   color: var(--hd-text-secondary);
-}
-
-.note {
-  margin: 0;
-  color: var(--hd-text-secondary);
-  font-size: var(--hd-font-size-small);
 }
 
 /* A row of buttons in a section, at its start */

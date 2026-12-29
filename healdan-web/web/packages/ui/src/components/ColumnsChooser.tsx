@@ -26,6 +26,12 @@ export interface ColumnsChooserProps {
   onHide: (id: string) => void
   /** Moves a shown column to the index it ends at among the shown ones, never 0 (Title's) */
   onMove: (id: string, to: number) => void
+  /**
+   * `panel` (the default): one list above the other in a box that scrolls, as a list's Columns pop-up has room for.
+   * `page`: side by side at their full height, for a page, which scrolls as a whole; Shown says it's in order, and a
+   * column's tick box is drawn as what pressing it does, a × at a shown one's end and a + before one that isn't.
+   */
+  layout?: 'panel' | 'page'
 }
 
 // The keys that move through the columns, and where each goes from the column at `from` of `count`
@@ -94,10 +100,12 @@ function focusOn(element: HTMLElement | undefined | null) {
  *
  * The columns are two groups of tick boxes, one stop for Tab across both: the column last focused, Title at first.
  * The arrow keys, Home and End move through both groups, and Space ticks. A tick box rather than a list box's options, as
- * ticking is what a person is asked to do, and Title's stays focusable, read-only, saying it is Always Shown.
+ * ticking is what a person is asked to do, and Title's stays focusable, read-only, saying it is Always Shown. In the
+ * page's layout they are the same tick boxes with other faces, so the keys and a screen reader find the two layouts alike.
  */
-export function ColumnsChooser({ offered, shown, onShow, onHide, onMove }: ColumnsChooserProps) {
+export function ColumnsChooser({ offered, shown, onShow, onHide, onMove, layout = 'panel' }: ColumnsChooserProps) {
   const ids = useId()
+  const page = layout === 'page'
   const names = new Map(offered.map((column) => [column.id, column.name]))
   const nameOf = (id: string) => names.get(id) ?? id
   const notes = new Map(offered.map((column) => [column.id, column.note]))
@@ -142,8 +150,8 @@ export function ColumnsChooser({ offered, shown, onShow, onHide, onMove }: Colum
       // The list scrolls with it: what still has the focus isn't scrolled to, and React puts the scroll back as it was
       box?.closest('[data-column]')?.scrollIntoView?.({ block: 'nearest' })
     }
-    const page = panel.current?.ownerDocument
-    if (holding.current !== undefined && page?.activeElement === page?.body) focusOn(checkboxOf(panel.current, holding.current))
+    const doc = panel.current?.ownerDocument
+    if (holding.current !== undefined && doc?.activeElement === doc?.body) focusOn(checkboxOf(panel.current, holding.current))
   })
 
   // Once the focus has moved on to another column or out of the list, nothing waits to take it
@@ -316,7 +324,7 @@ export function ColumnsChooser({ offered, shown, onShow, onHide, onMove }: Colum
   return (
     <div
       ref={panel}
-      className={styles.chooser}
+      className={page ? `${styles.chooser} ${styles.page}` : styles.chooser}
       onFocus={onFocus}
       onBlur={onBlur}
       onClickCapture={onClickCapture}
@@ -336,7 +344,7 @@ export function ColumnsChooser({ offered, shown, onShow, onHide, onMove }: Colum
             if (gone !== undefined) hide(gone)
           }}
         >
-          <Label className={styles.legend}>{t('columns.shown')}</Label>
+          <Label className={styles.legend}>{t(page ? 'columns.shownInOrder' : 'columns.shown')}</Label>
           <div className={styles.rows} {...drops}>
             {listed.map((id, index) => {
               const always = id === title
@@ -348,8 +356,8 @@ export function ColumnsChooser({ offered, shown, onShow, onHide, onMove }: Colum
                     {!always && <Icon name="gripVertical" size={14} />}
                   </span>
                   <Checkbox value={id} aria-label={nameOf(id)} aria-describedby={notes.get(id) === undefined ? `${ids}-${id}` : `${noteId(id)} ${ids}-${id}`} isReadOnly={always} excludeFromTabOrder={id !== stop} onFocus={() => setCurrent(id)} className={styles.tick}>
-                    <span className={styles.box} aria-hidden>
-                      <Icon name="check" size={12} />
+                    <span className={styles.box} title={page && !always ? t('columns.hide', { column: nameOf(id) }) : undefined} aria-hidden>
+                      <Icon name={!page ? 'check' : always ? 'lock' : 'close'} size={page ? 14 : 12} />
                     </span>
                   </Checkbox>
                   <ColumnName name={nameOf(id)} note={notes.get(id)} noteId={noteId(id)} />
@@ -387,7 +395,7 @@ export function ColumnsChooser({ offered, shown, onShow, onHide, onMove }: Colum
               if (added !== undefined) show(added)
             }}
           >
-            <Label className={styles.legend}>{t('columns.more')}</Label>
+            <Label className={styles.legend}>{t(page ? 'columns.available' : 'columns.more')}</Label>
             {runsOf(more).map(({ group, columns }) => {
               const heading = group === undefined ? undefined : `${ids}-group-${columns[0]!.id}`
               return (
@@ -402,8 +410,8 @@ export function ColumnsChooser({ offered, shown, onShow, onHide, onMove }: Colum
                     <div key={column.id} className={styles.row} data-column={column.id} onClick={(event) => onRowClick(event, column.id)}>
                       <span className={styles.grip} aria-hidden />
                       <Checkbox value={column.id} aria-label={column.name} aria-describedby={column.note === undefined ? undefined : noteId(column.id)} excludeFromTabOrder={column.id !== stop} onFocus={() => setCurrent(column.id)} className={styles.tick}>
-                        <span className={styles.box} aria-hidden>
-                          <Icon name="check" size={12} />
+                        <span className={styles.box} title={page ? t('columns.show', { column: column.name }) : undefined} aria-hidden>
+                          <Icon name={page ? 'plus' : 'check'} size={page ? 14 : 12} />
                         </span>
                       </Checkbox>
                       <ColumnName name={column.name} note={column.note} noteId={noteId(column.id)} />

@@ -42,9 +42,6 @@
 
 .containsTitle {
   margin: 0 0 var(--hd-space-3);
-  color: var(--hd-text-secondary);
-  font-size: var(--hd-font-size-small);
-  font-weight: var(--hd-weight-bold);
 }
 
 .tree {

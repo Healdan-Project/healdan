@@ -31,10 +31,12 @@ person's page (see [Devices](../../users-and-groups/#devices)).
 
 ## Filters
 
+The funnel at the right of the title's line opens the filters (see [Filters](../../the-admin-app/#filters)):
+
 - **Person:** type part of a name or username, and choose the person.
 - **Through:** **The Browser** or **A Device**; **Browser or Device** keeps both.
 
-**Clear Filters** takes them off. The page's address keeps the filters and the order. With nobody signed in the list
+The page's address keeps the filters and the order. With nobody signed in the list
 says "No session is open.", and with nothing matching the filters, "No session matches these filters."
 
 ## Sign Out

@@ -49,13 +49,12 @@ a new session whenever its last one has timed out. So someone whose helper is in
 even if they haven't typed their password for weeks. **Never** is an account nobody has signed in to yet, such as one
 New User has just made.
 
-The filters above the list all apply together:
+**Name, Username or Email**, above the list, keeps the people whose username, email, first name, last name, or first
+and last name together, holds what you type, in any case. The list follows once you pause typing. The funnel beside it
+opens the rest of the filters (see [Filters](../the-admin-app/#filters)):
 
-- **Name, Username or Email** keeps the people whose username, email, first name, last name, or first and last name
-  together, holds what you type, in any case. The list follows once you pause typing.
 - **Group:** type part of a group's name, and choose the group, to keep its members.
-- **Status:** a menu of **Active**, **Disabled** and **Blocked**, **All** to begin with.
-- **Clear Filters,** which shows while a filter is set, takes them all off and keeps the order.
+- **Status:** **Active**, **Disabled** or **Blocked**, **All** to begin with.
 
 Click a column's heading to sort by it, and click it again to reverse the order. The list starts by name, and Last
 Sign-In starts with the latest. **Groups** sorts by the first group the list shows, then the second and so on, **Signs In With** puts

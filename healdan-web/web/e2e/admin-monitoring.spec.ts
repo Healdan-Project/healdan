@@ -17,6 +17,7 @@ import {
   matterFolders,
   minimalPdf,
   signIn,
+  openFilters,
   specsFolder,
 } from './helpers'
 
@@ -160,7 +161,7 @@ async function openAuditTrail() {
 }
 
 const auditList = () => main(admin).getByRole('grid', { name: 'Audit Trail' })
-const auditBox = () => main(admin).getByRole('group', { name: 'Filters' }).getByRole('textbox', { name: 'Doc #, Name or Address' })
+const auditBox = () => main(admin).getByRole('textbox', { name: 'Doc #, Name or Address' })
 
 /** The Audit Trail kept to one doc #'s rows, read to the end: the doc # read through its index, so one request finds them all */
 async function auditOfDocument(docNumber: number) {
@@ -181,7 +182,7 @@ test('an administrative change made in another tab, found in the Audit Trail by 
 
   // The administration record's rows whose target's name holds this run's words, of which there's none yet. The page is
   // marked, so a reload, which would take the mark away, can't pass for Refresh
-  await tick(main(admin), 'Administration')
+  await tick(await openFilters(admin), 'Administration')
   await auditBox().fill(run)
   await expect(admin).toHaveURL(new RegExp(`[?&]q=${escaped(run)}(&|$)`))
   await expect(admin).toHaveURL(/[?&]kind=administration(&|$)/)
@@ -479,7 +480,7 @@ test("the Server Log follows the main log, keeps the reader's place, stops when 
 
 test("Errors opens, and each window and filter is answered; a fault's details, when there is one, without resolving it", async () => {
   const list = main(admin).getByRole('grid', { name: 'Errors' })
-  const filters = main(admin).getByRole('group', { name: 'Error Filters' })
+  const words = main(admin).getByRole('textbox', { name: 'Message or Logger' })
   const faults = list.getByRole('row').filter({ has: admin.getByRole('rowheader') })
   /** The list's next answer whose parameters include `wanted` */
   const asked = (wanted: Record<string, string>) =>
@@ -514,24 +515,28 @@ test("Errors opens, and each window and filter is answered; a fault's details, w
   })
 
   await test.step('the area, Unresolved Only and the words', async () => {
+    const filters = await openFilters(admin)
     let answer = asked({ window: '30d', area: 'Email' })
-    await filters.getByRole('combobox', { name: 'Area' }).selectOption({ label: 'Email' })
+    // A radio button and a tick box are hidden under their words, which a person clicks
+    await filters.getByRole('radiogroup', { name: 'Area' }).getByText('Email', { exact: true }).click()
     expect((await answer).status(), 'the Email area').toBe(200)
     await drawn()
     answer = asked({ window: '30d', area: 'Email', unresolved: 'true' })
-    await filters.getByRole('checkbox', { name: 'Unresolved Only' }).check()
+    await filters.getByText('Unresolved Only', { exact: true }).click()
     expect((await answer).status(), 'Unresolved Only').toBe(200)
     await drawn()
     // Words no fault holds: the list says none match
-    const words = `${run}-none`
-    answer = asked({ window: '30d', q: words })
-    await filters.getByRole('textbox', { name: 'Message or Logger' }).fill(words)
+    const none = `${run}-none`
+    answer = asked({ window: '30d', q: none })
+    await words.fill(none)
     expect((await answer).status(), 'the words').toBe(200)
     await expect(main(admin).getByText('No errors match these filters.')).toBeVisible()
-    await filters.getByRole('button', { name: 'Clear Filters' }).click()
+    // Clear All takes off the filters, not the words, and its focus goes to the funnel
+    await main(admin).getByRole('button', { name: 'Clear All' }).click()
+    await expect(main(admin).getByRole('button', { name: 'Filters', exact: true })).toBeFocused()
+    await expect(words).toHaveValue(none)
+    await words.fill('')
     await expect(admin).toHaveURL(/\/admin\/errors\?window=30d$/)
-    // The button goes with the filters, and its focus to the words' field
-    await expect(filters.getByRole('textbox', { name: 'Message or Logger' })).toBeFocused()
     await drawn()
   })
 
@@ -625,7 +630,7 @@ test("matter 1.1's Activity lists its rows, and webuser's has the view", async (
 
   // webuser's page, which this only reads
   await entry(admin, 'Users').click()
-  await main(admin).getByRole('group', { name: 'Filter Users' }).getByRole('textbox', { name: 'Name, Username or Email' }).fill('webuser')
+  await main(admin).getByRole('textbox', { name: 'Name, Username or Email' }).fill('webuser')
   const users = main(admin).getByRole('grid', { name: 'Users' })
   await users.getByRole('row').filter({ has: admin.getByRole('gridcell', { name: 'webuser', exact: true }) }).getByRole('rowheader').click()
   await expect(main(admin).getByRole('heading', { level: 1, name: 'User Web' })).toBeVisible()
@@ -650,7 +655,7 @@ test("matter 1.1's Activity lists its rows, and webuser's has the view", async (
     await expect(whole).toHaveAttribute('href', /^\/admin\/audit\?(?=.*\bkind=document\b)(?=.*\buser=\d+\b)/)
     await whole.click()
     await expect(admin).toHaveURL(/\/admin\/audit\?/)
-    await expect(main(admin).getByRole('group', { name: 'Filters' }).getByRole('combobox', { name: 'Person' })).toHaveValue(/User Web/)
+    await expect((await openFilters(admin)).getByRole('combobox', { name: 'Person' })).toHaveValue(/User Web/)
     // Each doc # read through its index, so one request reads its rows to their end: the view of the one read, by webuser,
     // and none of the one only selected
     await auditOfDocument(viewed)

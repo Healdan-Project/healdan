@@ -4,7 +4,7 @@
 import { useId, useRef } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel } from '@healdan/shell'
-import { Button, formatCount, formatDateTime, PlainTable, TableBox } from '@healdan/ui'
+import { Button, formatCount, formatDateTime, PlainTable, SectionHeading, TableBox } from '@healdan/ui'
 import { useFocusWhenGone } from '../focus'
 import { StaleNote } from '../people/StaleNote'
 import { t } from '../strings'
@@ -65,9 +65,9 @@ function Reindexes({ poll }: { poll: boolean }) {
   }
   return (
     <section aria-labelledby={headingId}>
-      <h2 id={headingId} ref={heading} tabIndex={-1} className={styles.sectionTitle}>
+      <SectionHeading id={headingId} ref={heading} className={styles.sectionTitle}>
         {t('admin.searchIndex.history.reindexes')}
-      </h2>
+      </SectionHeading>
       <StaleNote failed={listing.isError && listing.total !== undefined} onRetry={listing.refetch} />
       {body}
     </section>
@@ -133,9 +133,9 @@ function Events({ poll }: { poll: boolean }) {
 
   return (
     <section aria-labelledby={headingId}>
-      <h2 id={headingId} ref={heading} tabIndex={-1} className={styles.sectionTitle}>
+      <SectionHeading id={headingId} ref={heading} className={styles.sectionTitle}>
         {t('admin.searchIndex.history.events')}
-      </h2>
+      </SectionHeading>
       <StaleNote failed={listing.isError && listing.isLoaded} onRetry={listing.refetch} />
       {body}
       <div className={styles.footer}>

@@ -5,7 +5,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom } from '@healdan/shell'
-import { Button, formatCount, formatDateTime, Icon, PageHead, Table, type TableSort } from '@healdan/ui'
+import { Button, formatCount, formatDateTime, Icon, PageHead, SectionHeading, Table, type TableSort } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { matterHref, routes } from '../addresses'
 import { ClientDialog } from '../clients/ClientDialog'
@@ -124,9 +124,9 @@ function Client({ client, search }: { client: A['Client']; search: ClientSearch 
         </Fact>
       </dl>
       <div className={styles.head}>
-        <h2 id={mattersId} className={styles.section}>
+        <SectionHeading id={mattersId}>
           {t('admin.client.mattersTitle')}
-        </h2>
+        </SectionHeading>
         {!listing.isStale && listing.total !== undefined && <span className={styles.count}>{plural('matters', listing.total)}</span>}
       </div>
       {listing.figuresAt !== undefined && (

@@ -116,15 +116,14 @@ lists no Store's matters. Beside the title is how many there are, such as "8 Mat
 
 The **Columns** button chooses which columns show (see [Columns](../the-admin-app/#columns)). The first always shows.
 
-The filters above the list all apply together:
+**Number or Name**, above the list, keeps the matters whose number, such as `1001.1`, starts with what you type, or
+whose own name or client's name holds it, in any case. The funnel beside it opens the rest of the filters (see
+[Filters](../the-admin-app/#filters)):
 
-- **Number or Name** keeps the matters whose number, such as `1001.1`, starts with what you type, or whose own name
-  or client's name holds it, in any case.
 - **Client:** type a client's number or part of its name, and choose the client.
-- **Store:** a menu of the Stores, **All Stores** to begin with.
+- **Store:** tick one Store or several, to keep the matters in any of them.
 - **Owner:** type part of a person's name or username, and choose them. People whose accounts are disabled are
   offered too, with **Disabled** beside their username, as their matters stay theirs.
-- **Clear Filters,** which shows while a filter is set, takes them all off and keeps the order.
 
 The list sorts, pages, keeps its address and asks again when you come back to it as the Clients list does: it starts
 in number order, by client and then by matter. Documents, Size and Last Activity come from the same figures, and the

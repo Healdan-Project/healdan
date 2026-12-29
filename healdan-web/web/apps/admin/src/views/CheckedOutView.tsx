@@ -5,8 +5,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { ErrorPanel } from '@healdan/shell'
-import { Button, PageHead, SelectField, Table, type TableSort } from '@healdan/ui'
+import { ErrorPanel, FiltersBeside, FiltersFunnel, useFiltersBeside } from '@healdan/shell'
+import { Button, FilterChips, FiltersGroup, PageHead, RadioChoices, Table, type FilterChip, type TableSort } from '@healdan/ui'
 import { routes, searchId } from '../addresses'
 import { useFocusWhenGone } from '../focus'
 import type { SortOrder } from '../lists/usePagedList'
@@ -16,7 +16,7 @@ import { checkoutColumns, checkoutRowOf } from '../monitoring/checkoutColumns'
 import { checkoutsChanged, isCheckoutSort, olderThanDays, useCheckoutList, type CheckoutSort } from '../monitoring/checkoutsAndSessions'
 import { releasableOf, ReleaseDialog, type Releasable } from '../monitoring/ReleaseDialog'
 import { StaleNote } from '../people/StaleNote'
-import { MatterPicker } from '../pickers/MatterPicker'
+import { MatterPicker, matterLabel } from '../pickers/MatterPicker'
 import { useMatterNamed, usePersonNamed } from '../pickers/named'
 import { PersonPicker } from '../pickers/PersonPicker'
 import { plural, t } from '../strings'
@@ -51,8 +51,8 @@ export function checkedOutSearch(search: Record<string, unknown>): CheckedOutSea
 /**
  * Monitoring's Checked Out, at /admin/checked-out (Stage 2 spec 7.10, 03-the-rest.html): everyone's check-outs, oldest
  * first until another column is sorted by, on the server, 100 at a time, each with who has it checked out and what holds
- * it, one over 30 days old marked; filtered by a person and a matter, each a search, and by Older Than, the filters and
- * order in the address. Release… on a row, or Release Chosen… on the rows chosen, asks first in the words a person's
+ * it, one over 30 days old marked; filtered, in the Filters pane, by a person and a matter, each a search, and by Older
+ * Than, the filters and order in the address. Release… on a row, or Release Chosen… on the rows chosen, asks first in the words a person's
  * page uses and releases each as that page does (`monitoring/ReleaseDialog`). While a new read fails, the rows it had
  * stay, with a note.
  */
@@ -94,12 +94,6 @@ export function CheckedOutView({ search }: { search: CheckedOutSearch }) {
     releasing === undefined && released.size > 0 && listing.total !== undefined && !listing.items.some((checkout) => released.has(checkout.docNumber)),
     heading,
   )
-  // Clear Filters goes once nothing is filtered, so the focus it had goes to the Person box
-  const personInput = useRef<HTMLInputElement | null>(null)
-  const personBox = useCallback((element: HTMLDivElement | null) => {
-    personInput.current = element?.querySelector('input') ?? null
-  }, [])
-  useFocusWhenGone(!filtered, personInput)
   // Only rows still listed stay chosen
   const chosenRows = listing.items.filter((checkout) => chosen.has(String(checkout.docNumber)))
   const shown: TableSort = { column: search.sort ?? 'since', direction: search.order === 'desc' ? 'descending' : 'ascending' }
@@ -112,98 +106,107 @@ export function CheckedOutView({ search }: { search: CheckedOutSearch }) {
 
   const empty = listing.isPending ? t('common.loading') : <p className={styles.empty}>{t(filtered ? 'admin.checkedOut.noneMatch' : 'admin.checkedOut.none')}</p>
 
+  const filters = useFiltersBeside()
+  const chips: FilterChip[] = []
+  if (search.user !== undefined) chips.push({ id: 'user', name: t('admin.checkedOut.person'), text: person?.name ?? '…' })
+  if (search.matter !== undefined) chips.push({ id: 'matter', name: t('admin.matterPicker.label'), text: matter === null ? '…' : matterLabel(matter) })
+  if (search.olderThan !== undefined) chips.push({ id: 'olderThan', name: t('admin.checkedOut.olderThan'), text: t('admin.checkedOut.days', { n: search.olderThan }) })
+
+  function remove(ids: readonly string[]) {
+    if (ids.includes('user')) choosePerson(null)
+    if (ids.includes('matter')) chooseMatter(null)
+    change(Object.fromEntries(ids.map((id) => [id, undefined])))
+  }
+
+  const controls = (
+    <>
+      <FiltersGroup>
+        {/* Over the Users list, so whoever matches is offered, those who have left too */}
+        <PersonPicker
+          label={t('admin.checkedOut.person')}
+          accounts="users"
+          value={person}
+          onChange={(next) => {
+            choosePerson(next)
+            change({ user: next?.id })
+          }}
+        />
+      </FiltersGroup>
+      <FiltersGroup>
+        <MatterPicker
+          value={matter}
+          onChange={(next) => {
+            chooseMatter(next)
+            change({ matter: next?.id })
+          }}
+        />
+      </FiltersGroup>
+      <FiltersGroup>
+        <RadioChoices
+          label={t('admin.checkedOut.olderThan')}
+          choices={[{ value: '', label: t('admin.checkedOut.anyAge') }, ...olderThanDays.map((days) => ({ value: String(days), label: t('admin.checkedOut.days', { n: days }) }))]}
+          value={search.olderThan === undefined ? '' : String(search.olderThan)}
+          onChange={(value) => change({ olderThan: searchId(value) })}
+        />
+      </FiltersGroup>
+    </>
+  )
+
   return (
-    <div className={styles.view}>
-      <PageHead
-        title={t('admin.checkedOut.title')}
-        titleId={headingId}
-        titleRef={heading}
-        count={!listing.isStale && listing.total !== undefined && plural('admin.checkedOut.count', listing.total)}
-        actions={
-          <Button isDisabled={chosenRows.length === 0} onPress={() => setReleasing(chosenRows.map(releasableOf))}>
-            {t('admin.checkedOut.releaseChosen')}
-          </Button>
-        }
-      />
-      <StaleNote failed={listing.isError && kept} onRetry={listing.refetch} />
-      <div role="group" aria-label={t('admin.checkedOut.filters')} className={styles.filters}>
-        <div ref={personBox} className={styles.filter}>
-          {/* Over the Users list, so whoever matches is offered, those who have left too */}
-          <PersonPicker
-            label={t('admin.checkedOut.person')}
-            accounts="users"
-            value={person}
-            onChange={(next) => {
-              choosePerson(next)
-              change({ user: next?.id })
-            }}
+    <FiltersBeside filters={filters} controls={controls}>
+      <div className={styles.view}>
+        <PageHead
+          title={t('admin.checkedOut.title')}
+          titleId={headingId}
+          titleRef={heading}
+          count={!listing.isStale && listing.total !== undefined && plural('admin.checkedOut.count', listing.total)}
+          actions={
+            <>
+              <Button isDisabled={chosenRows.length === 0} onPress={() => setReleasing(chosenRows.map(releasableOf))}>
+                {t('admin.checkedOut.releaseChosen')}
+              </Button>
+              <FiltersFunnel filters={filters} active={chips.length} />
+            </>
+          }
+        />
+        <StaleNote failed={listing.isError && kept} onRetry={listing.refetch} />
+        <FilterChips chips={chips} onRemove={(id) => remove([id])} onClear={() => remove(['user', 'matter', 'olderThan'])} onEmpty={filters.focusButton} />
+        {listing.isError && !kept ? (
+          <ErrorPanel error={listing.error} onRetry={listing.refetch} />
+        ) : (
+          <Table
+            aria-labelledby={headingId}
+            columns={columns}
+            {...widths}
+            rows={rows}
+            selectionMode="multiple"
+            selection={chosen}
+            onSelectionChange={setChosen}
+            sort={shown}
+            onSort={sortBy}
+            loadMore={listing.loadMore}
+            isLoadingMore={listing.isLoadingMore}
+            total={listing.total}
+            empty={empty}
+            busy={listing.isStale}
           />
-        </div>
-        <div className={styles.filter}>
-          <MatterPicker
-            value={matter}
-            onChange={(next) => {
-              chooseMatter(next)
-              change({ matter: next?.id })
+        )}
+        {releasing !== undefined && (
+          <ReleaseDialog
+            checkouts={releasing}
+            onDone={(gone) => {
+              const keys = new Set(gone.map((one) => String(one.docNumber)))
+              setChosen((before) => new Set([...before].filter((key) => !keys.has(key))))
+              setReleased(new Set(gone.map((one) => one.docNumber)))
+              checkoutsChanged(
+                queryClient,
+                gone.map((one) => one.holder.id),
+              )
             }}
+            onClose={() => setReleasing(undefined)}
           />
-        </div>
-        <div className={styles.filter}>
-          <SelectField
-            label={t('admin.checkedOut.olderThan')}
-            value={search.olderThan === undefined ? '' : String(search.olderThan)}
-            onChange={(value) => change({ olderThan: searchId(value) })}
-            options={olderThanDays.map((days) => ({ value: String(days), label: t('admin.checkedOut.days', { n: days }) }))}
-            empty={t('admin.checkedOut.anyAge')}
-          />
-        </div>
-        {filtered && (
-          <Button
-            onPress={() => {
-              choosePerson(null)
-              chooseMatter(null)
-              change({ user: undefined, matter: undefined, olderThan: undefined })
-            }}
-          >
-            {t('admin.checkedOut.clear')}
-          </Button>
         )}
       </div>
-      {listing.isError && !kept ? (
-        <ErrorPanel error={listing.error} onRetry={listing.refetch} />
-      ) : (
-        <Table
-          aria-labelledby={headingId}
-          columns={columns}
-          {...widths}
-          rows={rows}
-          selectionMode="multiple"
-          selection={chosen}
-          onSelectionChange={setChosen}
-          sort={shown}
-          onSort={sortBy}
-          loadMore={listing.loadMore}
-          isLoadingMore={listing.isLoadingMore}
-          total={listing.total}
-          empty={empty}
-          busy={listing.isStale}
-        />
-      )}
-      {releasing !== undefined && (
-        <ReleaseDialog
-          checkouts={releasing}
-          onDone={(gone) => {
-            const keys = new Set(gone.map((one) => String(one.docNumber)))
-            setChosen((before) => new Set([...before].filter((key) => !keys.has(key))))
-            setReleased(new Set(gone.map((one) => one.docNumber)))
-            checkoutsChanged(
-              queryClient,
-              gone.map((one) => one.holder.id),
-            )
-          }}
-          onClose={() => setReleasing(undefined)}
-        />
-      )}
-    </div>
+    </FiltersBeside>
   )
 }

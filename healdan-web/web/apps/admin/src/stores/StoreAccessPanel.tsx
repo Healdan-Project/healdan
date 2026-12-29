@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, toast } from '@healdan/ui'
+import { Button, Note, SectionHeading, toast } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { GroupsField } from '../pickers/GroupsField'
 import { plural, t } from '../strings'
@@ -59,13 +59,13 @@ export function StoreAccessPanel({ store }: { store: Pick<A['StoreInfo'], 'id' |
   const asked = useStoreAccess(store.id)
   return (
     <section aria-labelledby={headingId} className={workspace.section}>
-      <h2 id={headingId} className={workspace.sectionTitle}>
+      <SectionHeading id={headingId} className={workspace.sectionTitle}>
         {t('admin.storeAccess.title')}
-      </h2>
+      </SectionHeading>
       {asked.isError ? (
         <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} />
       ) : asked.data === undefined ? (
-        <p className={workspace.note}>{t('common.loading')}</p>
+        <Note>{t('common.loading')}</Note>
       ) : (
         <AccessEditor store={store} access={asked.data} />
       )}
@@ -131,7 +131,7 @@ function AccessEditor({ store, access }: { store: Pick<A['StoreInfo'], 'id' | 'n
 
   return (
     <>
-      <p className={workspace.note}>{t('admin.storeAccess.about')}</p>
+      <Note>{t('admin.storeAccess.about')}</Note>
       {/* Held while a save is on its way, so nothing changed meanwhile is dropped under its Saved */}
       <fieldset disabled={busy} className={workspace.hold}>
         <GroupsField
@@ -151,8 +151,8 @@ function AccessEditor({ store, access }: { store: Pick<A['StoreInfo'], 'id' | 'n
           onRemove={(item) => remove(item.id)}
           inputRef={addField}
         >
-          {readers.some((reader) => reader.custom) && <p className={workspace.note}>{t('admin.storeAccess.customNote')}</p>}
-          {removed.length > 0 && <p className={workspace.note}>{plural('admin.storeAccess.unlisted', removed.length, { names: andList(removed) })}</p>}
+          {readers.some((reader) => reader.custom) && <Note>{t('admin.storeAccess.customNote')}</Note>}
+          {removed.length > 0 && <Note>{plural('admin.storeAccess.unlisted', removed.length, { names: andList(removed) })}</Note>}
         </GroupsField>
       </fieldset>
       <div className={workspace.buttons}>

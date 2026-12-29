@@ -273,17 +273,22 @@ The columns a folder's list starts with can depend on its Class: a folder of ema
 each Class.
 
 The Classes are on the left, in the order of the Class and Subclass tab, each marked **Standard** or with its number of
-columns, such as "5 columns". Click a Class to edit it on the right: the **Shown** list holds its columns in order,
-with **Title** always first, and **More Columns** the rest a folder list offers. The lists work as the Columns panel's
-do in the User app: click a column under **More Columns** to show it, and untick a shown column's box to hide it. To
-change the order, click a shown column's name: its row is marked and gets **Move Up** and **Move Down** arrows at its
-end. You can also drag a shown column by its row, or press Alt (Option on a Mac) with the Up or Down key while the
-focus is on the column. After Healdan's own columns, under **Properties of** and the Class's name, **More Columns** has
-the [custom properties](#custom-properties) that apply to the Class. A line below, **Preview**, lists the headings as a
-folder will show them. Each change is made at once, with no **Save**.
+columns, such as "5 columns". Click a Class to edit it on the right, where there are two lists side by side: **Shown, in
+This Order** has its columns, with **Title** always first, and **Available** the rest a folder list offers.
+
+- **To show a column**, click it under **Available**. It goes to the end of the shown ones.
+- **To hide one**, click the × at the end of its row. Title has a lock instead, as it's always shown.
+- **To change the order**, drag a shown column by its row. Or click its name: its row is marked and gets **Move Up** and
+  **Move Down** arrows. With the keyboard, press Alt (Option on a Mac) with the Up or Down key while the focus is on the
+  column.
+
+After Healdan's own columns, under **Properties of** and the Class's name, **Available** has the
+[custom properties](#custom-properties) that apply to the Class. **Preview**, below the lists, shows the headings as a
+folder will have them, over one made-up document: an email while **From**, **To** or **Sent** is shown. Each change is
+made at once, with no **Save**.
 
 - **Standard** is the usual columns: **Title**, **Doc #**, **Version**, **Author** and **Edit Date**. A Class on
-  **Standard** shows them ticked, and the first change you make gives the Class a layout of its own. **Use Standard**
+  **Standard** has them under **Shown, in This Order**, and the first change you make gives the Class a layout of its own. **Use Standard**
   takes the layout away again. Nothing changes for a Class until you set one.
 - **A folder starts with its Class's columns.** Its Class is the one it sets or inherits. A folder inside a matter that
   sets none counts as the Default Class, as what is filed there does. A Store, which nothing is filed into, shows the

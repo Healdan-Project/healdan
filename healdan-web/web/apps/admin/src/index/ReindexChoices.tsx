@@ -4,14 +4,13 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, type Ref } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { Button, CheckField, folderIcon, Highlight, Icon, IconButton, matterIcon, RadioChoices, SearchPicker, TextField } from '@healdan/ui'
+import { Button, CheckField, folderIcon, Highlight, Icon, IconButton, matterIcon, Note, RadioChoices, SearchPicker, TextField } from '@healdan/ui'
 import { Problems } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
 import { StaleNote } from '../people/StaleNote'
 import { matterLabel } from '../pickers/MatterPicker'
 import { plural, t } from '../strings'
 import { placed, type WorkspaceNode } from '../workspace/tree'
-import formStyles from '../forms/Form.module.css'
 import type { MatterChoice } from './reindexQueries'
 import { MOST_DOC_NUMBERS, type TypedDocNumber } from './reindexText'
 import styles from './Reindex.module.css'
@@ -24,7 +23,7 @@ type A = adminComponents['schemas']
  */
 function ReadState({ asked }: { asked: UseQueryResult }) {
   if (asked.data === undefined) {
-    if (!asked.isError) return <p className={formStyles.note}>{t('common.loading')}</p>
+    if (!asked.isError) return <Note>{t('common.loading')}</Note>
     return (
       <div className={styles.unread}>
         <Refusal failure={asked.error} />
@@ -182,7 +181,7 @@ export function FolderChoice({ finder, matter, onClearMatter, tree, folderId, on
       <ReadState asked={tree} />
       {tree.data !== undefined &&
         (rows.length === 0 ? (
-          <p className={formStyles.note}>{noFolders ?? t('admin.reindex.noFolders')}</p>
+          <Note>{noFolders ?? t('admin.reindex.noFolders')}</Note>
         ) : (
           <SearchPicker<FolderRow>
             label={t('admin.reindex.folder')}
@@ -275,7 +274,7 @@ export function StoreChoice({ stores, storeId, onPick }: StoreChoiceProps) {
       <ReadState asked={stores} />
       {stores.data !== undefined &&
         (list.length === 0 ? (
-          <p className={formStyles.note}>{t('admin.reindex.noStores')}</p>
+          <Note>{t('admin.reindex.noStores')}</Note>
         ) : (
           <RadioChoices
             label={t('admin.reindex.store')}

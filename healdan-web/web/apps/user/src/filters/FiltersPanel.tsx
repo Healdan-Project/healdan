@@ -3,7 +3,7 @@
 
 import { useState } from 'react'
 import type { components } from '@healdan/api'
-import { CheckGroup, DayRange, IconButton, RadioChoices, t, useDayRange, type Choice, type StringKey } from '@healdan/ui'
+import { CheckGroup, DayRange, FiltersGroup, FiltersNote, FiltersPane, RadioChoices, t, useDayRange, type Choice, type StringKey } from '@healdan/ui'
 import { choicesFor } from './choices'
 import { PropertyFilterRows, type PropertyFilterRowsProps } from './PropertyFilterRows'
 import { datePresets, fileTypes, type Filters, type MultiFilter } from './useFilters'
@@ -66,20 +66,16 @@ export function FiltersPanel({ filters, facets, unavailable, busy, context, clie
   }
 
   return (
-    <div className={styles.panel}>
-      <div className={styles.head}>
-        <h2 className={styles.title}>{t('filters.title')}</h2>
-        <IconButton variant="quiet" icon="close" label={t('filters.close')} onPress={onClose} />
-      </div>
-      {facets?.partial && <p className={styles.note}>{t('filters.partial')}</p>}
-      <div className={styles.group}>
+    <FiltersPane onClose={onClose}>
+      {facets?.partial && <FiltersNote>{t('filters.partial')}</FiltersNote>}
+      <FiltersGroup>
         <RadioChoices label={t('filters.editDate')} choices={presetChoices} value={date} onChange={chooseDate} />
         {date === 'between' && (
           <div className={styles.betweenDays}>
             <DayRange {...range} />
           </div>
         )}
-      </div>
+      </FiltersGroup>
       <div aria-busy={busy || undefined} className={busy ? styles.busy : undefined}>
         {[
           group('type', t('filters.type'), facets?.type?.map(({ value, count }) => ({ value, label: typeLabel(value), count })), typeLabel),
@@ -91,14 +87,14 @@ export function FiltersPanel({ filters, facets, unavailable, busy, context, clie
                 group('matter', t('filters.matter'), facets?.matter?.map(({ value, displayName, count }) => ({ value, label: displayName, count })), (value) => matters?.get(value) ?? value),
               ]
             : []),
-        ].map((one, i) => one && <div key={i} className={styles.group}>{one}</div>)}
+        ].map((one, i) => one && <FiltersGroup key={i}>{one}</FiltersGroup>)}
       </div>
       {properties && (properties.columns.length > 0 || properties.note !== undefined) && (
-        <div className={styles.group}>
+        <FiltersGroup>
           <PropertyFilterRows {...properties} showClasses={filters.class.length > 1} filters={filters.properties} facets={facets} busy={busy} onChange={(patch) => onChange({ properties: patch })} />
-        </div>
+        </FiltersGroup>
       )}
-      {!facets && <p className={styles.note}>{unavailable ? t('filters.unavailable') : t('common.loading')}</p>}
-    </div>
+      {!facets && <FiltersNote>{unavailable ? t('filters.unavailable') : t('common.loading')}</FiltersNote>}
+    </FiltersPane>
   )
 }

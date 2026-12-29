@@ -6,19 +6,21 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { formatDate, formatDateTime, formatSize, setLabels } from '@healdan/ui'
 import { expectNoAxeViolations } from '../test/axe'
-import { clientList, clientOf, findPeople, matterList, matterRow, matterRows, problem, sally, saltmarsh, tom } from '../test/fakeApi'
+import { clientList, clientOf, findPeople, matterList, matterRow, matterRows, problem, sally, saltmarsh, stores, tom } from '../test/fakeApi'
 import { bringObservedIntoView } from '../test/intersection'
 import { setListSize } from '../test/listSize'
 import { renderApp } from '../test/renderApp'
+import { chips, clearAll, filtersPane, funnel, openFilters } from '../test/filters'
+import { setViewport } from '../test/viewport'
 import { TYPING_DELAY_MS } from '../pickers/typing'
 
 const main = () => screen.getByRole('main')
 const grid = () => within(main()).findByRole('grid', { name: 'Matters' })
-const filters = () => within(main()).getByRole('group', { name: 'Filter Matters' })
+const words = () => within(main()).getByRole('textbox', { name: 'Number or Name' })
 /** Long enough for the typing to pause and the answer to come */
 const pause = () => act(() => new Promise((resolve) => setTimeout(resolve, TYPING_DELAY_MS + 100)))
 const cellsOf = (row: HTMLElement) => Array.from(row.querySelectorAll('[role="rowheader"], [role="gridcell"]'), (cell) => cell.textContent)
-const box = (name: string) => within(filters()).getByRole('combobox', { name }) as HTMLInputElement
+const box = (name: string) => within(filtersPane()).getByRole('combobox', { name }) as HTMLInputElement
 const lastQuery = (api: { callsTo: (pattern: string) => { query?: Record<string, unknown> }[] }) => api.callsTo('GET /v1/admin/matters').at(-1)?.query
 
 /** The matters' rows once the list has come, the header's left out */
@@ -115,9 +117,9 @@ describe('The Matters list', () => {
   })
 
   it('takes its order and filters from the address, and leaves out what it doesn\'t know', async () => {
-    const first = await renderApp('/matters?sort=owner&order=desc&q=lease&client=2&store=4&owner=5&sort2=x')
+    const first = await renderApp('/matters?sort=owner&order=desc&q=lease&client=2&store=4&store=3&store=4&store=x&owner=5&sort2=x')
     await grid()
-    await waitFor(() => expect(lastQuery(first.api)).toEqual({ q: 'lease', clientId: 2, storeId: 4, ownerId: 5, sort: 'owner', order: 'desc', offset: 0, limit: 100 }))
+    await waitFor(() => expect(lastQuery(first.api)).toEqual({ q: 'lease', clientId: 2, storeId: [4, 3], ownerId: 5, sort: 'owner', order: 'desc', offset: 0, limit: 100 }))
     first.view.unmount()
     const { api: other } = await renderApp('/matters?sort=size&order=up&client=two&store=-1&owner=1.5')
     await waitFor(() => expect(other.callsTo('GET /v1/admin/matters')).toHaveLength(1))
@@ -127,7 +129,7 @@ describe('The Matters list', () => {
   it('filters by the number or name typed, once the typing pauses, and the address keeps it', async () => {
     const { api, router } = await renderApp('/matters')
     await rows()
-    const field = within(filters()).getByRole('textbox', { name: 'Number or Name' })
+    const field = words()
     await userEvent.type(field, ' 1001 ')
     await pause()
     expect(lastQuery(api)).toEqual({ q: '1001', offset: 0, limit: 100 })
@@ -138,19 +140,47 @@ describe('The Matters list', () => {
     expect((field as HTMLInputElement).value).toBe(' 1001 ')
   })
 
-  it('has Client and Owner as searches, and Store as a menu of the Stores', async () => {
+  it('has its filters in a pane beside the list: Store as a tick box for each, Client and Owner as searches', async () => {
+    const { view } = await renderApp('/matters')
+    await rows()
+    // Closed at first; the box that finds by words stays above the list, and is no filter of the pane's
+    expect(within(main()).queryByRole('region', { name: 'Filters' })).toBeNull()
+    expect(funnel().getAttribute('aria-pressed')).toBe('false')
+    const pane = await openFilters()
+    expect(funnel().getAttribute('aria-pressed')).toBe('true')
+    expect(within(pane).queryByRole('textbox', { name: 'Number or Name' })).toBeNull()
+    const store = within(pane).getByRole('group', { name: 'Store' })
+    await waitFor(() => expect(within(store).getAllByRole('checkbox').map((one) => one.closest('label')?.textContent)).toEqual(['Client Work', 'Firm']))
+    // A search is typed into, and finds as it goes
+    for (const name of ['Client', 'Owner']) {
+      expect(box(name).tagName).toBe('INPUT')
+      expect(box(name).getAttribute('aria-autocomplete')).toBe('list')
+    }
+    await expectNoAxeViolations(view.container)
+    // Its close button gives the focus back to the funnel
+    await userEvent.click(within(pane).getByRole('button', { name: 'Close Filters' }))
+    expect(within(main()).queryByRole('region', { name: 'Filters' })).toBeNull()
+    expect(document.activeElement).toBe(funnel())
+  })
+
+  it('keeps the pane open from one list to the next', async () => {
+    const { router } = await renderApp('/matters')
+    await rows()
+    await openFilters()
+    act(() => router.history.push('/admin/users'))
+    await screen.findByRole('heading', { level: 1, name: 'Users' })
+    expect(within(filtersPane()).getByRole('radiogroup', { name: 'Status' })).toBeTruthy()
+  })
+
+  it('opens the pane over the list in a narrow window, where Esc closes it', async () => {
+    setViewport(700)
     await renderApp('/matters')
     await rows()
-    const client = within(filters()).getByRole('combobox', { name: 'Client' })
-    const owner = within(filters()).getByRole('combobox', { name: 'Owner' })
-    const store = within(filters()).getByRole('combobox', { name: 'Store' })
-    // A search is typed into, and finds as it goes; the menu offers every Store
-    expect(client.tagName).toBe('INPUT')
-    expect(client.getAttribute('aria-autocomplete')).toBe('list')
-    expect(owner.tagName).toBe('INPUT')
-    expect(owner.getAttribute('aria-autocomplete')).toBe('list')
-    expect(store.tagName).toBe('SELECT')
-    await waitFor(() => expect(within(store).getAllByRole('option').map((one) => one.textContent)).toEqual(['All Stores', 'Client Work', 'Firm']))
+    const pane = await openFilters()
+    await waitFor(() => expect(pane.contains(document.activeElement)).toBe(true))
+    await userEvent.keyboard('{Escape}')
+    expect(within(main()).queryByRole('region', { name: 'Filters' })).toBeNull()
+    expect(document.activeElement).toBe(funnel())
   })
 
   it('filters by the client picked from its search', async () => {
@@ -158,6 +188,7 @@ describe('The Matters list', () => {
       'GET /v1/admin/clients': ({ query }: { query?: Record<string, unknown> }) => clientList(String(query?.q).startsWith('salt') ? [clientOf(saltmarsh)] : []),
     })
     await rows()
+    await openFilters()
     await userEvent.type(box('Client'), 'salt')
     await pause()
     await userEvent.click(await screen.findByRole('option', { name: '1001 – Saltmarsh Shipping Ltd' }))
@@ -166,11 +197,13 @@ describe('The Matters list', () => {
     await waitFor(() => expect(lastQuery(api)).toEqual({ clientId: 1, offset: 0, limit: 100 }))
     expect(router.state.location.search).toEqual({ client: '1' })
     expect(box('Client').value).toBe('1001 – Saltmarsh Shipping Ltd')
+    expect(chips()).toEqual(['Client: Saltmarsh Shipping Ltd'])
   })
 
   it('filters by the owner picked from the people search', async () => {
     const { api, router } = await renderApp('/matters', { 'GET /v1/admin/find': ({ query }: { query?: Record<string, unknown> }) => findPeople(query?.q) })
     await rows()
+    await openFilters()
     await userEvent.type(box('Owner'), 'tom')
     await pause()
     await userEvent.click(await screen.findByRole('option', { name: 'Tom Reeve tom' }))
@@ -187,6 +220,7 @@ describe('The Matters list', () => {
       'GET /v1/admin/matters': ({ query }: { query?: Record<string, unknown> }) => matterList(query?.ownerId === sally.id ? [left] : matterRows),
     })
     await rows()
+    await openFilters()
     await userEvent.type(box('Owner'), 'oldham')
     await pause()
     const option = await screen.findByRole('option', { name: 'Sally Oldham sally.old · Disabled' })
@@ -200,21 +234,27 @@ describe('The Matters list', () => {
     expect(box('Owner').value).toBe('Sally Oldham')
   })
 
-  it('filters by the Store picked from its menu, and All Stores takes the filter off', async () => {
+  it('filters by the Stores ticked, any of them, each in the address, and by none once they are unticked', async () => {
     const { api, router } = await renderApp('/matters')
     await rows()
-    const store = within(filters()).getByRole('combobox', { name: 'Store' })
-    await waitFor(() => expect(within(store).getAllByRole('option')).toHaveLength(3))
-    await userEvent.selectOptions(store, 'Firm')
-    await waitFor(() => expect(lastQuery(api)).toEqual({ storeId: 3, offset: 0, limit: 100 }))
-    expect(router.state.location.search).toEqual({ store: '3' })
-    await userEvent.selectOptions(store, 'All Stores')
+    const store = within(await openFilters()).getByRole('group', { name: 'Store' })
+    await userEvent.click(await within(store).findByRole('checkbox', { name: 'Firm' }))
+    await waitFor(() => expect(lastQuery(api)).toEqual({ storeId: [3], offset: 0, limit: 100 }))
+    expect(chips()).toEqual(['Store: Firm'])
+    await userEvent.click(within(store).getByRole('checkbox', { name: 'Client Work' }))
+    await waitFor(() => expect((lastQuery(api)?.storeId as number[]).toSorted()).toEqual([3, 4]))
+    expect(router.state.location.search).toEqual({ store: expect.arrayContaining(['3', '4']) as string[] })
+    expect(funnel().textContent).toBe('1')
+    await userEvent.click(within(store).getByRole('checkbox', { name: 'Firm' }))
+    await userEvent.click(within(store).getByRole('checkbox', { name: 'Client Work' }))
     await waitFor(() => expect(router.state.location.search).toEqual({}))
+    expect(chips()).toEqual([])
   })
 
   it('names a client and an owner the address filters by from the rows, and a client no row names from the server', async () => {
     const first = await renderApp('/matters?client=1&owner=6', { 'GET /v1/admin/matters': matterList([matterRow()]) })
     await within(await grid()).findByRole('row', { name: /1001\.1/ })
+    await openFilters()
     await waitFor(() => expect(box('Client').value).toBe('1001 – Saltmarsh Shipping Ltd'))
     expect(box('Owner').value).toBe('Tom Reeve')
     expect(first.api.callsTo('GET /v1/admin/clients/*')).toEqual([])
@@ -225,24 +265,56 @@ describe('The Matters list', () => {
       'GET /v1/admin/clients/*': ({ params }: { params: string[] }) => (params[0] === '1' ? clientOf(saltmarsh) : problem(404, 'not-found')),
     })
     await within(main()).findByText('No matter matches the filters.')
+    await openFilters()
     await waitFor(() => expect(box('Client').value).toBe('1001 – Saltmarsh Shipping Ltd'))
     expect(api.callsTo('GET /v1/admin/clients/*').map((call) => call.path)).toEqual(['/v1/admin/clients/1'])
   })
 
-  it('clears every filter with Clear Filters, keeping the order, and has none to clear without one', async () => {
-    const { router } = await renderApp('/matters?q=lease&store=4&sort=name')
+  it('names a Store it filters by once the Stores have come, and by its id only then, for one that has gone', async () => {
+    const ticks = () => within(within(filtersPane()).getByRole('group', { name: 'Store' })).getAllByRole('checkbox').map((one) => one.closest('label')?.textContent)
+    let answer: (listed: typeof stores) => void = () => {}
+    const asked = new Promise<typeof stores>((resolve) => (answer = resolve))
+    const { api, view } = await renderApp('/matters?store=4&store=99', { 'GET /v1/admin/stores': () => asked })
     await grid()
-    expect(within(filters()).getByRole('textbox', { name: 'Number or Name' })).toHaveProperty('value', 'lease')
-    await userEvent.click(within(main()).getByRole('button', { name: 'Clear Filters' }))
-    await waitFor(() => expect(router.state.location.search).toEqual({ sort: 'name' }))
-    expect(within(filters()).getByRole('textbox', { name: 'Number or Name' })).toHaveProperty('value', '')
-    expect(within(main()).queryByRole('button', { name: 'Clear Filters' })).toBeNull()
+    await openFilters()
+    expect(chips()).toEqual(['Store: …, …'])
+    expect(ticks()).toEqual(['…', '…'])
+    answer(stores)
+    await waitFor(() => expect(chips()).toEqual(['Store: Client Work, Store 99']))
+    expect(ticks()).toEqual(['Client Work', 'Firm', 'Store 99'])
+    expect(api.callsTo('GET /v1/admin/stores')).toHaveLength(1)
+    view.unmount()
+
+    await renderApp('/matters?store=4', { 'GET /v1/admin/stores': problem(500, 'server-error') })
+    await waitFor(() => expect(chips()).toEqual(['Store: Store 4']))
+  })
+
+  it("names a client the server can't name by its id, so the filter still says what it holds", async () => {
+    await renderApp('/matters?client=99', { 'GET /v1/admin/matters': matterList([]), 'GET /v1/admin/clients/*': problem(404, 'not-found') })
+    await waitFor(() => expect(chips()).toEqual(['Client: Client 99']))
+    await openFilters()
+    expect(box('Client').value).toBe('Client 99')
+  })
+
+  it('has a chip for each filter in use, each taken off by its ×, or all by Clear All, the words and the order kept', async () => {
+    const { router } = await renderApp('/matters?q=lease&store=4&client=1&owner=6&sort=name', { 'GET /v1/admin/matters': matterList([matterRow()]) })
+    await waitFor(() => expect(chips()).toEqual(['Store: Client Work', 'Client: Saltmarsh Shipping Ltd', 'Owner: Tom Reeve']))
+    expect(funnel()).toBe(within(main()).getByRole('button', { name: 'Filters 3 in Use' }))
+    await userEvent.click(within(main()).getByRole('button', { name: 'Remove Client Filter' }))
+    await waitFor(() => expect(chips()).toEqual(['Store: Client Work', 'Owner: Tom Reeve']))
+    expect(document.activeElement).toBe(within(main()).getByRole('button', { name: 'Remove Owner Filter' }))
+    await clearAll()
+    await waitFor(() => expect(router.state.location.search).toEqual({ q: 'lease', sort: 'name' }))
+    expect(words()).toHaveProperty('value', 'lease')
+    expect(chips()).toEqual([])
+    // The chips went, so the focus goes to the funnel, whose filters they were
+    expect(document.activeElement).toBe(funnel())
   })
 
   it('follows the address when it changes from outside, as the pane\'s Matters takes the filters off', async () => {
     const { router } = await renderApp('/matters?q=lease')
     await grid()
-    const field = within(filters()).getByRole('textbox', { name: 'Number or Name' })
+    const field = words()
     expect(field).toHaveProperty('value', 'lease')
     await userEvent.click(within(screen.getByRole('navigation', { name: 'Navigation' })).getByRole('link', { name: 'Matters' }))
     await waitFor(() => expect(router.state.location.search).toEqual({}))

@@ -465,6 +465,13 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   screen finds before its button is pressed, or a test finds, each after the warning sign, with an optional line above
   them and what can put each right under it, and `framed` puts each in a box of its own, as New Matter's check does;
   a person's and a group's page draw with it the sentences of the actions the server would refuse.
+- **Headings, notes and tags** are `@healdan/ui`'s. `SectionHeading` is every heading below a page's title, in one of
+  three looks: `section` for a part of a page, `panel` for a panel or a card, and `group`, small capitals, for a few
+  facts together. `Note` is a small, quiet line, and `Tag` a word marking a row. A page's class gives them their place,
+  never their type.
+- **A setting** is `@healdan/ui`'s `SettingRow` in a `SettingsSection`, with `SettingNumber`, `SettingText`,
+  `SettingList`, `SettingSwitch` or `SettingSelect` in it. A page that lays out its own label, as the message editor
+  does, takes the bare boxes: `InputBox`, `TextAreaBox` and `SelectBox`.
 - **A dialog holds while its change is on its way.** A dialog that makes or changes something greys out **Cancel**, and
   takes no Esc or click outside, until the answer comes: then it closes, or stays with the reason, so nothing is made
   that someone thought they had cancelled. `@healdan/shell`'s `Confirm` (which the Admin app's `dialogs/Confirm.tsx`
@@ -814,7 +821,9 @@ Each option below is one a list switches on; a bare `Table` behaves as before.
   on the same spot go on moving the same column. Alt with the Up or Down key moves the focused column. A click anywhere
   on a row under **More Columns** shows its column (#434). Its two lists, with all of that, are `ColumnsChooser`
   (`@healdan/ui`: `shown`, `offered`, `onShow`, `onHide`, `onMove`; the chosen column is its own state), which the
-  Admin app's list columns by Class draw too, without the panel's title, "For …" line or Reset. An offered column can
+  Admin app's list columns by Class draw too, without the panel's title, "For …" line or Reset. There
+  `layout="page"` puts the lists side by side at full height, as **Shown, in This Order** and **Available**, and draws
+  the same tick boxes as a × and a +. An offered column can
   have a `group`: those of one group, which must follow each other in `offered`, stand under its name in **More
   Columns**, as a `role="group"`. The folder list's seventeen built-in column ids, its standard five and their names
   are `@healdan/shell`'s `FOLDER_COLUMN_IDS`, `STANDARD_FOLDER_COLUMNS` and `folderColumnNames()`.
@@ -1064,7 +1073,20 @@ from, as the Classes ticked in the address decide them.
   Class is ticked and the answer's `limited` is true. With two or more ticked, `PropertyFilterRows`' `showClasses` puts a
   limited property's Classes beside its label, as `FilterRow`'s `labelNote`.
 
-The right of a list is one region (`frame/RightRegion.tsx`): `useRightRegion()` gives `show` (`'filters'`, `'details'`,
+The Admin app's lists filter the same way. What both apps share:
+
+- **`@healdan/ui`** has the look: `FiltersButton` (the funnel and its count), `FiltersPane` (the heading, the **×** and
+  the scrolling body), `FiltersGroup`, `FiltersNote`, and `FilterChips` (`chips`, `onRemove(id)`, `onClear`, and
+  `onEmpty` for the focus once the last chip goes). `daysText` words a range of days for a chip.
+- **`@healdan/shell`** has the region beside a list, `SideRegion`, and its widths (`frame/sideWidths.ts`). An app with
+  nothing else at the right takes the rest too: `FiltersProvider` once in its frame, then on a list `useFiltersBeside()`,
+  a `FiltersFunnel`, and `FiltersBeside` around the list with the controls to draw in the pane. It keeps the width in
+  the app's preferences, keeps the pane open from list to list, and draws it over the list in a narrow window.
+- **The Admin app** lays the find box and the funnel out with `lists/ListFilters.tsx`' `ListTools`. A filter that takes
+  several values is a repeated parameter, named in `router.tsx`' `REPEATED`, without which only its last value is kept.
+  **Clear All** leaves the find box's words alone.
+
+In the User app, the right of a list is one region (`frame/RightRegion.tsx`): `useRightRegion()` gives `show` (`'filters'`, `'details'`,
 `'preview'` or null), `docked`, `open(kind)` and `close()`. Details are the default while a document is selected; the
 funnel opens Filters over them, and a view opens the details again when a row is clicked with Filters showing. The
 reading pane, once docked (`open('preview')`), is what `'details'` means until `close()` closes it, so the funnel's
@@ -1564,7 +1586,7 @@ the list takes the rest.
 - **The widths** are `frame/PaneWidths.tsx`'s. `PaneFrame` is the frame's element: it holds each pane's width as a
   custom property, `--left-width`, `--right-width` (the details and Filters) and `--preview-width` (the docked reading
   pane), which the frame's grid (`@healdan/shell`'s `FrameLayout.module.css`), the left divider (`Frame.module.css`),
-  `RightRegion.module.css` and the top bar's brand read, each with its old width as the
+  `@healdan/shell`'s `SideRegion.module.css` and the top bar's brand read, each with its old width as the
   fallback. A drag sets them on the element as it goes, so neither the frame nor a view renders again, and React Aria's
   virtualiser measures the list's new width itself (its scroll view watches its own size). Only the drag's end changes
   state. In a narrow window it sets none, and `PaneSplitter` draws nothing. The left pane's divider sits in `<main>`,

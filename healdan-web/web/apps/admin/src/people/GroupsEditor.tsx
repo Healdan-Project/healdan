@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, toast } from '@healdan/ui'
+import { Button, Note, toast } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { GroupsField, type GroupsFieldItem } from '../pickers/GroupsField'
 import { useAdminQuery } from '../queries'
@@ -152,8 +152,8 @@ export function GroupsEditor({ person }: { person: A['User'] }) {
           onRemove={(item) => change(groups.filter((group) => group.id !== item.id))}
           inputRef={addField}
         >
-          {person.readOnly && <p className={styles.note}>{t('admin.userGroups.readOnly')}</p>}
-          {provider !== undefined && <p className={styles.note}>{t('admin.userGroups.provider', { name: person.name, provider: provider.label })}</p>}
+          {person.readOnly && <Note>{t('admin.userGroups.readOnly')}</Note>}
+          {provider !== undefined && <Note>{t('admin.userGroups.provider', { name: person.name, provider: provider.label })}</Note>}
         </GroupsField>
       </fieldset>
       {!person.readOnly && (

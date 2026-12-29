@@ -114,8 +114,6 @@
 
 .cardTitle {
   margin: 0;
-  font-size: var(--hd-font-size);
-  font-weight: var(--hd-weight-bold);
   overflow-wrap: anywhere;
 }
 
@@ -146,8 +144,6 @@
 
 .sectionTitle {
   margin: 0 0 var(--hd-space-2);
-  font-size: var(--hd-font-size-title);
-  font-weight: var(--hd-weight-bold);
 }
 
 .tab section {

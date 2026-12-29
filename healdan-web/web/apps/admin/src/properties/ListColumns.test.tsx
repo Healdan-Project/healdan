@@ -5,6 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { adminComponents } from '@healdan/api'
+import { FOLDER_COLUMN_IDS } from '@healdan/shell'
 import { expectNoAxeViolations } from '../test/axe'
 import { problem, propertiesClass, propertiesClasses, propertiesPage, propertiesRoutes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
@@ -19,9 +20,12 @@ const panel = () => within(main()).getByRole('tabpanel', { name: 'List Columns' 
 const classes = () => within(within(panel()).getByRole('table', { name: 'Class' })).getAllByRole('row').slice(1)
 const marks = () => classes().map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))
 const group = (name: string) => within(panel()).getByRole('group', { name })
-const shown = () => within(group('Shown')).getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))
-const more = (name: string) => within(group('More Columns')).getByRole('checkbox', { name })
-const inShown = (name: string) => within(group('Shown')).getByRole('checkbox', { name })
+const shown = () => within(group('Shown, in This Order')).getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))
+const more = (name: string) => within(group('Available')).getByRole('checkbox', { name })
+const inShown = (name: string) => within(group('Shown, in This Order')).getByRole('checkbox', { name })
+const preview = () => within(within(panel()).getByRole('table', { name: 'Preview' }))
+const headings = () => preview().getAllByRole('columnheader').map((cell) => cell.textContent)
+const sampled = () => preview().getAllByRole('cell').map((cell) => cell.textContent)
 const STANDARD = ['Title', 'Doc #', 'Version', 'Author', 'Edit Date']
 const PUT = 'PUT /v1/admin/properties/classes/columns'
 const DELETE = 'DELETE /v1/admin/properties/classes/columns'
@@ -126,7 +130,7 @@ describe('Settings > Properties > List Columns', () => {
     const server = propertiesRoutes(withLayout())
     const puts = recording(server['PUT /v1/admin/properties/classes/columns'] as (r: Sent) => unknown)
     await openColumns(withLayout(), { ...server, 'PUT /v1/admin/properties/classes/columns': puts.route })
-    await userEvent.click(within(group('More Columns')).getByRole('checkbox', { name: 'From' }))
+    await userEvent.click(within(group('Available')).getByRole('checkbox', { name: 'From' }))
     await waitFor(() => expect(puts.sent).toEqual([{ query: { class: 'Agreements' }, body: { columns: ['title', 'docNumber', 'version', 'author', 'edited', 'from'] } }]))
     await waitFor(() => expect(shown()).toEqual(['Title', 'Doc #', 'Version', 'Author', 'Edit Date', 'From']))
     expect(marks()[0]!.slice(0, 2)).toEqual(['Agreements', '6 columns'])
@@ -139,11 +143,11 @@ describe('Settings > Properties > List Columns', () => {
     await openColumns(withLayout(), { ...server, 'PUT /v1/admin/properties/classes/columns': puts.route })
     await userEvent.click(within(panel()).getByRole('button', { name: 'Pleadings' }))
     expect(shown()).toEqual(['Title', 'From', 'To', 'Sent', 'Doc #'])
-    await userEvent.click(within(group('Shown')).getByRole('checkbox', { name: 'To' }))
+    await userEvent.click(within(group('Shown, in This Order')).getByRole('checkbox', { name: 'To' }))
     await waitFor(() => expect(puts.sent.at(-1)).toEqual({ query: { class: 'Pleadings' }, body: { columns: ['title', 'from', 'sent', 'docNumber'] } }))
     await waitFor(() => expect(shown()).toEqual(['Title', 'From', 'Sent', 'Doc #']))
     // A click on a shown column's name chooses it and hides nothing (#434): its row then holds Move Up and Move Down
-    await userEvent.click(within(group('Shown')).getByText('From'))
+    await userEvent.click(within(group('Shown, in This Order')).getByText('From'))
     expect(shown()).toEqual(['Title', 'From', 'Sent', 'Doc #'])
     await userEvent.click(within(panel()).getByRole('button', { name: 'Move Down' }))
     await waitFor(() => expect(puts.sent.at(-1)).toEqual({ query: { class: 'Pleadings' }, body: { columns: ['title', 'sent', 'from', 'docNumber'] } }))
@@ -152,11 +156,11 @@ describe('Settings > Properties > List Columns', () => {
 
   it('carries no chosen column to another Class', async () => {
     await openColumns()
-    await userEvent.click(within(group('Shown')).getByText('Version'))
-    expect(within(group('Shown')).getByRole('button', { name: 'Move Up' })).toBeTruthy()
+    await userEvent.click(within(group('Shown, in This Order')).getByText('Version'))
+    expect(within(group('Shown, in This Order')).getByRole('button', { name: 'Move Up' })).toBeTruthy()
     await userEvent.click(within(panel()).getByRole('button', { name: 'Docs' }))
     expect(shown()).toEqual(STANDARD)
-    expect(within(group('Shown')).queryByRole('button', { name: 'Move Up' })).toBeNull()
+    expect(within(group('Shown, in This Order')).queryByRole('button', { name: 'Move Up' })).toBeNull()
   })
 
   it('Use Standard sends DELETE with the Class, and the row then reads Standard', async () => {
@@ -170,16 +174,18 @@ describe('Settings > Properties > List Columns', () => {
     expect(shown()).toEqual(['Title', 'Doc #', 'Version', 'Author', 'Edit Date'])
   })
 
-  it("previews the shown columns' names in order", async () => {
+  it('previews the shown columns in order, over a made-up document', async () => {
     await openColumns()
     await userEvent.click(within(panel()).getByRole('button', { name: 'Pleadings' }))
-    expect(within(panel()).getByText('Preview').closest('p, div')!.textContent).toContain('Title | From | To | Sent | Doc #')
+    expect(headings()).toEqual(['Title', 'From', 'To', 'Sent', 'Doc #'])
+    // From, To and Sent are an email's, so the made-up document is one
+    expect(sampled()).toEqual(['Charter terms for review.eml', 'Rowan Ellery', 'Dana Whitlock', 'Mar 2, 2026', '10412'])
   })
 
   it('says a refusal as the Class tab does, and keeps the lists as the server last answered', async () => {
     const filing = 'People are filing just now, so nothing was changed. Try again in a moment.'
     await openColumns(withLayout(), { 'PUT /v1/admin/properties/classes/columns': problem(409, 'busy', filing) })
-    await userEvent.click(within(group('More Columns')).getByRole('checkbox', { name: 'From' }))
+    await userEvent.click(within(group('Available')).getByRole('checkbox', { name: 'From' }))
     expect(await within(panel()).findByText(filing)).toBeTruthy()
     expect(shown()).toEqual(['Title', 'Doc #', 'Version', 'Author', 'Edit Date'])
   })
@@ -190,7 +196,7 @@ describe('Settings > Properties > List Columns', () => {
     const server = propertiesRoutes(page)
     const puts = recording(server['PUT /v1/admin/properties/classes/columns'] as (r: Sent) => unknown)
     await openColumns(page, { ...server, 'PUT /v1/admin/properties/classes/columns': puts.route })
-    await userEvent.click(within(group('More Columns')).getByRole('checkbox', { name: 'Sent' }))
+    await userEvent.click(within(group('Available')).getByRole('checkbox', { name: 'Sent' }))
     await waitFor(() => expect(puts.sent[0]!.query).toEqual({ class: 'R&D / 50%' }))
   })
 
@@ -206,8 +212,8 @@ describe('Settings > Properties > List Columns', () => {
       return (server['PUT /v1/admin/properties/classes/columns'] as (r: Sent) => unknown)(request)
     })
     await openColumns(withLayout(), { ...server, 'PUT /v1/admin/properties/classes/columns': puts.route })
-    await userEvent.click(within(group('More Columns')).getByRole('checkbox', { name: 'From' }))
-    await userEvent.click(within(group('More Columns')).getByRole('checkbox', { name: 'Sent' }))
+    await userEvent.click(within(group('Available')).getByRole('checkbox', { name: 'From' }))
+    await userEvent.click(within(group('Available')).getByRole('checkbox', { name: 'Sent' }))
     slow.answer()
     await waitFor(() => expect(puts.sent).toHaveLength(2))
     expect(puts.sent[1]!.body).toEqual({ columns: ['title', 'docNumber', 'version', 'author', 'edited', 'from', 'sent'] })
@@ -217,7 +223,7 @@ describe('Settings > Properties > List Columns', () => {
   it("forgets a refusal when another Class is chosen, so it isn't there on coming back", async () => {
     const filing = 'People are filing just now, so nothing was changed. Try again in a moment.'
     await openColumns(withLayout(), { 'PUT /v1/admin/properties/classes/columns': problem(409, 'busy', filing) })
-    await userEvent.click(within(group('More Columns')).getByRole('checkbox', { name: 'From' }))
+    await userEvent.click(within(group('Available')).getByRole('checkbox', { name: 'From' }))
     expect(await within(panel()).findByText(filing)).toBeTruthy()
     await userEvent.click(within(panel()).getByRole('button', { name: 'Docs' }))
     await userEvent.click(within(panel()).getByRole('button', { name: 'Agreements' }))
@@ -236,7 +242,7 @@ describe('Settings > Properties > List Columns', () => {
     await userEvent.click(more('From'))
     expect(shown()).toEqual([...STANDARD, 'From'])
     expect(marks()[0]!.slice(0, 2)).toEqual(['Agreements', '6 columns'])
-    expect(within(panel()).getByText('Preview').closest('p, div')!.textContent).toContain('Edit Date | From')
+    expect(headings()).toEqual([...STANDARD, 'From'])
     expect(useStandard().disabled).toBe(false)
     expect(puts.sent).toHaveLength(1)
     puts.answer(0)
@@ -423,7 +429,7 @@ describe('Settings > Properties > List Columns', () => {
   it('offers a Class its properties under their heading', async () => {
     const { view } = await openColumns(withProperties())
     await choose('Pleadings')
-    const properties = within(group('More Columns')).getByRole('group', { name: 'Properties of Pleadings' })
+    const properties = within(group('Available')).getByRole('group', { name: 'Properties of Pleadings' })
     expect(within(properties).getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))).toEqual(['Invoice No', 'Due'])
     await expectNoAxeViolations(view.container)
   })
@@ -444,7 +450,31 @@ describe('Settings > Properties > List Columns', () => {
     await choose('Pleadings')
     expect(marks()[4]!.slice(0, 2)).toEqual(['Pleadings', '3 columns'])
     expect(shown()).toEqual(['Title', 'Due', 'Doc #'])
-    expect(within(panel()).getByText('Preview').closest('p, div')!.textContent).toContain('Title | Due | Doc #')
+    expect(headings()).toEqual(['Title', 'Due', 'Doc #'])
+    expect(sampled()).toEqual(['Charter Agreement.docx', 'Mar 16, 2026', '10412'])
+  })
+
+  it('previews a value for every column a Class can show, a List its first choice', async () => {
+    const kinds: A['PropertyColumn'][] = [
+      { id: 'p.privilege', label: 'Privilege', type: 'string', list: true },
+      { id: 'p.counterparty', label: 'Counterparty', type: 'string', list: false },
+      { id: 'p.pages', label: 'Pages', type: 'integer', list: false },
+      { id: 'p.amount', label: 'Amount', type: 'decimal', list: false },
+      { id: 'p.signed', label: 'Signed', type: 'boolean', list: false },
+      { id: 'p.partner', label: 'Partner', type: 'user', list: false },
+    ]
+    const columns = [...FOLDER_COLUMN_IDS, ...kinds.map((kind) => kind.id)] as A['ListColumn'][]
+    const page = propertiesPage({ classes: propertiesClasses.map((one) => (one.name === 'Pleadings' ? { ...one, columns, propertyColumns: kinds } : one)) })
+    const { view } = await openColumns(page)
+    await choose('Pleadings')
+    expect(headings()).toHaveLength(columns.length)
+    expect(sampled().filter((text) => text === '')).toEqual([])
+    expect(sampled().slice(-6)).toEqual(['None', 'Sample text', '12', '1250.5', 'Yes', 'Dana Whitlock'])
+    // The Class's own words
+    expect(sampled().slice(11, 13)).toEqual(['Pleadings', 'Claim'])
+    // Nothing is left to offer
+    expect(within(panel()).queryByRole('group', { name: 'Available' })).toBeNull()
+    await expectNoAxeViolations(view.container)
   })
 
   it("another Class isn't offered it", async () => {
@@ -452,7 +482,7 @@ describe('Settings > Properties > List Columns', () => {
     await choose('Pleadings')
     expect(more('Invoice No')).toBeTruthy()
     await choose('Docs')
-    expect(within(group('More Columns')).queryByRole('checkbox', { name: 'Invoice No' })).toBeNull()
-    expect(within(group('More Columns')).queryByRole('group')).toBeNull()
+    expect(within(group('Available')).queryByRole('checkbox', { name: 'Invoice No' })).toBeNull()
+    expect(within(group('Available')).queryByRole('group')).toBeNull()
   })
 })

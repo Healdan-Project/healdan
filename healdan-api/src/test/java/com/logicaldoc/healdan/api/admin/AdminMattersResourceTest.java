@@ -308,6 +308,11 @@ public class AdminMattersResourceTest extends ApiTestCase {
 
 		assertEquals(List.of("1001.1", "1001.2"), numbers(list("?clientId=" + ashcombe.getId())));
 		assertEquals(List.of("1001.2"), numbers(list("?storeId=" + regional.getId())));
+		// The parameter repeated: the matters of either Store, each once
+		assertEquals(numbers(list("")), numbers(list("?storeId=%d&storeId=%d&storeId=%d".formatted(regional.getId(),
+				clientWork.getId(), regional.getId()))));
+		assertEquals(List.of("1001.2"), numbers(list("?storeId=%d&storeId=99999".formatted(regional.getId()))));
+		assertEquals(numbers(list("")), numbers(list("?storeId=")));
 		assertEquals(List.of("1001.2"), numbers(list("?ownerId=" + carol.getId())));
 		assertEquals(List.of("1001.1", "1002.1"), numbers(list("?ownerId=" + fx.admin().getId())));
 		// All together
@@ -322,6 +327,8 @@ public class AdminMattersResourceTest extends ApiTestCase {
 		assertEquals(List.of(), numbers(list("?ownerId=99999")));
 
 		assertProblem(get(MATTERS + "?clientId=many").webSession(web).send(), 400, "bad-request", null);
+		assertProblem(get(MATTERS + "?storeId=%d&storeId=many".formatted(regional.getId())).webSession(web).send(), 400,
+				"bad-request", null);
 	}
 
 	@Test

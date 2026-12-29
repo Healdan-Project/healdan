@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState, type RefObject } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, formatDate, formatDateTime, PlainTable, TableBox, toast, VisuallyHidden } from '@healdan/ui'
+import { Button, formatDate, formatDateTime, Note, PlainTable, TableBox, toast, VisuallyHidden } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { useFocusWhenGone } from '../focus'
 import { t } from '../strings'
@@ -38,12 +38,12 @@ export function DevicesPanel({ person, heading }: { person: A['User']; heading: 
   }
 
   if (asked.data === undefined) {
-    return asked.isError ? <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} /> : <p className={styles.note}>{t('common.loading')}</p>
+    return asked.isError ? <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} /> : <Note>{t('common.loading')}</Note>
   }
   const devices = asked.data
   return (
     <>
-      <p className={styles.note}>{t('admin.userDevices.about')}</p>
+      <Note>{t('admin.userDevices.about')}</Note>
       <StaleNote failed={asked.isError} onRetry={() => void asked.refetch()} />
       {devices.length === 0 ? (
         <p className={styles.line}>{t('admin.userDevices.none')}</p>

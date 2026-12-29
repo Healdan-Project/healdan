@@ -49,6 +49,9 @@ const FORM_TYPES = new Set<Field['type']>(['string', 'integer', 'decimal', 'date
 
 export const isEditable = (field: Field) => field.editable && !NEVER.has(field.name) && FORM_TYPES.has(field.type)
 
+/** What a value is read and sent by: a property's kind, as a document's form and a folder's inherited values both have */
+type Kind = Pick<Field, 'type'>
+
 /** A person a user field holds, as the API lists it */
 export function personOf(value: Field['value']): S['UserRef'] | null {
   return value !== null && typeof value === 'object' && 'id' in value ? value : null
@@ -67,10 +70,10 @@ export function propertyDraft(field: Field): string {
   return typeof value === 'string' || typeof value === 'number' ? String(value) : ''
 }
 
-export const isNumber = (field: Field) => field.type === 'integer' || field.type === 'decimal'
+export const isNumber = (field: Kind) => field.type === 'integer' || field.type === 'decimal'
 
 /** Whether what was typed into a number field is a number of its kind: a whole number for an integer */
-export function numberOk(field: Field, draft: string): boolean {
+export function numberOk(field: Kind, draft: string): boolean {
   const number = Number(draft)
   return draft.trim() !== '' && Number.isFinite(number) && (field.type !== 'integer' || Number.isInteger(number))
 }
@@ -116,7 +119,7 @@ export function notNumbers(fields: Field[], values: Record<string, S['PropertyVa
 export const clientLine = (client: { number: number; name: string }) => `${client.number} – ${client.name}`
 
 /** What a changed field sends: null to clear it, or to follow the folder again */
-export function propertyValue(field: Field, draft: string): S['PropertyValue'] {
+export function propertyValue(field: Kind, draft: string): S['PropertyValue'] {
   if (draft.trim() === '') return null
   if (field.type === 'boolean') return draft === 'true'
   // A person by id, as the helper sends one

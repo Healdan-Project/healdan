@@ -6,7 +6,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, Dialog, DialogButtons, RadioChoices, TextField } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, Note, RadioChoices, TextField } from '@healdan/ui'
 import { Problems } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
 import { routes } from '../addresses'
@@ -129,7 +129,7 @@ export function AddProviderDialog({ taken, onClose }: { taken: readonly string[]
               error={besideId}
             />
             {problem !== undefined && <Problems problems={[problem]} />}
-            <p className={formStyles.note}>{t('admin.addProvider.nothingYet')}</p>
+            <Note>{t('admin.addProvider.nothingYet')}</Note>
           </fieldset>
           {besideId === undefined && <Refusal failure={failure} />}
           <DialogButtons>

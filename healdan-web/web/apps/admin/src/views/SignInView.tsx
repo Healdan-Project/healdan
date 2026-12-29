@@ -6,7 +6,7 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState, type DragEvent } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, Icon, IconButton, PageHead, PlainTable, StatusDot, TableBox, toast } from '@healdan/ui'
+import { Button, Icon, IconButton, Note, PageHead, PlainTable, StatusDot, TableBox, toast } from '@healdan/ui'
 import { routes } from '../addresses'
 import { Refusal } from '../forms/Refusal'
 import { StaleNote } from '../people/StaleNote'
@@ -48,7 +48,7 @@ export function SignInView() {
     return (
       <div className={styles.page}>
         <h1 className={clientStyles.title}>{t('admin.signIn.title')}</h1>
-        {asked.isError ? <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} /> : <p className={styles.note}>{t('common.loading')}</p>}
+        {asked.isError ? <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} /> : <Note>{t('common.loading')}</Note>}
       </div>
     )
   }

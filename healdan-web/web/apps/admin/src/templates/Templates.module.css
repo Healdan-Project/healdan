@@ -10,9 +10,3 @@
   gap: var(--hd-space-2);
   min-height: 0;
 }
-
-.heading {
-  margin: 0;
-  font-size: var(--hd-font-size-title);
-  font-weight: var(--hd-weight-bold);
-}

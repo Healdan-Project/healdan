@@ -4,7 +4,7 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { Highlight, Icon, IconButton, SearchPicker } from '@healdan/ui'
+import { Highlight, Icon, IconButton, Note, SearchPicker } from '@healdan/ui'
 import { routes } from '../addresses'
 import { t } from '../strings'
 import { useGroupPicker } from './useGroupPicker'
@@ -96,7 +96,7 @@ export function GroupsField({ label, listLabel, items, empty, onAdd, onRemove, h
           </p>
         )}
         {items.length === 0 ? (
-          <p className={styles.note}>{empty}</p>
+          <Note>{empty}</Note>
         ) : (
           <ul aria-labelledby={label !== undefined ? labelId : undefined} aria-label={label === undefined ? listLabel : undefined} className={styles.chosen}>
             {items.map((item) => (
@@ -118,7 +118,7 @@ export function GroupsField({ label, listLabel, items, empty, onAdd, onRemove, h
                       </>
                     )}
                   </span>
-                  {item.note !== undefined && <span className={styles.note}>{item.note}</span>}
+                  {item.note !== undefined && <Note as="span">{item.note}</Note>}
                 </span>
                 {item.locked !== undefined ? (
                   <span className={styles.locked}>{item.locked}</span>

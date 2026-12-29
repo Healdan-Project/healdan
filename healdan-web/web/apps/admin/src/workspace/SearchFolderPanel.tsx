@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, useApi } from '@healdan/shell'
-import { Button, CheckField, RadioChoices, SelectField, TextField, toast } from '@healdan/ui'
+import { Button, CheckField, Note, RadioChoices, SectionHeading, SelectField, TextField, toast } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { inWords, t } from '../strings'
 import { conditionOf, draftOfCondition, offeredBy, refusedConditions, saidBeside, stillRefused, type ConditionDraft, type RefusedConditions, type RuleKind, type RuleProperty } from './conditions'
@@ -170,7 +170,7 @@ export function RuleFields({ draft, onChange, options, refused, busy }: RuleFiel
 
   return (
     <>
-      <p className={styles.note}>{t(draft.anyTime ? 'admin.searchFolder.aboutAnyTime' : 'admin.searchFolder.about')}</p>
+      <Note>{t(draft.anyTime ? 'admin.searchFolder.aboutAnyTime' : 'admin.searchFolder.about')}</Note>
       <RadioChoices
         label={t('admin.searchFolder.changed')}
         choices={[
@@ -235,11 +235,11 @@ export function RuleFields({ draft, onChange, options, refused, busy }: RuleFiel
           run={async () => make(asking)}
           onClose={() => setAsking(undefined)}
         >
-          <p className={styles.note}>
+          <Note>
             {'kind' in asking
               ? t('admin.searchFolder.dropKindConditions', { properties: dropped })
               : t(asking.docClass === '' ? 'admin.searchFolder.dropConditionsNoClass' : 'admin.searchFolder.dropConditions', { properties: dropped, class: classLabel(asking.docClass) })}
-          </p>
+          </Note>
         </Confirm>
       )}
     </>
@@ -262,14 +262,14 @@ export function SearchFolderPanel({ node, root, kind }: SearchFolderPanelProps) 
   const asked = useSearchFolder(node.id)
   return (
     <section aria-labelledby={headingId} className={styles.section}>
-      <h3 id={headingId} className={styles.sectionTitle}>
+      <SectionHeading level={3} look="panel" id={headingId} className={styles.sectionTitle}>
         {t('admin.searchFolder.title')}
-      </h3>
-      {kind === 'template' && <p className={styles.note}>{t('admin.searchFolder.template')}</p>}
+      </SectionHeading>
+      {kind === 'template' && <Note>{t('admin.searchFolder.template')}</Note>}
       {asked.isError ? (
         <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} />
       ) : asked.data === undefined ? (
-        <p className={styles.note}>{t('common.loading')}</p>
+        <Note>{t('common.loading')}</Note>
       ) : (
         <RuleForm folder={asked.data} node={node} root={root} kind={kind} />
       )}

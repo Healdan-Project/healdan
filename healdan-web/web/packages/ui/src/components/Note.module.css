@@ -1,0 +1,21 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* No margin of its own, and at no specificity, so the page's class says where it stands */
+:where(.quietNote) {
+  margin: 0;
+}
+
+.quietNote {
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+.wordTag {
+  flex: none;
+  padding: 0 var(--hd-space-2);
+  border-radius: var(--hd-radius-small);
+  background: var(--hd-pill);
+  color: var(--hd-text);
+  font-size: var(--hd-font-size-small);
+}

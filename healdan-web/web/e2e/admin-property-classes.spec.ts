@@ -429,8 +429,8 @@ test("the property is a column of the Class's folders, sorted by, and empty and 
     const saved = admin.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/admin/properties/classes/columns' && response.request().method() === 'PUT')
     await panel.getByRole('group', { name: `Properties of ${names.invoices}`, exact: true }).getByText(names.property, { exact: true }).click()
     expect((await saved).status(), "saving the Class's layout").toBe(200)
-    await expect(panel.getByRole('group', { name: 'Shown' }).getByRole('checkbox', { name: names.property, exact: true })).toBeChecked()
-    await expect(panel.getByText(`Title | Doc # | Version | Author | Edit Date | ${names.property}`)).toBeVisible()
+    await expect(panel.getByRole('group', { name: 'Shown, in This Order' }).getByRole('checkbox', { name: names.property, exact: true })).toBeChecked()
+    await expect(panel.getByRole('table', { name: 'Preview' }).getByRole('columnheader')).toHaveText(['Title', 'Doc #', 'Version', 'Author', 'Edit Date', names.property])
   })
 
   const heading = grid(user).getByRole('columnheader', { name: names.property, exact: true })

@@ -1,0 +1,15 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* A list's page and its Filters pane, side by side, each scrolling on its own */
+.filtersBeside {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+
+.filtersBesidePage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}

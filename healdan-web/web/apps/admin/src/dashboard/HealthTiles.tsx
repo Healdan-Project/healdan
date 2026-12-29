@@ -4,7 +4,7 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useId } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { StatusDot } from '@healdan/ui'
+import { SectionHeading, StatusDot } from '@healdan/ui'
 import type { DashboardAnswer } from '../queries'
 import { ServerLink } from '../frame/ServerLink'
 import { t } from '../strings'
@@ -73,9 +73,9 @@ export function HealthTiles({ dashboard }: { dashboard: UseQueryResult<Dashboard
   const id = useId()
   return (
     <section aria-labelledby={id} className={styles.part}>
-      <h2 id={id} className={styles.partTitle}>
+      <SectionHeading look="group" id={id} className={styles.partTitle}>
         {t('admin.health.title')}
-      </h2>
+      </SectionHeading>
       <PartState query={dashboard}>
         <ul className={styles.tiles}>
           {(dashboard.data?.health ?? []).map((tile) => (

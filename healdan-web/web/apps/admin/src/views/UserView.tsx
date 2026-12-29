@@ -6,7 +6,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ApiError, apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, useApi, useMe } from '@healdan/shell'
-import { Button, formatDate, formatDateTime, Icon, type IconName, PageHead, StatusDot, Tabs, toast } from '@healdan/ui'
+import { Button, formatDate, formatDateTime, Icon, Note, PageHead, SectionHeading, StatusDot, Tabs, toast, type IconName } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { routes } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
@@ -92,9 +92,9 @@ function Section({ title, heading, wide = false, children }: { title: string; he
   const id = useId()
   return (
     <section aria-labelledby={id} className={wide ? `${styles.section} ${styles.wide}` : styles.section}>
-      <h2 id={id} ref={heading} tabIndex={heading ? -1 : undefined} className={styles.sectionTitle}>
+      <SectionHeading look="panel" id={id} ref={heading}>
         {title}
-      </h2>
+      </SectionHeading>
       {children}
     </section>
   )
@@ -295,8 +295,8 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
                       <dt>{t('admin.user.lastSignIn')}</dt>
                       <dd>{person.lastSignIn === null ? t('admin.users.never') : formatDateTime(person.lastSignIn)}</dd>
                     </dl>
-                    {person.readOnly && <p className={styles.note}>{t('admin.user.readOnly')}</p>}
-                    {person.admin && <p className={styles.note}>{t('admin.user.isAdmin')}</p>}
+                    {person.readOnly && <Note>{t('admin.user.readOnly')}</Note>}
+                    {person.admin && <Note>{t('admin.user.isAdmin')}</Note>}
                   </Section>
                   <Section title={t('admin.user.groups')}>
                     <GroupsEditor person={person} />

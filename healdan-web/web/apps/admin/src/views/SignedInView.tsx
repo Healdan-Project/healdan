@@ -5,8 +5,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { ApiError, apiPath, type adminComponents } from '@healdan/api'
-import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, PageHead, SelectField, Table, type TableSort, toast } from '@healdan/ui'
+import { ErrorPanel, FiltersBeside, FiltersFunnel, useApi, useFiltersBeside } from '@healdan/shell'
+import { FilterChips, FiltersGroup, Note, PageHead, RadioChoices, Table, toast, type FilterChip, type TableSort } from '@healdan/ui'
 import { routes, searchId } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
 import { useFocusWhenGone } from '../focus'
@@ -83,8 +83,8 @@ function SignOutQuestion({ session, onDone, onClose }: { session: A['SessionRow'
 /**
  * Monitoring's Signed In, at /admin/signed-in (Stage 2 spec 7.11, 03-the-rest.html): the sessions open now on this
  * server, by person until another column is sorted by, on the server, 100 at a time, each with what it's signed in
- * through, when, how lately and from where; filtered by a person, a search, and by what they're signed in through, the
- * filters and order in the address. Sign Out on a row asks first, then ends that one session; the administrator's own
+ * through, when, how lately and from where; filtered, in the Filters pane, by a person, a search, and by what they're
+ * signed in through, the filters and order in the address. Sign Out on a row asks first, then ends that one session; the administrator's own
  * has no button. Sign Out Everywhere stays on the person's page, which the note says. While a new read fails, the rows
  * it had stay, with a note.
  */
@@ -113,12 +113,6 @@ export function SignedInView({ search }: { search: SignedInSearch }) {
   const rows = useMemo(() => listing.items.map(sessionRowOf), [listing.items])
   // Once the session signed out has gone from the list, the focus its Sign Out had goes to the heading
   useFocusWhenGone(signingOut === undefined && signedOut !== undefined && listing.total !== undefined && !listing.items.some((session) => session.key === signedOut), heading)
-  // Clear Filters goes once nothing is filtered, so the focus it had goes to the Person box
-  const personInput = useRef<HTMLInputElement | null>(null)
-  const personBox = useCallback((element: HTMLDivElement | null) => {
-    personInput.current = element?.querySelector('input') ?? null
-  }, [])
-  useFocusWhenGone(!filtered, personInput)
   const shown: TableSort = { column: search.sort ?? 'person', direction: search.order === 'desc' ? 'descending' : 'ascending' }
   const kept = listing.total !== undefined
 
@@ -129,62 +123,74 @@ export function SignedInView({ search }: { search: SignedInSearch }) {
 
   const empty = listing.isPending ? t('common.loading') : <p className={styles.empty}>{t(filtered ? 'admin.signedIn.noneMatch' : 'admin.signedIn.none')}</p>
 
-  return (
-    <div className={styles.view}>
-      <PageHead title={t('admin.signedIn.title')} titleId={headingId} titleRef={heading} count={!listing.isStale && listing.total !== undefined && plural('admin.signedIn.count', listing.total)} />
-      <StaleNote failed={listing.isError && kept} onRetry={listing.refetch} />
-      <div role="group" aria-label={t('admin.signedIn.filters')} className={styles.filters}>
-        <div ref={personBox} className={styles.filter}>
-          <PersonPicker
-            label={t('admin.signedIn.person')}
-            accounts="users"
-            value={person}
-            onChange={(next) => {
-              choosePerson(next)
-              change({ user: next?.id })
-            }}
-          />
-        </div>
-        <div className={styles.filter}>
-          <SelectField
-            label={t('admin.signedIn.through')}
-            value={search.through ?? ''}
-            onChange={(value) => change({ through: isSessionThrough(value) ? value : undefined })}
-            options={sessionThroughs.map((through) => ({ value: through, label: t(through === 'browser' ? 'admin.signedIn.throughBrowser' : 'admin.signedIn.throughDevice') }))}
-            empty={t('admin.signedIn.throughAny')}
-          />
-        </div>
-        {filtered && (
-          <Button
-            onPress={() => {
-              choosePerson(null)
-              change({ user: undefined, through: undefined })
-            }}
-          >
-            {t('admin.signedIn.clear')}
-          </Button>
-        )}
-      </div>
-      {listing.isError && !kept ? (
-        <ErrorPanel error={listing.error} onRetry={listing.refetch} />
-      ) : (
-        <Table
-          aria-labelledby={headingId}
-          columns={columns}
-          {...widths}
-          rows={rows}
-          selectionMode="none"
-          sort={shown}
-          onSort={sortBy}
-          loadMore={listing.loadMore}
-          isLoadingMore={listing.isLoadingMore}
-          total={listing.total}
-          empty={empty}
-          busy={listing.isStale}
+  const filters = useFiltersBeside()
+  const throughName = (through: A['SessionRow']['through']) => t(through === 'browser' ? 'admin.signedIn.throughBrowser' : 'admin.signedIn.throughDevice')
+  const chips: FilterChip[] = []
+  if (search.user !== undefined) chips.push({ id: 'user', name: t('admin.signedIn.person'), text: person?.name ?? '…' })
+  if (search.through !== undefined) chips.push({ id: 'through', name: t('admin.signedIn.through'), text: throughName(search.through) })
+
+  function remove(ids: readonly string[]) {
+    if (ids.includes('user')) choosePerson(null)
+    change(Object.fromEntries(ids.map((id) => [id, undefined])))
+  }
+
+  const controls = (
+    <>
+      <FiltersGroup>
+        <PersonPicker
+          label={t('admin.signedIn.person')}
+          accounts="users"
+          value={person}
+          onChange={(next) => {
+            choosePerson(next)
+            change({ user: next?.id })
+          }}
         />
-      )}
-      <p className={people.note}>{t('admin.signedIn.note')}</p>
-      {signingOut !== undefined && <SignOutQuestion session={signingOut} onDone={() => setSignedOut(signingOut.key)} onClose={() => setSigningOut(undefined)} />}
-    </div>
+      </FiltersGroup>
+      <FiltersGroup>
+        <RadioChoices
+          label={t('admin.signedIn.through')}
+          choices={[{ value: '', label: t('admin.signedIn.throughAny') }, ...sessionThroughs.map((through) => ({ value: through, label: throughName(through) }))]}
+          value={search.through ?? ''}
+          onChange={(value) => change({ through: isSessionThrough(value) ? value : undefined })}
+        />
+      </FiltersGroup>
+    </>
+  )
+
+  return (
+    <FiltersBeside filters={filters} controls={controls}>
+      <div className={styles.view}>
+        <PageHead
+          title={t('admin.signedIn.title')}
+          titleId={headingId}
+          titleRef={heading}
+          count={!listing.isStale && listing.total !== undefined && plural('admin.signedIn.count', listing.total)}
+          actions={<FiltersFunnel filters={filters} active={chips.length} />}
+        />
+        <StaleNote failed={listing.isError && kept} onRetry={listing.refetch} />
+        <FilterChips chips={chips} onRemove={(id) => remove([id])} onClear={() => remove(['user', 'through'])} onEmpty={filters.focusButton} />
+        {listing.isError && !kept ? (
+          <ErrorPanel error={listing.error} onRetry={listing.refetch} />
+        ) : (
+          <Table
+            aria-labelledby={headingId}
+            columns={columns}
+            {...widths}
+            rows={rows}
+            selectionMode="none"
+            sort={shown}
+            onSort={sortBy}
+            loadMore={listing.loadMore}
+            isLoadingMore={listing.isLoadingMore}
+            total={listing.total}
+            empty={empty}
+            busy={listing.isStale}
+          />
+        )}
+        <Note>{t('admin.signedIn.note')}</Note>
+        {signingOut !== undefined && <SignOutQuestion session={signingOut} onDone={() => setSignedOut(signingOut.key)} onClose={() => setSigningOut(undefined)} />}
+      </div>
+    </FiltersBeside>
   )
 }

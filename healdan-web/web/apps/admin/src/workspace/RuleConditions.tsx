@@ -3,7 +3,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { filterKind, LONGEST_TEXT, MOST_PROPERTIES } from '@healdan/shell'
-import { CheckField, CheckGroup, DayRange, formatCount, Icon, IconButton, Notice, NumberRange, SelectField, TextField } from '@healdan/ui'
+import { CheckField, CheckGroup, DayRange, formatCount, Icon, IconButton, Note, Notice, NumberRange, SelectField, TextField } from '@healdan/ui'
 import { Problems, type Problem } from '../forms/Problems'
 import { PersonPicker } from '../pickers/PersonPicker'
 import { t } from '../strings'
@@ -76,9 +76,9 @@ export function RuleConditions({ conditions, docClass, classLabel, kind, offered
       <p id={headingId} className={styles.heading}>
         {t('admin.searchFolder.properties')}
       </p>
-      <p className={styles.note}>
+      <Note>
         {t('admin.searchFolder.everyCondition')} {docClass === '' ? t('admin.searchFolder.offeredEvery') : t('admin.searchFolder.offeredClass', { class: classLabel })}
-      </p>
+      </Note>
       {conditions.map((condition, index) => {
         const { property, label } = condition
         // They hold Save back, so the group is described by them
@@ -130,9 +130,9 @@ export function RuleConditions({ conditions, docClass, classLabel, kind, offered
               />
             </div>
             {emailsNote !== undefined && (
-              <p id={emailsNote} className={styles.note}>
+              <Note id={emailsNote}>
                 {t('admin.searchFolder.emailsOnly')}
-              </p>
+              </Note>
             )}
             <Problems problems={problems} />
             {(refused.get(property) ?? []).map((sentence, i) => (

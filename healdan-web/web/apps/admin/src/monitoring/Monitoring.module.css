@@ -28,15 +28,6 @@
   white-space: nowrap;
 }
 
-.tag {
-  flex: none;
-  padding: 0 var(--hd-space-2);
-  border-radius: var(--hd-radius-small);
-  background: var(--hd-pill);
-  color: var(--hd-text);
-  font-size: var(--hd-font-size-small);
-}
-
 /* A fault's details: a region of its own below the list, which scrolls inside when it's long */
 .details {
   display: flex;
@@ -62,12 +53,6 @@
   display: flex;
   align-items: center;
   gap: var(--hd-space-3);
-}
-
-.detailsTitle {
-  margin: 0;
-  font-size: var(--hd-font-size);
-  font-weight: var(--hd-weight-bold);
 }
 
 .close {
@@ -100,9 +85,6 @@
 
 .partTitle {
   margin: 0 0 var(--hd-space-2);
-  color: var(--hd-text-secondary);
-  font-size: var(--hd-font-size-small);
-  font-weight: var(--hd-weight-bold);
 }
 
 /* The latest message and the stack, as the server logged them: their own lines kept, wrapped where they're long */
@@ -118,11 +100,6 @@
   font-size: var(--hd-font-size-small);
   line-height: 1.45;
   white-space: pre-wrap;
-}
-
-.note {
-  margin: 0;
-  color: var(--hd-text-secondary);
 }
 
 .buttons {

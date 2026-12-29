@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { expect, test, type BrowserContext, type Page, type Response } from '@playwright/test'
-import { ADMIN_PASSWORD, ADMIN_USERNAME, escape, escaped, signIn, tabTo } from './helpers'
+import { ADMIN_PASSWORD, ADMIN_USERNAME, escape, escaped, openFilters, signIn, tabTo } from './helpers'
 
 // Healdan Admin's Phase 6 end to end (admin spec 8.9, 13 and 17.1), as the stack's admin, on a folder of this run's own,
 // `Reindex <run>` in the specs' E2E folder in matter 1.1, holding a folder `Filed <run>` with three text documents it files
@@ -390,10 +390,10 @@ test("a matter's page and the Workspace Editor's folder open the Reindex dialog 
 test("the Audit Trail has the folder's reindex, started by admin", async () => {
   await page.goto('/admin/audit')
   await expect(main(page).getByRole('heading', { level: 1, name: 'Audit Trail' })).toBeVisible()
-  const kinds = main(page).getByRole('group', { name: 'Kind' })
+  const kinds = (await openFilters(page)).getByRole('group', { name: 'Kind' })
   await kinds.getByText('Administration', { exact: true }).click()
   await expect(kinds.getByRole('checkbox', { name: 'Administration' })).toBeChecked()
-  await main(page).getByRole('group', { name: 'Filters' }).getByRole('textbox', { name: 'Doc #, Name or Address' }).fill(names.folder)
+  await main(page).getByRole('textbox', { name: 'Doc #, Name or Address' }).fill(names.folder)
   const rows = main(page).getByRole('grid', { name: 'Audit Trail' }).getByRole('row').filter({ has: page.getByRole('rowheader') })
   const started = rows.filter({ has: page.getByRole('gridcell', { name: 'Started a reindex', exact: true }) })
   await expect(started).toHaveCount(1)

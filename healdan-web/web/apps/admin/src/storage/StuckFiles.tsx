@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, sortByKeys, useApi } from '@healdan/shell'
-import { Button, Dialog, DialogButtons, formatCount, Table, toast, type TableSort } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, formatCount, Note, Table, toast, type TableSort } from '@healdan/ui'
 import { useListWidths } from '../lists/useListColumns'
 import { useRowsHeight } from '../lists/useRowsHeight'
 import { adminKeys } from '../queries'
@@ -115,12 +115,12 @@ export function StuckFiles({ list, stuck }: Pick<StuckFilesProps, 'list' | 'stuc
   return (
     <>
       {partial && (
-        <p className={styles.note}>
+        <Note>
           {t('admin.stuck.listed', { shown: formatCount(rows.length), stuck: formatCount(stuck) })}
           {sort !== undefined && ` ${t('admin.stuck.sortedListed')}`}
-        </p>
+        </Note>
       )}
-      <p className={styles.note}>{t('admin.stuck.select')}</p>
+      <Note>{t('admin.stuck.select')}</Note>
       <div ref={boxRef} className={styles.stuckList} style={{ height }}>
         <Table
           aria-label={t('admin.stuck.list')}

@@ -3,7 +3,7 @@
 
 import { Link } from '@tanstack/react-router'
 import type { adminComponents } from '@healdan/api'
-import { Button, formatDateTime, type TableColumn, type TableRow } from '@healdan/ui'
+import { Button, formatDateTime, Tag, type TableColumn, type TableRow } from '@healdan/ui'
 import { routes } from '../addresses'
 import { t } from '../strings'
 import { isSessionSort } from './checkoutsAndSessions'
@@ -61,7 +61,7 @@ export function sessionColumns(onSignOut: (session: A['SessionRow']) => void): T
           {session.own && (
             <>
               {' '}
-              <span className={styles.tag}>{t('admin.signedIn.you')}</span>
+              <Tag>{t('admin.signedIn.you')}</Tag>
             </>
           )}
         </span>

@@ -5,10 +5,11 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
-import { ErrorPanel, idFrom, shownSort, useApi } from '@healdan/shell'
-import { Button, Icon, PageHead, SelectField, Table, type TableSort, TextField } from '@healdan/ui'
+import { ErrorPanel, FiltersBeside, idFrom, shownSort, useApi, useFiltersBeside } from '@healdan/shell'
+import { Button, FilterChips, FiltersGroup, Icon, PageHead, RadioChoices, Table, TextField, type FilterChip, type TableSort } from '@healdan/ui'
 import { groupIdFrom, routes, userHref } from '../addresses'
 import type { SortOrder } from '../lists/usePagedList'
+import { ListTools } from '../lists/ListFilters'
 import { useChosen } from '../lists/useChosen'
 import { useListColumns } from '../lists/useListColumns'
 import { useWords } from '../lists/useWords'
@@ -65,13 +66,15 @@ function useGroupNamed(id: number | undefined, chosen: A['GroupBrief'] | null | 
   if (chosen !== undefined) return chosen
   if (id === undefined) return null
   if (fromRow !== undefined) return fromRow
-  return asked.data?.id === id ? { id: asked.data.id, name: asked.data.name } : null
+  if (asked.data?.id === id) return { id: asked.data.id, name: asked.data.name }
+  // By its id when the server can't name it, as for one that has gone, so the filter still says what it holds
+  return asked.isError ? { id, name: t('admin.users.groupById', { id }) } : null
 }
 
 /**
  * The Users list, at /admin/users (spec 8.7): each person with their username, groups, how they sign in, status, last
- * sign-in and devices, sorted by any column, filtered by the words typed (a name, a username or an
- * email), a group and a status, 100 rows at a time. The address keeps the order and the filters, so Back from a person's
+ * sign-in and devices, sorted by any column, found by the words typed (a name, a username or an
+ * email) and filtered, in the Filters pane, by a group and a status, 100 rows at a time. The address keeps the order and the filters, so Back from a person's
  * page comes back to the same list. Selecting a row opens the person's page, and New User adds a password account, then
  * opens theirs. While a new read fails, the rows it had stay, with a note that it couldn't refresh (P4-R15).
  */
@@ -107,77 +110,79 @@ export function UsersView({ search }: { search: UsersSearch }) {
 
   const empty = listing.isPending ? t('common.loading') : <p className={styles.empty}>{t(filtered ? 'admin.users.noneMatch' : 'admin.users.none')}</p>
 
-  return (
-    <div className={styles.view}>
-      <PageHead
-        title={t('admin.users.title')}
-        titleId={headingId}
-        count={!listing.isStale && listing.total !== undefined && plural('admin.users.count', listing.total)}
-        actions={
-          <Button variant="default" onPress={() => setAdding(true)}>
-            <Icon name="plus" size={14} /> {t('admin.users.new')}
-          </Button>
-        }
-      />
-      <StaleNote failed={listing.isError && kept} onRetry={listing.refetch} />
-      <div role="group" aria-label={t('admin.users.filters')} className={styles.filters}>
-        <div className={`${styles.filter} ${styles.words}`}>
-          <TextField label={t('admin.users.text')} value={words.text} onChange={words.type} />
-        </div>
-        <div className={styles.filter}>
-          <GroupPicker
-            label={t('admin.users.group')}
-            value={group}
-            onChange={(next) => {
-              chooseGroup(next)
-              change({ group: next?.id })
-            }}
-          />
-        </div>
-        <div className={styles.filter}>
-          <SelectField
-            label={t('admin.users.status')}
-            value={search.status ?? ''}
-            onChange={(value) => change({ status: isUserStatus(value) ? value : undefined })}
-            options={userStatuses.map((status) => ({ value: status, label: t(`admin.user.status.${status}`) }))}
-            empty={t('admin.users.allStatuses')}
-          />
-        </div>
-        {filtered && (
-          <Button
-            onPress={() => {
-              words.clear()
-              chooseGroup(null)
-              change({ q: undefined, group: undefined, status: undefined })
-            }}
-          >
-            {t('admin.users.clear')}
-          </Button>
-        )}
-      </div>
-      {listing.isError && !kept ? (
-        <ErrorPanel error={listing.error} onRetry={listing.refetch} />
-      ) : (
-        <Table
-          aria-labelledby={headingId}
-          columns={columns}
-          {...columnProps}
-          rows={rows}
-          selectionMode="none"
-          sort={shown}
-          onSort={sortBy}
-          onOpen={(key) => {
-            const id = idFrom(key)
-            if (id !== undefined) void navigate({ href: userHref(id) })
+  const filters = useFiltersBeside()
+  const chips: FilterChip[] = []
+  if (search.group !== undefined) chips.push({ id: 'group', name: t('admin.users.group'), text: group?.name ?? '…' })
+  if (search.status !== undefined) chips.push({ id: 'status', name: t('admin.users.status'), text: t(`admin.user.status.${search.status}`) })
+
+  function remove(ids: readonly string[]) {
+    if (ids.includes('group')) chooseGroup(null)
+    change(Object.fromEntries(ids.map((id) => [id, undefined])))
+  }
+
+  const controls = (
+    <>
+      <FiltersGroup>
+        <GroupPicker
+          label={t('admin.users.group')}
+          value={group}
+          onChange={(next) => {
+            chooseGroup(next)
+            change({ group: next?.id })
           }}
-          loadMore={listing.loadMore}
-          isLoadingMore={listing.isLoadingMore}
-          total={listing.total}
-          empty={empty}
-          busy={listing.isStale}
         />
-      )}
-      {adding && <NewUserDialog onCreated={(user) => void navigate({ href: userHref(user.id) })} onClose={() => setAdding(false)} />}
-    </div>
+      </FiltersGroup>
+      <FiltersGroup>
+        <RadioChoices
+          label={t('admin.users.status')}
+          choices={[{ value: '', label: t('admin.users.allStatuses') }, ...userStatuses.map((status) => ({ value: status, label: t(`admin.user.status.${status}`) }))]}
+          value={search.status ?? ''}
+          onChange={(value) => change({ status: isUserStatus(value) ? value : undefined })}
+        />
+      </FiltersGroup>
+    </>
+  )
+
+  return (
+    <FiltersBeside filters={filters} controls={controls}>
+      <div className={styles.view}>
+        <PageHead
+          title={t('admin.users.title')}
+          titleId={headingId}
+          count={!listing.isStale && listing.total !== undefined && plural('admin.users.count', listing.total)}
+          actions={
+            <Button variant="default" onPress={() => setAdding(true)}>
+              <Icon name="plus" size={14} /> {t('admin.users.new')}
+            </Button>
+          }
+        />
+        <StaleNote failed={listing.isError && kept} onRetry={listing.refetch} />
+        <ListTools find={<TextField label={t('admin.users.text')} value={words.text} onChange={words.type} />} filters={filters} active={chips.length} />
+        <FilterChips chips={chips} onRemove={(id) => remove([id])} onClear={() => remove(['group', 'status'])} onEmpty={filters.focusButton} />
+        {listing.isError && !kept ? (
+          <ErrorPanel error={listing.error} onRetry={listing.refetch} />
+        ) : (
+          <Table
+            aria-labelledby={headingId}
+            columns={columns}
+            {...columnProps}
+            rows={rows}
+            selectionMode="none"
+            sort={shown}
+            onSort={sortBy}
+            onOpen={(key) => {
+              const id = idFrom(key)
+              if (id !== undefined) void navigate({ href: userHref(id) })
+            }}
+            loadMore={listing.loadMore}
+            isLoadingMore={listing.isLoadingMore}
+            total={listing.total}
+            empty={empty}
+            busy={listing.isStale}
+          />
+        )}
+        {adding && <NewUserDialog onCreated={(user) => void navigate({ href: userHref(user.id) })} onClose={() => setAdding(false)} />}
+      </div>
+    </FiltersBeside>
   )
 }

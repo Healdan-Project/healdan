@@ -143,7 +143,7 @@ test("a Class's list columns reach its folders, and a person's own change stays 
     await expect(panel.getByRole('heading', { level: 2, name: docClass })).toBeVisible()
     // On Standard, which the chooser shows ticked, and Use Standard has nothing to clear
     await expect(panel.getByRole('button', { name: 'Use Standard' })).toBeDisabled()
-    const shownGroup = panel.getByRole('group', { name: 'Shown' })
+    const shownGroup = panel.getByRole('group', { name: 'Shown, in This Order' })
     await expect(shownGroup.getByRole('checkbox', { name: 'Title' })).toBeChecked()
     // Each tick is drawn at once and sends the whole list, a tick made while one is on its way going after it, so the
     // one request that holds Sent holds From too. webuser opens the folder only once the server has answered it.
@@ -155,12 +155,12 @@ test("a Class's list columns reach its folders, and a person's own change stays 
         (response.request().postData() ?? '').includes('"sent"'),
     )
     for (const name of ['From', 'Sent']) {
-      await panel.getByRole('group', { name: 'More Columns' }).getByText(name, { exact: true }).click()
+      await panel.getByRole('group', { name: 'Available' }).getByText(name, { exact: true }).click()
       await expect(shownGroup.getByRole('checkbox', { name })).toBeChecked()
     }
     expect((await saved).status(), "saving the Class's layout").toBe(200)
     await expect(panel.getByRole('button', { name: 'Use Standard' })).toBeEnabled()
-    await expect(panel.getByText('Title | Doc # | Version | Author | Edit Date | From | Sent')).toBeVisible()
+    await expect(panel.getByRole('table', { name: 'Preview' }).getByRole('columnheader')).toHaveText(['Title', 'Doc #', 'Version', 'Author', 'Edit Date', 'From', 'Sent'])
     await expect(panel.getByRole('table', { name: 'Class' }).getByRole('row').filter({ hasText: docClass })).toContainText('7 columns')
   })
 

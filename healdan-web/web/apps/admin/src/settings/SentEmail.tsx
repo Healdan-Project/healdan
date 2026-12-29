@@ -4,7 +4,7 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { Button, Dialog, DialogButtons, GroupChip } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, GroupChip, Note, SettingRow, SettingSelect, SettingsSection } from '@healdan/ui'
 import { routes } from '../addresses'
 import { Problems } from '../forms/Problems'
 import { FolderChoice } from '../index/ReindexChoices'
@@ -15,7 +15,6 @@ import { useFolderAccess, useWorkspaceTree } from '../workspace/queries'
 import { placed } from '../workspace/tree'
 import formStyles from '../forms/Form.module.css'
 import type { EmailPage } from './queries'
-import { SettingRow, SettingSelect, SettingsSection } from './SettingRow'
 import type { SettingsForm } from './SettingsPage'
 import styles from './Settings.module.css'
 
@@ -128,7 +127,7 @@ export function SentEmailSection({ values, stored, change, error }: Pick<Setting
           )}
         </>
       )}
-      <p className={`${styles.note} ${styles.sectionNote}`}>{t('admin.settings.email.sentNote')}</p>
+      <Note className={styles.sectionNote}>{t('admin.settings.email.sentNote')}</Note>
       {choosing && (
         <SentFolderDialog
           matter={openOn}

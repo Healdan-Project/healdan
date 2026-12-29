@@ -1,0 +1,106 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+.settingsSection {
+  display: flex;
+  flex-direction: column;
+}
+
+.settingsSectionTitle {
+  margin-bottom: var(--hd-space-2);
+}
+
+/* A setting: its name on the left, its control on the right, a line between it and the next */
+.settingRow {
+  display: grid;
+  grid-template-columns: minmax(180px, 2fr) minmax(0, 3fr);
+  gap: var(--hd-space-2) var(--hd-space-5);
+  align-items: start;
+  padding: var(--hd-space-3) 0;
+  border-bottom: 1px solid var(--hd-line);
+}
+
+/* In a narrow window the control goes under its name */
+@media (max-width: 640px) {
+  .settingRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.settingName {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-1);
+  padding-top: 3px;
+}
+
+.settingLabel {
+  color: var(--hd-text);
+}
+
+.settingHint {
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+.settingControl {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--hd-space-2);
+  min-width: 0;
+}
+
+.settingWithUnit {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hd-space-2) var(--hd-space-3);
+  max-width: 100%;
+}
+
+.settingUnit {
+  color: var(--hd-text-secondary);
+}
+
+.settingError {
+  color: var(--hd-required);
+  font-size: var(--hd-font-size-small);
+}
+
+.settingNumber {
+  width: 10ch;
+  text-align: end;
+}
+
+.settingText {
+  width: 36ch;
+  max-width: 100%;
+}
+
+.settingLines {
+  width: 44ch;
+  max-width: 100%;
+}
+
+.settingSelect {
+  max-width: 100%;
+}
+
+.settingSwitch {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--hd-accent-fill);
+}
+
+.settingSwitch:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+}
+
+.settingChoice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hd-space-2);
+}

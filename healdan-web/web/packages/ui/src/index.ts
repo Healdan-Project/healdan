@@ -13,14 +13,38 @@ export { ContextMenu, ItemContextMenu, type ContextMenuProps, type ItemMenu } fr
 export { Tree, type TreeNode, type TreeProps } from './components/Tree'
 export { COLUMN_TYPE, Table, type TableColumn, type TableColumnChoice, type TableProps, type TableResizing, type TableRow, type TableSort } from './components/Table'
 export { CheckGroup, type Choice, type CheckGroupProps } from './components/CheckGroup'
+export { FiltersButton, type FiltersButtonProps } from './components/FiltersButton'
+export { FiltersGroup, FiltersNote, FiltersPane } from './components/FiltersPane'
+export { FilterChips, type FilterChip, type FilterChipsProps } from './components/FilterChips'
 export { FilterRow, type FilterRowProps } from './components/FilterRow'
 export { NumberRange, type NumberRangeProps } from './components/NumberRange'
-export { DayRange, useDayRange, type Days, type UnfinishedDays } from './components/DayRange'
+export { DayRange, daysText, useDayRange, type Days, type UnfinishedDays } from './components/DayRange'
 export { ColumnsChooser, type ColumnsChooserProps } from './components/ColumnsChooser'
 export { ColumnsPanel, type ColumnsPanelProps } from './components/ColumnsPanel'
 export { RadioChoices, type RadioChoice, type RadioChoicesProps } from './components/RadioChoices'
 export { DatePicker, type DatePickerProps } from './components/DatePicker'
 export { CheckField, SelectField, TextField, type CheckFieldProps, type SelectFieldProps, type TextFieldProps } from './components/Fields'
+export { InputBox, SelectBox, TextAreaBox } from './components/FieldBoxes'
+export {
+  SettingList,
+  SettingNumber,
+  SettingRow,
+  SettingSelect,
+  SettingsSection,
+  SettingSwitch,
+  SettingText,
+  listOf,
+  type SettingControl,
+  type SettingListProps,
+  type SettingNumberProps,
+  type SettingRowProps,
+  type SettingSelectProps,
+  type SettingSwitchProps,
+  type SettingTextProps,
+} from './components/SettingRow'
+export { typedNumber } from './typedNumber'
+export { SectionHeading, type SectionHeadingProps } from './components/SectionHeading'
+export { Note, Tag, type NoteProps } from './components/Note'
 export { Dialog, type DialogProps } from './components/Dialog'
 export { Overlay, type OverlayProps } from './components/Overlay'
 export { ComboBox, type ComboBoxOption, type ComboBoxProps, type ComboBoxSection } from './components/ComboBox'

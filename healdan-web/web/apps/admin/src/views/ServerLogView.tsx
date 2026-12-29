@@ -4,7 +4,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useRef } from 'react'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, Icon, PageHead, SelectField, StatusDot, Tabs, TextField, ToggleButtons } from '@healdan/ui'
+import { Button, Icon, Note, PageHead, SelectField, StatusDot, Tabs, TextField, ToggleButtons } from '@healdan/ui'
 import { routes } from '../addresses'
 import { useDownload } from '../download'
 import { Refusal } from '../forms/Refusal'
@@ -99,8 +99,8 @@ export function ServerLogView({ search }: { search: ServerLogSearch }) {
   const download = useDownload(shown === undefined ? '' : logFileUrl(api.url, shown.name))
 
   let body
-  if (list === undefined) body = logs.isError ? <ErrorPanel error={logs.error} onRetry={() => void logs.refetch()} /> : <p className={styles.note}>{t('common.loading')}</p>
-  else if (list.length === 0) body = <p className={styles.note}>{t('admin.serverLog.noLogs')}</p>
+  if (list === undefined) body = logs.isError ? <ErrorPanel error={logs.error} onRetry={() => void logs.refetch()} /> : <Note>{t('common.loading')}</Note>
+  else if (list.length === 0) body = <Note>{t('admin.serverLog.noLogs')}</Note>
   else if (shown === undefined) body = null
   else if (lines.state === 'failed') body = <ErrorPanel error={lines.error} onRetry={lines.retry} />
   else body = <LogLines label={shown.label} lines={lines} filtered={filtered} />
@@ -175,10 +175,10 @@ export function ServerLogView({ search }: { search: ServerLogSearch }) {
                 {unknown && <Refusal>{t('admin.serverLog.unknownLog', { name: search.log ?? '' })}</Refusal>}
                 {/* Said as each comes, there before it has words: a failed read of what's new once, however many tries follow */}
                 <div role="status" className={styles.notes}>
-                  {lines.pollFailed && <p className={styles.note}>{t('admin.serverLog.pollFailed')}</p>}
-                  {lines.followLost && <p className={styles.note}>{t('admin.serverLog.followLost')}</p>}
-                  {lines.rolled && <p className={styles.note}>{t('admin.serverLog.rolled')}</p>}
-                  {lines.pausedToKeep && <p className={styles.note}>{t('admin.serverLog.pausedToKeep')}</p>}
+                  {lines.pollFailed && <Note>{t('admin.serverLog.pollFailed')}</Note>}
+                  {lines.followLost && <Note>{t('admin.serverLog.followLost')}</Note>}
+                  {lines.rolled && <Note>{t('admin.serverLog.rolled')}</Note>}
+                  {lines.pausedToKeep && <Note>{t('admin.serverLog.pausedToKeep')}</Note>}
                 </div>
                 {body}
               </>

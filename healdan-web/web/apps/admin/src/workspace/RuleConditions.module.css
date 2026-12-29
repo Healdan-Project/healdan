@@ -20,12 +20,6 @@
   text-transform: uppercase;
 }
 
-.note {
-  margin: 0;
-  color: var(--hd-text-secondary);
-  font-size: var(--hd-font-size-small);
-}
-
 .condition {
   display: flex;
   flex-direction: column;

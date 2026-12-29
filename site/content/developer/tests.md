@@ -1511,8 +1511,7 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     **Show Earlier** by the keyboard, fourteen times at most, on each log in turn, the main log last, until one reaches
     its start, where the focus moves to the box of lines, and says in the run's output which log did, or that none
     did, as that depends on how long the stack has run. Errors answers `200` for its first read and for each window,
-    **Area**, **Unresolved Only** and words no fault holds; **Clear Filters** leaves the focus on **Message or
-    Logger**; and it opens the first fault's details when there is one (none resolved), the list and the details
+    **Area**, **Unresolved Only** and words no fault holds; **Clear All** leaves the focus on the funnel; and it opens the first fault's details when there is one (none resolved), the list and the details
     sharing the page at 1,280 × 800 and 768 pixels. Background Jobs lists Healdan's jobs and LogicalDOC's tasks, and
     **Schedule…** opens on Tags Processor's schedule as its row says it and is cancelled, the focus back on the button,
     with no request that writes. Matter 1.1's **Activity** lists its rows, and `webuser`'s, with **Document** ticked
