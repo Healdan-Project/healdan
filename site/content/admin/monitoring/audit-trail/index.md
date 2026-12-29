@@ -191,9 +191,9 @@ couldn't read the rest. Export again.", or, should you be taken out of the `admi
 
 ## How Long Rows Are Kept
 
-Rows are kept for good: nothing deletes them. A document destroyed for good, by the Trash's nightly job or
-**Permanently Delete**, takes its own Document rows with it, and its folder's history keeps a Folder row of the
-destroy. The administration rows stay, and so does
+Rows are kept for good: nothing deletes them. A document destroyed for good, by
+[the Trash's nightly job](../../the-trash-and-removed-items/#the-nightly-job), takes its own Document rows with it, and
+its folder's history keeps a Folder row of the destroy. The administration rows stay, and so does
 [the Trash's record](../../the-trash-and-removed-items/#the-record-that-outlives-an-item) of it.
 
 ## What Isn't Recorded

@@ -667,6 +667,7 @@ During the build, the owner also decided that a linked account can't use Logical
   - previews and thumbnails;
   - downloads;
   - the API and the add-ins.
+- **Shared UI, when the Walls app starts.** The person, matter and client pickers and the Admin app's list toolkit move to `@healdan/shell`, shaped by the Walls app's screens. It's step 5, the last, of the [shared UI audit](superpowers/specs/2026-12-12-shared-ui-audit.md) (§5; Healdan-Project/healdan#382).
 
 **Facts from the recon.** CE's permissions can only grant access, never deny it, and admins skip all checks. Walls therefore need changes to core permission evaluation and to search filtering. The details are in the capability map. Expect edits to upstream files, and design them to be as small as possible.
 
