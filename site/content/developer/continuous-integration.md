@@ -23,7 +23,7 @@ weight: 4
 | `build` | `build-logicaldoc.yml` | Checks for links to LogicalDOC's docs (`check-logicaldoc-doc-links.py`), for LogicalDOC's servers (`check-logicaldoc-hosts.py`), for approved Maven repositories (`check-maven-repositories.py`), for MariaDB's, Oracle's and SQL Server's drivers (`check-database-drivers.py`), for the licences of the User app's npm packages (`check-web-licences.py`) and for imports of LogicalDOC's GUI classes or GWT in Healdan's code (`check-gui-imports.py`), compiles every module except the WAR, and runs Healdan's tests in parallel shards, each with a PostgreSQL of its own (see below) |
 | `Test (amd64)`, `Test (arm64)` | `docker-image.yml` | Builds the image natively on each architecture, runs the init tool's unit tests, `WarParsersTest`, `WarStorageTest` and `WarHibernateTest`, and runs `docker/smoke-test.sh` against the image, M2's client flow through the API (`test-api.sh`), the helper's open-save-close cycle (its stack test), provider sign-in through a stand-in Keycloak (`test-signin.sh`) and storage backends against a stand-in Garage (`test-storage.sh`) included, all on PostgreSQL 18, with its browser tests in one browser on each architecture for a pull request, and its accessibility specs in Chromium alone unless it changes the web apps (see [Step 9's Browsers in the Image CI](#step-9s-browsers-in-the-image-ci)). The smoke test fails on an `ERROR` line in PostgreSQL's own log that its list doesn't expect (see [PostgreSQL's Log](../tests/#postgresqls-log)). A smoke test that fails uploads its logs and its failed browser tests' traces as an artifact (see [The Smoke Test's Results in the Image CI](#the-smoke-tests-results-in-the-image-ci)) |
 | `Clients` | `clients.yml` | Builds and tests the desktop clients in `clients/`: the helper on Ubuntu and macOS, the LibreOffice extension's Python tests and the Office add-in's Node tests on Ubuntu (see below) |
-| `Web` | `web.yml` | Builds and tests the User app and the Admin app in `healdan-web/web`: generates the APIs' types, typechecks, lints, runs the tests and builds (see below) |
+| `Web` | `web.yml` | Builds and tests the User app and the Admin app in `healdan-web/web`: generates the APIs' types, typechecks, lints, runs the tests in parallel shards and builds (see [The Web Check](#the-web-check)) |
 | `Docs site` | `docs-site.yml` | Runs the script tests, builds the docs site strictly, checks its sources (`check-site-sources.py`) and its internal links (`check-site-links.py`), and on pushes to `master` publishes it |
 
 ## How `build` Runs
@@ -125,13 +125,13 @@ admin API's contract beside it, `openapi-admin.yaml`, doesn't count, as the help
 client test jobs. `web` is true when the pull request changes anything under `healdan-web/` but Markdown outside a
 `src/` folder, `web.yml` itself, either contract, which the apps' types are generated from, or `healdan-core`'s
 `FileKinds.java` and `HealdanConstants.java`, the server's kinds of file, which the kind icons' test and
-`scripts/file-kinds.test.mjs` read. It gates the `Web` check's app job. A push always gets
+`scripts/file-kinds.test.mjs` read. It gates the `Web` check's app jobs. A push always gets
 all three true.
 
 Every workflow still reports its required checks when its steps are skipped, so `master`'s ruleset can require
 them all.
 
-| The pull request changes | `build` shards | Docker `Test` jobs | Client test jobs | `Web` app job |
+| The pull request changes | `build` shards | Docker `Test` jobs | Client test jobs | `Web` app jobs |
 |---|---|---|---|---|
 | Only the helper, the extension or the icons in `clients/` | Skipped | Skipped | Run | Skipped |
 | `clients/office/`, other than Markdown | Run | Run | Run | Skipped |
@@ -152,13 +152,26 @@ or the icons rebuilds it.
 `web.yml` has no paths filter either, so every pull request runs it and the check can be required. Its jobs are:
 
 1. **`changes`** runs `code-changed.sh`.
-2. **`User app (ubuntu-24.04)`** sets up the Node version in `healdan-web/web/.nvmrc` and, in `healdan-web/web`,
+2. **`App checks and build`** sets up the Node version in `healdan-web/web/.nvmrc` and, in `healdan-web/web`,
    runs `npm ci --ignore-scripts`, `npm run generate` (the APIs' types, from `openapi.yaml` and
-   `openapi-admin.yaml`), `npm run typecheck` (each app on its own), `npm run lint`, `npm test` and `npm run build`.
-   Despite its name, it covers every app in the workspace: the User app, the Admin app, the sign-in page and the
-   helper's pages.
-3. **`Web`** is the check to require. It passes when the app job passed, or when it was skipped because nothing under
-   `healdan-web/`, nor `web.yml`, nor either contract, nor the server's kinds of file changed. A cancelled run fails it.
+   `openapi-admin.yaml`), `npm run typecheck` (each app on its own), `npm run lint`, the tests of the build's scripts
+   (`node --test 'scripts/*.test.mjs'`) and `npm run build`.
+3. **`App tests (1 of 3)`** to **`App tests (3 of 3)`** run beside it. Each installs the packages and generates the
+   types, which a test reads, then runs its share of Vitest's tests with `npx vitest run --shard=<n>/3`. A failing
+   shard doesn't stop the others, so one run shows every failing test.
+4. **`Web`** is the check to require. It passes when the checks and every shard passed, or when they were skipped
+   because nothing under `healdan-web/`, nor `web.yml`, nor either contract, nor the server's kinds of file changed. A
+   job that failed, timed out or was cancelled fails it.
+
+These jobs cover every app in the workspace: the User app, the Admin app, the sign-in page and the helper's pages.
+Between them, jobs 2 and 3 run what `npm test` runs on your own computer, so a test runner added to that script needs
+a step in `web.yml` too.
+
+Until December 2026 one job ran everything in 10 to 15 minutes, 8 to 12 of them Vitest's tests, and a slow runner
+reached its 15-minute limit. Vitest gives each shard the same number of test files, picked by a hash of their paths
+rather than by how long they take, so a new test file needs no entry anywhere, and the shards' times differ a little.
+To add a shard, add its number to `matrix.shard` in `web.yml`: the shards' names and `--shard` take the count from the
+list.
 
 `check-web-licences.py` runs in `build`'s `checks` job, not here, so a package with a licence Healdan can't pass on
 fails there. It reads `healdan-web/web/package-lock.json` and fails on a package the app ships (one the lockfile

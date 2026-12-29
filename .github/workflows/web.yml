@@ -1,11 +1,11 @@
 name: Web
 
-# Builds and tests the User app in healdan-web/web (an npm workspace): the generated API types, the typecheck, ESLint,
-# the unit tests and the production build. The Maven build (build-logicaldoc.yml) skips Node with -Dhealdan.web.skip=true,
+# Builds and tests the web apps in healdan-web/web (an npm workspace): the generated API types, the typecheck, ESLint,
+# the unit tests, in shards side by side, and the production build. The Maven build (build-logicaldoc.yml) skips Node with -Dhealdan.web.skip=true,
 # and the Docker image build runs the same build through Maven.
 #
-# No paths filter: the Web check should be required, so every pull request runs the workflow and the app job skips
-# itself when code-changed.sh says the app didn't change: nothing under healdan-web/, this workflow or the API contracts
+# No paths filter: the Web check should be required, so every pull request runs the workflow and the app's jobs skip
+# themselves when code-changed.sh says the app didn't change: nothing under healdan-web/, this workflow or the API contracts
 # (healdan-api's openapi.yaml and openapi-admin.yaml, which the apps' types are generated from). The Web job, the check,
 # then passes at once.
 
@@ -40,12 +40,14 @@ jobs:
         id: changes
         run: bash .github/scripts/code-changed.sh
 
-  app:
-    name: User app (ubuntu-24.04)
+  # Everything but Vitest's tests: the typecheck, ESLint, the tests of the build's scripts and the production build.
+  checks:
+    name: App checks and build
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # It took about 2 to 3 minutes in December 2026.
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: healdan-web/web
@@ -73,26 +75,78 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Test
-        run: npm test
+      # The second half of `npm test`; the tests job runs the first
+      - name: Test the build's scripts
+        run: node --test 'scripts/*.test.mjs'
 
       - name: Build
         run: npm run build
 
-  # The check master's ruleset requires: it passes when the app job did, or was skipped because nothing changed.
+  # Vitest's tests, the first half of `npm test`, in shards side by side. Vitest gives each shard the same number of test
+  # files, in the order of a hash of their paths, so a new test file needs no entry here. To add a shard, add its number
+  # to the list: the count comes from the list's length.
+  tests:
+    name: App tests (${{ matrix.shard }} of ${{ strategy.job-total }})
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    strategy:
+      # A failing shard leaves the others running, so one run shows every failing test.
+      fail-fast: false
+      matrix:
+        shard: [ 1, 2, 3 ]
+    runs-on: ubuntu-24.04
+    # On one runner the tests took 8 to 12 minutes in December 2026, as some runners are half as fast again as others. A
+    # shard takes about a third of that, and a minute or so of setup. Add a shard when the slowest take 8 minutes.
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: healdan-web/web
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: healdan-web/web/.nvmrc
+          cache: npm
+          cache-dependency-path: healdan-web/web/package-lock.json
+
+      - name: Install the packages
+        run: npm ci --ignore-scripts
+
+      # A test reads the generated types (folderColumns.test.ts, in packages/shell)
+      - name: Generate the API types
+        run: npm run generate
+
+      - name: Test
+        run: npx vitest run --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  # The check master's ruleset requires. It passes when the checks and every shard passed, or when they were skipped
+  # because nothing changed. It runs even when the run is cancelled, and then fails, so a cancelled run can't count as a
+  # pass. A matrix's result is success only when every shard's is.
   web:
     name: Web
-    needs: [ changes, app ]
+    needs: [ changes, checks, tests ]
     if: always()
     runs-on: ubuntu-24.04
     steps:
       - name: Report the result
         env:
           CHANGES: ${{ needs.changes.result }}
-          APP: ${{ needs.app.result }}
+          CHECKS: ${{ needs.checks.result }}
+          TESTS: ${{ needs.tests.result }}
           WEB: ${{ needs.changes.outputs.web }}
         run: |
-          [ "$CHANGES" = success ] || exit 1
-          [ "$APP" = success ] && exit 0
-          [ "$APP" = skipped ] && [ "$WEB" = false ] && exit 0
+          echo "changes: $CHANGES, checks: $CHECKS, tests: $TESTS, web changed: $WEB"
+          if [ "$CHANGES" = success ]; then
+            if [ "$CHECKS" = success ] && [ "$TESTS" = success ]; then
+              exit 0
+            fi
+            if [ "$CHECKS" = skipped ] && [ "$TESTS" = skipped ] && [ "$WEB" = false ]; then
+              exit 0
+            fi
+          fi
+          echo "::error::The app's checks or a test shard didn't pass"
           exit 1
