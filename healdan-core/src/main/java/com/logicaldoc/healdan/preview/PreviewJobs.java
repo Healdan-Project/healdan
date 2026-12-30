@@ -20,6 +20,7 @@ import com.logicaldoc.util.spring.Context;
 
 /**
  * The queue of file versions waiting for their PDF conversion (spec section 7.1),
+ * or, for a PDF or a picture, for their thumbnail ({@link FileThumbnails}),
  * kept in {@code hd_preview_job}. It works through a {@code JdbcTemplate} on
  * the shared {@code DataSource}, which joins a Spring or Hibernate
  * transaction that is open on the calling thread. So the listener's insert

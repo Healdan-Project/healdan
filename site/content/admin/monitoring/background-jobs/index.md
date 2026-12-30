@@ -45,8 +45,8 @@ database that the first pass has ended.
 
 Healdan's jobs, in the list's order:
 
-- **Previews** makes the [Office previews](../../office-previews/), one file at a time, as Office files are filed and
-  saved.
+- **Previews** makes the [Office previews](../../office-previews/), and the thumbnails of Office files, PDFs and
+  pictures, one file at a time, as they're filed and saved.
 - **Email Index** gives each email filed before Healdan kept Message-IDs its Message-ID, so that it counts as filed in
   its matter. It shows **Done** once its first pass has ended.
 - **Trash Destroyer**, each night at 02:47, server time, destroys what was

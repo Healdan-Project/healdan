@@ -103,6 +103,15 @@ public class PreviewStateTest extends AbstractHealdanTestCase {
 		assertEquals(PreviewState.NONE, PreviewState.of(word, word.getFileVersion()));
 	}
 
+	/** Its job makes a thumbnail, never a PDF, so there's no preview to wait for */
+	@Test
+	public void testPictureWaitingForItsThumbnailIsNone() throws Exception {
+		Document tiff = fx.upload(folder, "a.tiff", "II", fx.admin());
+		PreviewJobs.get().add(tiff.getId(), tiff.getFileVersion(), Instant.now());
+
+		assertEquals(PreviewState.NONE, PreviewState.of(tiff, tiff.getFileVersion()));
+	}
+
 	@Test
 	public void testZipIsNone() throws Exception {
 		Document zip = fx.upload(folder, "a.zip", "PK", fx.admin());

@@ -58,7 +58,7 @@ public class PreviewDocumentListener implements DocumentListener {
 	@Override
 	public void afterFileStore(Document document, DocumentHistory transaction, Map<String, Object> dictionary) {
 		try {
-			if (document != null && OfficeFormats.isOffice(document.getFileName()))
+			if (document != null && PreviewWorker.handles(document.getFileName()))
 				Savepoints.run(jdbc(),
 						() -> PreviewJobs.get().add(document.getId(), document.getFileVersion(), Instant.now()));
 		} catch (Throwable t) {
@@ -79,7 +79,7 @@ public class PreviewDocumentListener implements DocumentListener {
 
 	/**
 	 * Starts over the job of the file version that the replace replaced, if it
-	 * holds an Office file, inside a savepoint
+	 * holds a file the worker handles, inside a savepoint
 	 * <p>
 	 * The savepoint holds one Hibernate read, {@code
 	 * VersionDAO.findByFileVersion}. Inside an outer transaction with
@@ -102,7 +102,7 @@ public class PreviewDocumentListener implements DocumentListener {
 				} catch (PersistenceException e) {
 					throw new Checked(e);
 				}
-				if (OfficeFormats.isOffice(fileName))
+				if (PreviewWorker.handles(fileName))
 					PreviewJobs.get().requeue(document.getId(), fileVersion, Instant.now());
 			});
 		} catch (Checked e) {

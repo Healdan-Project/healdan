@@ -36,7 +36,8 @@ import jakarta.annotation.PreDestroy;
 
 /**
  * Converts the queued Office file versions to PDF in the background, one at a
- * time (spec section 7.2). A daemon thread works through the due jobs of
+ * time (spec section 7.2), and makes the thumbnails of the queued PDFs and
+ * pictures ({@link FileThumbnails}), which need no conversion. A daemon thread works through the due jobs of
  * {@link PreviewJobs}; each conversion takes the runner's single background
  * permit, so interactive previews keep their slots. Each round reports to
  * {@link JobStatus} as the {@value #JOB} job (Admin app spec section 9.5).
@@ -232,7 +233,15 @@ public class PreviewWorker implements HealdanJob {
 	}
 
 	/**
-	 * Converts one queued file version, then removes or reschedules its job.
+	 * @param fileName the name of a file
+	 * @return true if its file versions are queued: an Office file, a PDF or a picture
+	 */
+	static boolean handles(String fileName) {
+		return OfficeFormats.isOffice(fileName) || FileThumbnails.isMadeFrom(fileName);
+	}
+
+	/**
+	 * Converts one queued file version, or makes its thumbnail, then removes or reschedules its job.
 	 * 
 	 * @param job the job
 	 * @param now the current time
@@ -248,6 +257,7 @@ public class PreviewWorker implements HealdanJob {
 	 */
 	private boolean process(PreviewJob job, Supplier<Instant> clock) {
 		PreviewJobs jobs = jobs();
+		boolean thumbnailOnly = false;
 		try {
 			Document doc = DocumentDAO.get().findById(job.docId());
 			if (doc == null) {
@@ -261,6 +271,14 @@ public class PreviewWorker implements HealdanJob {
 			// The version that holds the file, if it has a row yet
 			Version version = VersionDAO.get().findByFileVersion(doc.getId(), job.fileVersion());
 			if (doc.getDeleted() != 0 || !isWanted(doc, version)) {
+				jobs.done(job.docId(), job.fileVersion());
+				return false;
+			}
+
+			String fileName = version != null ? version.getFileName() : doc.getFileName();
+			thumbnailOnly = FileThumbnails.isMadeFrom(fileName);
+			if (thumbnailOnly) {
+				FileThumbnails.make(doc, job.fileVersion(), fileName);
 				jobs.done(job.docId(), job.fileVersion());
 				return false;
 			}
@@ -282,7 +300,7 @@ public class PreviewWorker implements HealdanJob {
 						job.fileVersion());
 				return false;
 			}
-			return failed(jobs, job, e, clock);
+			return failed(jobs, job, e, thumbnailOnly, clock);
 		}
 		return false;
 	}
@@ -292,9 +310,11 @@ public class PreviewWorker implements HealdanJob {
 	 *
 	 * @param failure what went wrong; also an Error: a job that ends neither
 	 *        done nor failed would block the queue behind it for good
+	 * @param thumbnailOnly true if the job makes a PDF's or a picture's thumbnail
 	 * @return true if LibreOffice was unavailable, so that the round should stop
 	 */
-	private boolean failed(PreviewJobs jobs, PreviewJob job, Throwable failure, Supplier<Instant> clock) {
+	private boolean failed(PreviewJobs jobs, PreviewJob job, Throwable failure, boolean thumbnailOnly,
+			Supplier<Instant> clock) {
 		if (failure instanceof LibreOfficeUnavailableException e) {
 			// Says nothing about the file, so it costs the job no try. The other jobs wait
 			// out the pause untouched; one probe and one warning per pause
@@ -315,9 +335,36 @@ public class PreviewWorker implements HealdanJob {
 			return false;
 		}
 		String message = failure.getMessage() != null ? failure.getMessage() : failure.getClass().getName();
+		if (thumbnailOnly) {
+			thumbnailFailed(jobs, job, message, clock.get());
+			return false;
+		}
 		log.warn("Cannot convert document {} version {}: {}", job.docId(), job.fileVersion(), message);
 		fail(jobs, job, message, clock.get());
 		return false;
+	}
+
+	/**
+	 * Records a failed try at a PDF's or a picture's thumbnail, and drops the
+	 * job after the last one, with one warning. The file's preview is the file
+	 * itself, so a job kept as given up on would tell administrators of a
+	 * missing preview that isn't. Never throws, as {@link #fail}.
+	 */
+	private static void thumbnailFailed(PreviewJobs jobs, PreviewJob job, String error, Instant now) {
+		if (job.attempts() + 1 < PreviewJobs.MAX_ATTEMPTS) {
+			log.info("Cannot make the thumbnail of document {} version {}, which is tried again: {}", job.docId(),
+					job.fileVersion(), error);
+			fail(jobs, job, error, now);
+			return;
+		}
+		log.warn("Document {} version {} gets no thumbnail, after {} failed tries; the last: {}", job.docId(),
+				job.fileVersion(), PreviewJobs.MAX_ATTEMPTS, error);
+		try {
+			jobs.done(job.docId(), job.fileVersion());
+		} catch (RuntimeException e) {
+			log.error("Cannot drop the thumbnail job of document {} version {}: {}", job.docId(), job.fileVersion(),
+					e.getMessage(), e);
+		}
 	}
 
 	/**
@@ -389,11 +436,11 @@ public class PreviewWorker implements HealdanJob {
 	/**
 	 * @param version the version that holds the file, null if it has no row
 	 *        yet: then it is the document's current file
-	 * @return false when the version isn't an Office file or is over the preview size limit
+	 * @return false when the version is of a type that isn't queued ({@link #handles}) or is over the preview size limit
 	 */
 	private static boolean isWanted(Document doc, Version version) throws Exception {
 		String name = version != null ? version.getFileName() : doc.getFileName();
-		if (!OfficeFormats.isOffice(name))
+		if (!handles(name))
 			return false;
 
 		String tenant = TenantDAO.get().getTenantName(doc.getTenantId());

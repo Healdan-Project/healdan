@@ -57,6 +57,9 @@ public enum PreviewState {
 		} catch (IOException e) {
 			throw new UncheckedIOException(e);
 		}
+		// Only an Office file's job makes a PDF: a picture's makes its thumbnail alone
+		if (!OfficeFormats.isOffice(fileName))
+			return NONE;
 		// A job that failed every try is kept as a record, and no one is converting it
 		Optional<PreviewJob> job = PreviewJobs.get().find(document.getId(), fileVersion);
 		return job.isPresent() && job.get().attempts() < PreviewJobs.MAX_ATTEMPTS ? PENDING : NONE;

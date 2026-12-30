@@ -477,6 +477,36 @@ public class SeedsTest extends AbstractHealdanTestCase {
 	}
 
 	@Test
+	public void testQueueThumbnailsIsABeanAndDoneAfterStartup() {
+		assertTrue(Context.get().getBeansOfType(SeedStep.class).stream()
+				.anyMatch(step -> step instanceof QueueThumbnailsSeed));
+		assertEquals("done", Context.get(HealdanSettings.class).get("seed.queue-thumbnails"));
+	}
+
+	@Test
+	public void testQueueThumbnailsQueuesCurrentPdfsAndPicturesOnly() throws Exception {
+		HealdanFixtures fx = new HealdanFixtures();
+		Matter matter = fx.matter(fx.client(997, "Healdan"), 1, "Previews", fx.store("Main"), "Documents");
+		Folder folder = FolderDAO.get()
+				.findByName(FolderDAO.get().findById(matter.getFolderId()), "Documents", Tenant.DEFAULT_ID, true).get(0);
+		for (String name : List.of("a.pdf", "b.PNG", "c.docx", "d.tiff", "e.eml", "f.zip"))
+			fx.upload(folder, name, "x", fx.admin());
+		Document g = fx.upload(folder, "g.pdf", "g", fx.admin());
+		jdbc().update("update ld_document set ld_deleted = 1 where ld_id = ?", g.getId());
+
+		// As on a stack upgraded from before Healdan made them: none is queued
+		jdbc().update("delete from hd_preview_job");
+		new QueueThumbnailsSeed(Context.get(DataSource.class)).run();
+		// A second run adds nothing
+		new QueueThumbnailsSeed(Context.get(DataSource.class)).run();
+
+		List<String> queued = jdbc().queryForList(
+				"select d.ld_filename || ' ' || j.hd_fileversion from hd_preview_job j join ld_document d on d.ld_id = j.hd_docid order by 1",
+				String.class);
+		assertEquals(List.of("a.pdf 1.0", "b.PNG 1.0", "d.tiff 1.0"), queued);
+	}
+
+	@Test
 	public void testCountOfficePagesIsABeanAndDoneAfterStartup() {
 		assertTrue(Context.get().getBeansOfType(SeedStep.class).stream()
 				.anyMatch(step -> step instanceof CountOfficePagesSeed));

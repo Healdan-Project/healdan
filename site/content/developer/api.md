@@ -1486,8 +1486,8 @@ every download show the number.
 
 `GET /documents/{docNumber}/thumbnail` returns a small PNG of the current file's first page. It needs the Download
 permission, as the content does, and isn't recorded as a download. The server makes thumbnails in the background
-after each save, so a document whose thumbnail isn't ready yet, like one whose file has none, is `404`: show a
-placeholder, and ask again later.
+after each save, of Office files, PDFs and pictures (not SVG or HEIC), so a document whose thumbnail isn't ready yet,
+like one whose file has none, is `404`: show a placeholder, and ask again later. Asking never makes one.
 
 The docs page has each one's fields, rules and errors. Every endpoint makes the checks the web page makes, so a
 document you can't read through the web page doesn't exist through the API either.
