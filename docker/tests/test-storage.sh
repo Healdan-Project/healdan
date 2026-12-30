@@ -8,12 +8,13 @@
 # Original. Each file holds a random token, and all but F, a PDF, are text files:
 #   1. A, filed in 1.2, reaches Garage encrypted: its object doesn't hold its token.
 #   2. B, C and F, filed in 1.1 and moved into 1.3, move up to Garage, and none is cached: the mover reads a moved
-#      file from Original and caches nothing, while an upload's staged copy becomes its cache entry (question 9).
+#      file from Original and caches nothing, while an upload's staged copy becomes its cache entry (question 9). F
+#      waits on Original until its thumbnail is made, as the preview worker reads it for that.
 #   3. B reads back through Garage with its own bytes; then, with Garage stopped, A reads back from the cache.
 #   4. With Garage still stopped, D is filed and waits in staging; C, never read, answers 503 through the API and the
-#      web page's /download; the API's preview of F, never read, answers 503 too (a text file has no preview, so the
-#      preview wouldn't read C); A and B still read. Once Garage is back, D reaches it. Each of C's and F's reads
-#      prints how long it took to fail.
+#      web page's /download; the API's preview of F, not read since it moved, answers 503 too (a text file has no
+#      preview, so the preview wouldn't read C); A and B still read. Once Garage is back, D reaches it. Each of C's
+#      and F's reads prints how long it took to fail.
 #   5. Matter 1.2 moves to Smoke (the Admin app's Move to Another Store): A and D come home to Original, and Garage
 #      keeps their objects, held.
 #   6. E, filed in 1.3, reaches Garage, as A did.
@@ -135,6 +136,13 @@ doc_id() { db_query "select ld_id from ld_document where ld_customid = '$1' and 
 key() { printf '%s/doc/1.0' "$(printf '%s' "$1" | sed -E 's/(...)/\1\//g; s#/$##')"; }
 backend_of() { db_query "select hd_backendid from hd_storage_file where hd_docid = $1 and hd_resource = '1.0'"; }
 on() { [ "$(backend_of "$2")" = "$1" ]; }
+# all_on <backend> <doc id>: every stored file of the document is on the backend, its thumbnail included
+all_on() { [ "$(db_query "select count(*) from hd_storage_file where hd_docid = $2 and hd_backendid <> $1")" = 0 ]; }
+# thumbnail_made <doc id>: the document's thumbnail is stored, and the preview worker has no job left for it
+thumbnail_made() {
+  [ "$(db_query "select count(*) from hd_storage_file where hd_docid = $1 and hd_resource = '1.0-thumb.png'")" = 1 ] \
+    && [ "$(db_query "select count(*) from hd_preview_job where hd_docid = $1")" = 0 ]
+}
 # cached <doc id>: the read cache has an entry for the file (<backend>/<doc id>/<resource>@<write>)
 cached() { app sh -c 'ls "$1" 2>/dev/null | grep -q "^1\.0@"' sh "$CACHE/$GARAGE/$1"; }
 # held <doc id>: a held row names the file's object on Garage, by its key within the backend's prefix
@@ -289,6 +297,7 @@ echo "-- 2. moved up"
 check "B filed in matter 1.1" file B "$docs11"
 check "C filed in matter 1.1" file C "$docs11"
 check "F, a PDF, filed in matter 1.1" file F "$docs11"
+check "F's thumbnail is made within 120 s, so that nothing reads F once it has moved" poll 120 thumbnail_made "$F_ID"
 check "B, C and F are on Original" eval 'on 1 "$B_ID" && on 1 "$C_ID" && on 1 "$F_ID"'
 for f in B C F; do
   eval "id=\$${f}_ID token=\$${f}_TOKEN number=\$${f}_NUM"
@@ -297,6 +306,9 @@ for f in B C F; do
   check "$f's object is in $BUCKET, encrypted" in_garage "$id" "$token"
   check "$f isn't cached" eval '! cached "$id"'
 done
+
+# Before Garage stops, so that the rows are settled when they're kept for the run after the restart
+check "F's thumbnail moved up too, within $WAIT s" poll "$WAIT" all_on "$GARAGE" "$F_ID"
 
 echo "-- 3. the same bytes back"
 check "B reads back through Garage" reads "$B_NUM" "$B_SHA"
@@ -309,7 +321,7 @@ check "D's row says staging" on 0 "$D_ID"
 check "C, never read, answers 503 storage-unreachable naming Smoke Cloud" timed "the API's read of C" outage_api "$C_NUM"
 check "the web page's /download of C answers 503 with the message" timed "/download of C" \
   outage_page "$BASE/download?docId=$C_ID"
-check "the preview of F, a PDF never read, answers 503 during the outage" timed "the API's preview of F" \
+check "the preview of F, a PDF not read since it moved, answers 503 during the outage" timed "the API's preview of F" \
   outage_api "$F_NUM" preview
 check "A, cached, still reads" reads "$A_NUM" "$A_SHA"
 check "B, cached, still reads" reads "$B_NUM" "$B_SHA"

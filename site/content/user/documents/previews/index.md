@@ -5,7 +5,7 @@ weight: 2
 
 A preview is a quick check that a document is the one you expect, before you open, print or email it. PDFs and pictures
 preview in the browser, and so do Word, Excel, PowerPoint and OpenDocument files, LibreOffice Draw's drawings among
-them, which Healdan turns into PDFs. All of them get thumbnails.
+them, which Healdan turns into PDFs. All of them get thumbnails, except SVG and HEIC pictures.
 
 ## Quick Look
 
@@ -88,6 +88,9 @@ A preview shows the markup a document still carries, so you can catch a draft th
 Healdan prepares previews in the background when a file is filed or a new version is saved, usually within a minute.
 If you open one before that, the page says **Preparing a preview…** and asks again every few seconds, as the server
 tells it to, so the page appears by itself.
+
+Thumbnails are made in the background too, of PDFs and pictures as well as Office files. Until a document has one, or if
+none can be made of it, as of a PDF with a password, its details show the icon for its kind of file.
 
 ## "Not Available"
 

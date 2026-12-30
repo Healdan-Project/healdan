@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -33,6 +34,8 @@ import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.document.DocumentManager;
 import com.logicaldoc.core.document.Version;
+import com.logicaldoc.core.document.VersionDAO;
+import com.logicaldoc.core.document.thumbnail.ThumbnailManager;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.security.Tenant;
@@ -110,12 +113,248 @@ public class PreviewWorkerTest extends AbstractHealdanTestCase {
 				.getDocument();
 		assertEquals("a.pdf", current.getFileName());
 		assertTrue(queued(a, "1.0"));
+		// The PDF's own job, for its thumbnail
+		PreviewJobs.get().done(a.getId(), "1.1");
 
 		assertEquals(1, worker.runOnce(T));
 
 		assertFalse(queued(a, "1.0"));
 		byte[] converted = Store.get().getBytes(pdfOf(a, "1.0"));
 		assertEquals("%PDF", new String(converted, 0, 4, StandardCharsets.US_ASCII));
+	}
+
+	/** What a file's thumbnail is made with instead of Poppler and ImageMagick, which the tests' machine may lack */
+	private interface Render {
+		void render(File src, File dest) throws IOException;
+	}
+
+	/** Has the thumbnails of an extension made by {@code render}; each test has a ThumbnailManager of its own */
+	private static void thumbnailsBy(String extension, Render render) {
+		ThumbnailManager.get().getBuilders().put(extension,
+				(sid, document, fileVersion, src, dest, size, quality) -> render.render(src, dest));
+	}
+
+	/** A thumbnail that names its extension and holds the file it was made from */
+	private static void echoThumbnailsOf(String extension) {
+		thumbnailsBy(extension, (src, dest) -> Files.writeString(dest.toPath(),
+				extension + " " + Files.readString(new File(src.getPath().replace("[0]", "")).toPath())));
+	}
+
+	private static StoreResource thumbnailOf(Document doc, String fileVersion) {
+		return StoreResource.builder().docId(doc.getId()).fileVersion(fileVersion).suffixThumbnail().build();
+	}
+
+	private static String thumbnail(Document doc, String fileVersion) throws IOException {
+		return new String(Store.get().getBytes(thumbnailOf(doc, fileVersion)), StandardCharsets.UTF_8);
+	}
+
+	@Test
+	public void testPdfsAndPicturesGetThumbnailsWithoutLibreOffice() throws Exception {
+		Context.get().getConfig().setProperty(PATH, "/nonexistent/soffice");
+		echoThumbnailsOf("pdf");
+		echoThumbnailsOf("png");
+		Document pdf = fx.upload(folder, "A.PDF", "lease", fx.admin());
+		Document png = fx.upload(folder, "b.png", "plan", fx.admin());
+
+		assertEquals(2, worker.runOnce(T));
+
+		assertEquals("pdf lease", thumbnail(pdf, "1.0"));
+		assertEquals("png plan", thumbnail(png, "1.0"));
+		assertFalse(queued(pdf, "1.0"));
+		assertFalse(queued(png, "1.0"));
+		assertFalse("no PDF is made of a picture", Store.get().exists(pdfOf(png, "1.0")));
+	}
+
+	/** A scan of 200 pages would otherwise be drawn whole for its first page */
+	@Test
+	public void testOnlyThePicturesFirstPageIsDrawn() throws Exception {
+		List<String> drawn = new ArrayList<>();
+		thumbnailsBy("tiff", (src, dest) -> {
+			drawn.add(src.getName());
+			Files.writeString(dest.toPath(), "x");
+		});
+		fx.upload(folder, "scan.tiff", "II", fx.admin());
+
+		assertEquals(1, worker.runOnce(T));
+
+		assertEquals(1, drawn.size());
+		assertTrue(drawn.get(0), drawn.get(0).endsWith(".tiff[0]"));
+	}
+
+	@Test
+	public void testOlderPdfOfAWordFileGetsAPdfsThumbnail() throws Exception {
+		echoThumbnailsOf("pdf");
+		Document a = fx.upload(folder, "a.pdf", "old", fx.admin());
+		DocumentManager.get().checkout(a.getId(), fx.documentHistory(fx.admin()));
+		DocumentManager.get().checkin(a.getId(), new ByteArrayInputStream("new".getBytes(StandardCharsets.UTF_8)),
+				"a.docx", false, null, fx.documentHistory(fx.admin()));
+		awaitVersion(a, "1.0");
+		PreviewJobs.get().done(a.getId(), "1.1");
+
+		assertEquals(1, worker.runOnce(T));
+
+		assertEquals("pdf old", thumbnail(a, "1.0"));
+	}
+
+	/** CE saves a version's row in the background, a second or more after the document's */
+	private static void awaitVersion(Document doc, String fileVersion) throws Exception {
+		long deadline = System.currentTimeMillis() + 20000;
+		while (VersionDAO.get().findByFileVersion(doc.getId(), fileVersion) == null
+				&& System.currentTimeMillis() < deadline)
+			Thread.sleep(100);
+	}
+
+	@Test
+	public void testThumbnailWaitsOutAStorageOutage() throws Exception {
+		thumbnailsBy("pdf", (src, dest) -> {
+			throw new IOException(new com.logicaldoc.healdan.util.StorageUnreachableException("Main", true,
+					new IOException("down")));
+		});
+		Document a = fx.upload(folder, "a.pdf", "a", fx.admin());
+
+		assertEquals(1, worker.runOnce(T));
+
+		assertEquals("no try is spent", 0, PreviewJobs.get().find(a.getId(), "1.0").orElseThrow().attempts());
+		assertFalse(nextTry(a).isBefore(T.plus(java.time.Duration.ofMinutes(10))));
+	}
+
+	/** An Office file that is the newest job stops the round, and is due again as the pause ends */
+	@Test
+	public void testThumbnailsAreMadeWhileLibreOfficeIsUnavailable() throws Exception {
+		Context.get().getConfig().setProperty(PATH, "/nonexistent/soffice");
+		echoThumbnailsOf("pdf");
+		Document pdf = fx.upload(folder, "a.pdf", "lease", fx.admin());
+		Document older = fx.upload(folder, "b.docx", "b", fx.admin());
+		Document newest = fx.upload(folder, "c.docx", "c", fx.admin());
+
+		assertEquals("the newest pauses the Office files", 1, worker.runOnce(T));
+		assertTrue(queued(pdf, "1.0"));
+		assertEquals("the PDF alone", 1, worker.runOnce(T.plusSeconds(1)));
+
+		assertEquals("pdf lease", thumbnail(pdf, "1.0"));
+		assertFalse(queued(pdf, "1.0"));
+		assertTrue(queued(older, "1.0"));
+		assertTrue(queued(newest, "1.0"));
+		assertEquals(0, worker.runOnce(T.plusSeconds(2)));
+	}
+
+	/** The type is the queued version's, not the current file's */
+	@Test
+	public void testDueJobsOfAKindGoByTheVersionsFile() throws Exception {
+		Document a = fx.upload(folder, "a.pdf", "old", fx.admin());
+		DocumentManager.get().checkout(a.getId(), fx.documentHistory(fx.admin()));
+		DocumentManager.get().checkin(a.getId(), new ByteArrayInputStream("new".getBytes(StandardCharsets.UTF_8)),
+				"a.docx", false, null, fx.documentHistory(fx.admin()));
+		awaitVersion(a, "1.0");
+		PreviewJobs.get().add(999999, "1.0", T);
+
+		assertEquals(List.of("1.0"),
+				PreviewJobs.get().due(T, 10, true).stream().map(PreviewJob::fileVersion).toList());
+		assertEquals(Set.of("999999 1.0", a.getId() + " 1.1"), new HashSet<>(PreviewJobs.get().due(T, 10, false)
+				.stream().map(j -> j.docId() + " " + j.fileVersion()).toList()));
+	}
+
+	/** The worker has read the old file when it is replaced: the thumbnail it then stores is the old one's */
+	@Test
+	public void testFileReplacedWhileItsThumbnailIsDrawnIsDrawnAgain() throws Exception {
+		Document a = fx.upload(folder, "a.pdf", "old", fx.admin());
+		thumbnailsBy("pdf", (src, dest) -> {
+			PreviewJobs.get().requeue(a.getId(), "1.0", Instant.now());
+			Files.writeString(dest.toPath(), "old");
+		});
+
+		assertEquals(1, worker.runOnce(T));
+
+		assertTrue("the replaced file's job is kept", queued(a, "1.0"));
+		echoThumbnailsOf("pdf");
+		assertEquals(1, worker.runOnce(T));
+		assertEquals("pdf old", thumbnail(a, "1.0"));
+		assertFalse(queued(a, "1.0"));
+	}
+
+	@Test
+	public void testAMissingProgramPausesTheThumbnailsAndCostsNoTry() throws Exception {
+		String pdftoppm = "converter.PopplerConverter.pdftoppm";
+		String before = Context.get().getConfig().getProperty(pdftoppm, "pdftoppm");
+		Context.get().getConfig().setProperty(pdftoppm, "/nonexistent/pdftoppm");
+		try (LogCapture capture = LogCapture.of(PreviewWorker.class)) {
+			ThumbnailManager.get().getBuilders().put("pdf",
+					new com.logicaldoc.core.document.thumbnail.PdfThumbnailBuilder());
+			Document word = fx.upload(folder, "a.docx", "a", fx.admin());
+			Document b = fx.upload(folder, "b.pdf", "b", fx.admin());
+			Document c = fx.upload(folder, "c.pdf", "c", fx.admin());
+
+			assertEquals("one probe", 1, worker.runOnce(T));
+			assertEquals("the Office file alone", 1, worker.runOnce(T.plusSeconds(1)));
+			assertEquals(0, worker.runOnce(T.plusSeconds(2)));
+
+			assertFalse(queued(word, "1.0"));
+			for (Document pdf : List.of(b, c))
+				assertEquals(0, PreviewJobs.get().find(pdf.getId(), "1.0").orElseThrow().attempts());
+			List<String> warnings = capture.lines().stream().filter(l -> l.startsWith("WARN ")).toList();
+			assertEquals(warnings.toString(), 1, warnings.size());
+			assertTrue(warnings.get(0), warnings.get(0).contains("/nonexistent/pdftoppm"));
+
+			// The probe is due after the others, so they have their turn first
+			echoThumbnailsOf("pdf");
+			assertEquals(1, worker.runOnce(T.plus(java.time.Duration.ofMinutes(11))));
+			assertEquals(1, worker.runOnce(T.plus(java.time.Duration.ofMinutes(21))));
+			assertEquals("pdf b", thumbnail(b, "1.0"));
+			assertEquals("pdf c", thumbnail(c, "1.0"));
+		} finally {
+			Context.get().getConfig().setProperty(pdftoppm, before);
+		}
+	}
+
+	@Test
+	public void testServersFaultsAreToldFromTheFiles() {
+		for (String message : List.of("No space left on device",
+				"Command pdftoppm -png is not allowed. Add it to allowed-commands.txt.",
+				"Cannot run program \"convert\": error=2, No such file or directory"))
+			assertTrue(message, FileThumbnails.isServersFault(new IOException("Thumbnail", new IOException(message))));
+		assertFalse(FileThumbnails.isServersFault(new IOException("Empty thumbnail image")));
+		assertFalse(FileThumbnails.isServersFault(new IOException((String) null)));
+	}
+
+	/** As a revoked key does: the file isn't at fault, and files elsewhere are read */
+	@Test
+	public void testThumbnailWaitsWhileItsStorageRefuses() throws Exception {
+		echoThumbnailsOf("png");
+		thumbnailsBy("pdf", (src, dest) -> {
+			throw new com.logicaldoc.healdan.util.StorageFailingException("access denied");
+		});
+		Document png = fx.upload(folder, "a.png", "a", fx.admin());
+		Document pdf = fx.upload(folder, "b.pdf", "b", fx.admin());
+
+		assertEquals(2, worker.runOnce(T));
+
+		assertEquals(0, PreviewJobs.get().find(pdf.getId(), "1.0").orElseThrow().attempts());
+		assertFalse(nextTry(pdf).isBefore(T.plus(java.time.Duration.ofMinutes(10))));
+		assertFalse(queued(png, "1.0"));
+	}
+
+	/** A PDF with a password, say: its preview works, so no administrator is told of a preview given up on */
+	@Test
+	public void testThumbnailThatCannotBeMadeIsDroppedAfterItsTries() throws Exception {
+		thumbnailsBy("pdf", (src, dest) -> {
+			throw new IOException("Incorrect password");
+		});
+		Document a = fx.upload(folder, "a.pdf", "a", fx.admin());
+
+		try (LogCapture capture = LogCapture.of(PreviewWorker.class)) {
+			for (int i = 1; i < PreviewJobs.MAX_ATTEMPTS; i++) {
+				assertEquals(1, worker.runOnce(T.plus(java.time.Duration.ofHours(2L * i))));
+				assertEquals(i, PreviewJobs.get().find(a.getId(), "1.0").orElseThrow().attempts());
+			}
+			assertEquals(1, worker.runOnce(T.plus(java.time.Duration.ofDays(1))));
+
+			List<String> warnings = capture.lines().stream().filter(l -> l.startsWith("WARN ")).toList();
+			assertEquals(warnings.toString(), 1, warnings.size());
+			assertTrue(warnings.get(0), warnings.get(0).contains("Incorrect password"));
+		}
+		assertFalse(queued(a, "1.0"));
+		assertEquals(0, PreviewJobs.get().countGivenUp());
+		assertFalse(Store.get().exists(thumbnailOf(a, "1.0")));
 	}
 
 	@Test

@@ -3,6 +3,7 @@
 
 package com.logicaldoc.healdan.preview;
 
+import java.time.LocalDateTime;
 import java.util.OptionalInt;
 
 /**
@@ -12,8 +13,10 @@ import java.util.OptionalInt;
  * @param fileVersion the file version, as in {@code ld_version.ld_fileversion}
  * @param attempts how many tries have failed so far
  * @param lastError the message of the last failure, null if none
+ * @param created when it was queued, exactly as the database holds it; queueing a replaced file again changes it
  */
-public record PreviewJob(long docId, String fileVersion, int attempts, String lastError) {
+public record PreviewJob(long docId, String fileVersion, int attempts, String lastError,
+		LocalDateTime created) {
 
 	/**
 	 * A try that timed out would most likely time out again, unless the

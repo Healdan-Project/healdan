@@ -14,7 +14,7 @@ import org.junit.Test;
 public class PreviewJobTest {
 
 	private static PreviewJob failedWith(String error) {
-		return new PreviewJob(1, "1.0", 1, error);
+		return new PreviewJob(1, "1.0", 1, error, null);
 	}
 
 	@Test
@@ -38,7 +38,7 @@ public class PreviewJobTest {
 		assertFalse(failedWith("LibreOffice exited 1 without a PDF for a.docx").timesOutAt(1));
 		assertFalse(failedWith(null).timesOutAt(1));
 		// Not tried yet
-		assertFalse(new PreviewJob(1, "1.0", 0, LibreOfficeRunner.timedOut(120, "a.docx")).timesOutAt(1));
+		assertFalse(new PreviewJob(1, "1.0", 0, LibreOfficeRunner.timedOut(120, "a.docx"), null).timesOutAt(1));
 	}
 
 	@Test

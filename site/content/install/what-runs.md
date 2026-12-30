@@ -108,6 +108,8 @@ Microsoft's (Carlito, Caladea and Liberation), so Word, Excel, PowerPoint and Op
 - **When conversions run.** In the background, after upload. After an upgrade, Office documents already in Healdan
   are converted in the background too, newest first, alongside new uploads, and so are drawings, after the upgrade
   that adds their previews.
+- **Thumbnails of PDFs and pictures** are made in the background too, without LibreOffice, and after the upgrade that
+  adds this, for those already in Healdan that have none.
 - **When a conversion fails,** the preview says "not available". To find out why, search
   `repository/logs/dms.log` for `LibreOffice` or `com.logicaldoc.healdan.preview`.
 - **Files that keep timing out.** After a version first times out, its previews say "not available" straight

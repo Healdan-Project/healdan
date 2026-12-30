@@ -6,8 +6,10 @@ package com.logicaldoc.healdan.preview;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import javax.sql.DataSource;
 
@@ -20,6 +22,7 @@ import com.logicaldoc.util.spring.Context;
 
 /**
  * The queue of file versions waiting for their PDF conversion (spec section 7.1),
+ * or, for a PDF or a picture, for their thumbnail ({@link FileThumbnails}),
  * kept in {@code hd_preview_job}. It works through a {@code JdbcTemplate} on
  * the shared {@code DataSource}, which joins a Spring or Hibernate
  * transaction that is open on the calling thread. So the listener's insert
@@ -44,7 +47,20 @@ public class PreviewJobs {
 	/** The wait before the next try, by the number of failures so far */
 	private static final Duration[] BACKOFF = { Duration.ofMinutes(1), Duration.ofMinutes(10), Duration.ofHours(1) };
 
-	private static final String COLUMNS = "hd_docid, hd_fileversion, hd_attempts, hd_lasterror";
+	private static final String COLUMNS = "hd_docid, hd_fileversion, hd_attempts, hd_lasterror, hd_created";
+
+	/**
+	 * Whether a job makes a thumbnail alone ({@link FileThumbnails#isMadeFrom}), by the file name the worker goes by:
+	 * the version's, or the document's while the version has no row yet. False when there is neither.
+	 */
+	private static final String THUMBNAIL_ONLY = """
+			coalesce(lower(substring(coalesce(
+			    (select v.ld_filename from ld_version v
+			      where v.ld_documentid = hd_docid and v.ld_fileversion = hd_fileversion and v.ld_deleted = 0
+			      order by v.ld_date limit 1),
+			    (select d.ld_filename from ld_document d where d.ld_id = hd_docid)) from '\\.([^.]*)$')) in (%s), false)"""
+			.formatted(FileThumbnails.extensions().stream().sorted().map(e -> "'" + e + "'")
+					.collect(Collectors.joining(",")));
 
 	private final JdbcTemplate jdbc;
 
@@ -126,7 +142,30 @@ public class PreviewJobs {
 	}
 
 	/**
-	 * Removes a job, converted or no longer needed
+	 * @param now the current time
+	 * @param limit the most jobs to return
+	 * @param thumbnails true for the jobs that make a PDF's or a picture's thumbnail alone, false for all the others
+	 * @return the jobs of that kind that may be tried now, newest first
+	 */
+	public List<PreviewJob> due(Instant now, int limit, boolean thumbnails) {
+		return jdbc.query("select " + COLUMNS + " from hd_preview_job where hd_attempts < ? and hd_nexttry <= ? and "
+				+ THUMBNAIL_ONLY + " = ? order by hd_created desc, hd_docid desc limit ?", (rs, i) -> job(rs),
+				MAX_ATTEMPTS, Timestamp.from(now), thumbnails, limit);
+	}
+
+	/**
+	 * Removes a job the worker has read, unless its file was replaced since:
+	 * {@link #requeue} has then started it over, for the new content.
+	 *
+	 * @param job the job, as it was read
+	 */
+	public void done(PreviewJob job) {
+		jdbc.update("delete from hd_preview_job where hd_docid = ? and hd_fileversion = ? and hd_created = ?",
+				job.docId(), job.fileVersion(), job.created());
+	}
+
+	/**
+	 * Removes a job, whatever its state
 	 *
 	 * @param docId the document
 	 * @param fileVersion the file version
@@ -221,6 +260,6 @@ public class PreviewJobs {
 
 	private static PreviewJob job(java.sql.ResultSet rs) throws java.sql.SQLException {
 		return new PreviewJob(rs.getLong("hd_docid"), rs.getString("hd_fileversion"), rs.getInt("hd_attempts"),
-				rs.getString("hd_lasterror"));
+				rs.getString("hd_lasterror"), rs.getObject("hd_created", LocalDateTime.class));
 	}
 }

@@ -516,7 +516,7 @@ doc_folder=$(api_get "$jar" "/api/v1/folders/${matter_id:-0}/children?type=folde
 check "Smoke Matter's Documents folder resolved" grep -Eq '^[0-9]+$' <<<"$doc_folder"
 [ "$FAILED" = 0 ] || exit 1
 
-echo "== 4. upload a PDF, a PNG and a .docx into the matter; the .docx's thumbnail is generated"
+echo "== 4. upload a PDF, a PNG and a .docx into the matter; their thumbnails are generated"
 # Filed through POST /api/v1/documents
 doc_ids=""
 for f in smoke.pdf smoke.png; do
@@ -524,28 +524,31 @@ for f in smoke.pdf smoke.png; do
   check "$f uploaded" grep -Eq '^[0-9]+$' <<<"$doc_number"
   doc_ids="$doc_ids $doc_number"
 done
-# The API serves only a thumbnail already made, and Healdan's background worker (PreviewWorker) makes Office files'
-# alone, as it converts them: LibreOffice makes the PDF, Poppler's pdftoppm renders its first page and ImageMagick's
-# convert scales it, each a program allowed-commands.txt must list. Uploaded after the two above, whose doc #s step 5
-# checks are 1 and 2.
+# The API serves only a thumbnail already made, and Healdan's background worker (PreviewWorker) makes them: a PDF's
+# with Poppler's pdftoppm, which renders its first page, and ImageMagick's convert, which scales it, a picture's with
+# convert alone, and an Office file's from the PDF LibreOffice makes of it. allowed-commands.txt must list each
+# program. Uploaded after the two above, whose doc #s step 5 checks are 1 and 2.
 docx_number=$(api_upload "$jar" "$doc_folder" "$WORK/smoke.docx" || true)
 check "smoke.docx uploaded" grep -Eq '^[0-9]+$' <<<"$docx_number"
-office_thumbnail() { # <doc #>: waits up to 120 s for GET /api/v1/documents/{n}/thumbnail to answer 200 with a PNG
+thumbnail_made() { # <doc #> <file>: waits up to 120 s for GET /api/v1/documents/{n}/thumbnail to answer 200 with a PNG
   local code=000 until=$((SECONDS + 120))
   # No doc #, as the upload failed: nothing to wait for
-  [[ $1 =~ ^[1-9][0-9]*$ ]] || { echo "  no doc # for smoke.docx"; return 1; }
+  [[ $1 =~ ^[1-9][0-9]*$ ]] || { echo "  no doc # for $2"; return 1; }
   while :; do
-    code=$(api_curl "$jar" GET "/api/v1/documents/$1/thumbnail" -o "$WORK/smoke.docx.thumb" -w '%{http_code}') \
+    code=$(api_curl "$jar" GET "/api/v1/documents/$1/thumbnail" -o "$WORK/$2.thumb" -w '%{http_code}') \
       || code=000
-    [ "$code" = 200 ] && is_png "$WORK/smoke.docx.thumb" && return 0
+    [ "$code" = 200 ] && is_png "$WORK/$2.thumb" && return 0
     [ "$SECONDS" -lt "$until" ] || break
     sleep 2
   done
-  echo "  after 120 s, HTTP $code: $(head -c 300 "$WORK/smoke.docx.thumb" 2>/dev/null)"
+  echo "  after 120 s, HTTP $code: $(head -c 300 "$WORK/$2.thumb" 2>/dev/null)"
   return 1
 }
 check "Office thumbnail generated (LibreOffice, Poppler and ImageMagick via allowed-commands.txt)" \
-  office_thumbnail "$docx_number"
+  thumbnail_made "$docx_number" smoke.docx
+read -r pdf_number png_number <<<"$doc_ids"
+check "PDF thumbnail generated (Poppler and ImageMagick)" thumbnail_made "${pdf_number:-}" smoke.pdf
+check "PNG thumbnail generated (ImageMagick)" thumbnail_made "${png_number:-}" smoke.png
 # A PNG has no parser of its own, so its pages were counted, and its text is read, through its PDF conversion: a normal
 # event, logged as info. Checked here, as step 8's restart comes after enough logging to roll this line out of dms.log
 check "dms.log has smoke.png's want of a parser of its own as info" \

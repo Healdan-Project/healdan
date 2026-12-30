@@ -3,10 +3,10 @@
 
 package com.logicaldoc.healdan.storage.backend;
 
-import java.io.IOException;
+import com.logicaldoc.healdan.util.StorageFailingException;
 
 /** A backend that can't be written to: its marker is missing or names another place, or it refuses. */
-public class BackendFailingException extends IOException {
+public class BackendFailingException extends StorageFailingException {
 
 	private static final long serialVersionUID = 1L;
 

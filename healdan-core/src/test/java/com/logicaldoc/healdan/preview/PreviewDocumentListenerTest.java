@@ -61,15 +61,31 @@ public class PreviewDocumentListenerTest extends AbstractHealdanTestCase {
 	}
 
 	@Test
+	public void testUploadQueuesPdfsAndPictures() throws Exception {
+		for (String name : new String[] { "a.pdf", "B.PDF", "c.png", "d.jpeg", "e.tif" })
+			assertTrue(name, queued(fx.upload(folder, name, "x", fx.admin()).getId(), "1.0"));
+		for (String name : new String[] { "f.heic", "g.zip", "h.eml", "i.mp4" })
+			assertFalse(name, queued(fx.upload(folder, name, "x", fx.admin()).getId(), "1.0"));
+	}
+
+	@Test
+	public void testReplacingAPdfQueuesItsThumbnailAgain() throws Exception {
+		Document a = fx.upload(folder, "a.pdf", "a", fx.admin());
+		PreviewJobs.get().done(a.getId(), "1.0");
+
+		replace(a, "1.0");
+
+		assertTrue(queued(a.getId(), "1.0"));
+	}
+
+	@Test
 	public void testUploadQueuesOffice() throws Exception {
 		Document a = fx.upload(folder, "a.docx", "a", fx.admin());
 		Document b = fx.upload(folder, "B.XLSX", "b", fx.admin());
 		Document c = fx.upload(folder, "c.txt", "c", fx.admin());
-		Document d = fx.upload(folder, "d.pdf", "d", fx.admin());
 		assertTrue(queued(a.getId(), "1.0"));
 		assertTrue(queued(b.getId(), "1.0"));
 		assertFalse(queued(c.getId(), "1.0"));
-		assertFalse(queued(d.getId(), "1.0"));
 		assertEquals(2, jdbc().queryForObject("select count(*) from hd_preview_job", Integer.class).intValue());
 	}
 

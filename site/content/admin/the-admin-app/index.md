@@ -221,7 +221,7 @@ The status is:
 | Sign-In | whether each [sign-in provider](../../install/sign-in/) people can sign in through answers, each asked at most every 5 minutes. **Off** with none |
 | Storage Backends | how many [storage backends](../storage-backends/) can be reached, and any stuck files. **Off** on a server that doesn't use them |
 | Search Index | how many documents wait to be indexed, and how many couldn't be |
-| Previews | how many [previews](../office-previews/) wait to be made, and how many were given up on |
+| Previews | how many [previews and thumbnails](../office-previews/) wait to be made, and how many previews were given up on |
 | Background Jobs | how many background jobs are on schedule, which failed or are overdue, and how many are switched off, such as the storage backends' jobs on a server that doesn't use them |
 | Outgoing Email | whether [outgoing email](../system/outgoing-email/) is set up, and whether a send failed in the last 24 hours: an error the server logged sending that nobody has resolved. **Off** when it isn't set up |
 
