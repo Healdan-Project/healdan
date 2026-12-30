@@ -6,11 +6,13 @@ package com.logicaldoc.healdan.preview;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.thumbnail.ThumbnailBuilder;
@@ -44,6 +46,18 @@ public final class FileThumbnails {
 	private static final Set<String> EXTENSIONS = Set.of(PDF, "jpg", "jpeg", "jfif", "webp", "gif", "png", "bmp",
 			"tif", "tiff", "psd");
 
+	/** Less free space than this in the temporary folder, and a failed drawing is put down to the full disk */
+	private static final long MIN_SPACE = 50L * 1024 * 1024;
+
+	private static final String DISK_FULL = "No space left on device";
+
+	/**
+	 * What the messages of a fault of the server hold: the system's for a full disk and a program that can't be run,
+	 * CE's {@code Exec}'s for one that allowed-commands.txt lacks, and {@code PopplerConverter}'s for one not set
+	 */
+	private static final List<String> SERVER_FAULTS = List.of(DISK_FULL, "Cannot run program",
+			"Add it to allowed-commands.txt", "is not configured");
+
 	private FileThumbnails() {
 	}
 
@@ -62,6 +76,16 @@ public final class FileThumbnails {
 
 	private static String extensionOf(String fileName) {
 		return fileName == null ? "" : FilenameUtils.getExtension(fileName).toLowerCase(Locale.ROOT);
+	}
+
+	/**
+	 * @param failure why {@link #make} failed
+	 * @return true if the server is at fault, not the file, so that no other thumbnail can be made either: the disk is
+	 *         full, or a program is missing or not allowed
+	 */
+	static boolean isServersFault(Throwable failure) {
+		return ExceptionUtils.getThrowableList(failure).stream().map(Throwable::getMessage)
+				.anyMatch(message -> message != null && SERVER_FAULTS.stream().anyMatch(message::contains));
 	}
 
 	/**
@@ -96,7 +120,14 @@ public final class FileThumbnails {
 			Store.get().writeToFile(file, src);
 			// ImageMagick's [0] is the first page or frame: without it, every page of a scan is drawn
 			File drawn = PDF.equals(extension) ? src : new File(src.getPath() + "[0]");
-			builder.buildThumbnail(null, document, fileVersion, drawn, dest, size, quality);
+			try {
+				builder.buildThumbnail(null, document, fileVersion, drawn, dest, size, quality);
+			} catch (IOException e) {
+				// The programs' own complaint isn't passed on: all that shows is an empty thumbnail
+				if (work.getUsableSpace() < MIN_SPACE)
+					throw new IOException(DISK_FULL, e);
+				throw e;
+			}
 			Store.get().store(dest, thumbnail);
 		} finally {
 			FileUtils.deleteQuietly(work);

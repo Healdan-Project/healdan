@@ -9,14 +9,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import com.logicaldoc.core.store.StoreResource;
 import com.logicaldoc.healdan.preview.FileThumbnails;
 
 /**
  * Queues the current file version of every existing PDF and picture for its
  * thumbnail, as {@link QueueOfficePreviewsSeed} does the Office files for
  * their previews. Nothing made one between the Classic Interface's removal and
- * this step (issue #462). One that has a thumbnail already gets it made again,
- * as the database can't say which do.
+ * this step (issue #462). One that has a thumbnail already is left out: each
+ * stored file has a row in {@code hd_storage_file}, those from before Healdan's
+ * storage too, since the {@code storage-record-original} step, which runs before
+ * this one.
  */
 @Component
 public class QueueThumbnailsSeed implements SeedStep {
@@ -35,6 +38,8 @@ public class QueueThumbnailsSeed implements SeedStep {
 
 	@Override
 	public void run() {
-		QueueOfficePreviewsSeed.queue(jdbc, FileThumbnails.extensions());
+		QueueOfficePreviewsSeed.queue(jdbc, FileThumbnails.extensions(),
+				"and not exists (select 1 from hd_storage_file f where f.hd_docid = d.ld_id "
+						+ "and f.hd_resource = d.ld_fileversion || '-" + StoreResource.SUFFIX_THUMBNAIL + "')");
 	}
 }

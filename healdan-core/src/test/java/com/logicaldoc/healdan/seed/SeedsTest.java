@@ -494,6 +494,11 @@ public class SeedsTest extends AbstractHealdanTestCase {
 		Document g = fx.upload(folder, "g.pdf", "g", fx.admin());
 		jdbc().update("update ld_document set ld_deleted = 1 where ld_id = ?", g.getId());
 
+		// It has a thumbnail, from before the Classic Interface went
+		Document h = fx.upload(folder, "h.pdf", "h", fx.admin());
+		jdbc().update("insert into hd_storage_file (hd_docid, hd_resource, hd_backendid, hd_size, hd_write, hd_stored, "
+				+ "hd_attempts, hd_stuck) values (?, '1.0-thumb.png', 1, 1, 1, current_timestamp, 0, 0)", h.getId());
+
 		// As on a stack upgraded from before Healdan made them: none is queued
 		jdbc().update("delete from hd_preview_job");
 		new QueueThumbnailsSeed(Context.get(DataSource.class)).run();

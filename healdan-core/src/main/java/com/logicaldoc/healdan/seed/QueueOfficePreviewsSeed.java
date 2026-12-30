@@ -48,12 +48,19 @@ public class QueueOfficePreviewsSeed implements SeedStep {
 	 * @param extensions the extensions, in lower case
 	 */
 	static void queue(JdbcTemplate jdbc, Collection<String> extensions) {
+		queue(jdbc, extensions, "");
+	}
+
+	/**
+	 * @param condition one more condition on the document {@code d}, starting with "and"; empty for none
+	 */
+	static void queue(JdbcTemplate jdbc, Collection<String> extensions, String condition) {
 		String types = extensions.stream().sorted().map(e -> "'" + e + "'").collect(Collectors.joining(","));
 		jdbc.update("insert into hd_preview_job (hd_docid, hd_fileversion, hd_attempts, hd_nexttry, hd_created) "
 				+ "select d.ld_id, d.ld_fileversion, 0, current_timestamp, current_timestamp from ld_document d "
 				+ "where d.ld_deleted = 0 and d.ld_docref is null and d.ld_fileversion is not null "
 				+ "and lower(d.ld_type) in (" + types + ") "
 				+ "and not exists (select 1 from hd_preview_job j where j.hd_docid = d.ld_id "
-				+ "and j.hd_fileversion = d.ld_fileversion)");
+				+ "and j.hd_fileversion = d.ld_fileversion) " + condition);
 	}
 }

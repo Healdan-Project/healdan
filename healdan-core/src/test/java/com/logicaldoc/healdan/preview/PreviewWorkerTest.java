@@ -218,6 +218,121 @@ public class PreviewWorkerTest extends AbstractHealdanTestCase {
 		assertFalse(nextTry(a).isBefore(T.plus(java.time.Duration.ofMinutes(10))));
 	}
 
+	/** An Office file that is the newest job stops the round, and is due again as the pause ends */
+	@Test
+	public void testThumbnailsAreMadeWhileLibreOfficeIsUnavailable() throws Exception {
+		Context.get().getConfig().setProperty(PATH, "/nonexistent/soffice");
+		echoThumbnailsOf("pdf");
+		Document pdf = fx.upload(folder, "a.pdf", "lease", fx.admin());
+		Document older = fx.upload(folder, "b.docx", "b", fx.admin());
+		Document newest = fx.upload(folder, "c.docx", "c", fx.admin());
+
+		assertEquals("the newest pauses the Office files", 1, worker.runOnce(T));
+		assertTrue(queued(pdf, "1.0"));
+		assertEquals("the PDF alone", 1, worker.runOnce(T.plusSeconds(1)));
+
+		assertEquals("pdf lease", thumbnail(pdf, "1.0"));
+		assertFalse(queued(pdf, "1.0"));
+		assertTrue(queued(older, "1.0"));
+		assertTrue(queued(newest, "1.0"));
+		assertEquals(0, worker.runOnce(T.plusSeconds(2)));
+	}
+
+	/** The type is the queued version's, not the current file's */
+	@Test
+	public void testDueJobsOfAKindGoByTheVersionsFile() throws Exception {
+		Document a = fx.upload(folder, "a.pdf", "old", fx.admin());
+		DocumentManager.get().checkout(a.getId(), fx.documentHistory(fx.admin()));
+		DocumentManager.get().checkin(a.getId(), new ByteArrayInputStream("new".getBytes(StandardCharsets.UTF_8)),
+				"a.docx", false, null, fx.documentHistory(fx.admin()));
+		awaitVersion(a, "1.0");
+		PreviewJobs.get().add(999999, "1.0", T);
+
+		assertEquals(List.of("1.0"),
+				PreviewJobs.get().due(T, 10, true).stream().map(PreviewJob::fileVersion).toList());
+		assertEquals(Set.of("999999 1.0", a.getId() + " 1.1"), new HashSet<>(PreviewJobs.get().due(T, 10, false)
+				.stream().map(j -> j.docId() + " " + j.fileVersion()).toList()));
+	}
+
+	/** The worker has read the old file when it is replaced: the thumbnail it then stores is the old one's */
+	@Test
+	public void testFileReplacedWhileItsThumbnailIsDrawnIsDrawnAgain() throws Exception {
+		Document a = fx.upload(folder, "a.pdf", "old", fx.admin());
+		thumbnailsBy("pdf", (src, dest) -> {
+			PreviewJobs.get().requeue(a.getId(), "1.0", Instant.now());
+			Files.writeString(dest.toPath(), "old");
+		});
+
+		assertEquals(1, worker.runOnce(T));
+
+		assertTrue("the replaced file's job is kept", queued(a, "1.0"));
+		echoThumbnailsOf("pdf");
+		assertEquals(1, worker.runOnce(T));
+		assertEquals("pdf old", thumbnail(a, "1.0"));
+		assertFalse(queued(a, "1.0"));
+	}
+
+	@Test
+	public void testAMissingProgramPausesTheThumbnailsAndCostsNoTry() throws Exception {
+		String pdftoppm = "converter.PopplerConverter.pdftoppm";
+		String before = Context.get().getConfig().getProperty(pdftoppm, "pdftoppm");
+		Context.get().getConfig().setProperty(pdftoppm, "/nonexistent/pdftoppm");
+		try (LogCapture capture = LogCapture.of(PreviewWorker.class)) {
+			ThumbnailManager.get().getBuilders().put("pdf",
+					new com.logicaldoc.core.document.thumbnail.PdfThumbnailBuilder());
+			Document word = fx.upload(folder, "a.docx", "a", fx.admin());
+			Document b = fx.upload(folder, "b.pdf", "b", fx.admin());
+			Document c = fx.upload(folder, "c.pdf", "c", fx.admin());
+
+			assertEquals("one probe", 1, worker.runOnce(T));
+			assertEquals("the Office file alone", 1, worker.runOnce(T.plusSeconds(1)));
+			assertEquals(0, worker.runOnce(T.plusSeconds(2)));
+
+			assertFalse(queued(word, "1.0"));
+			for (Document pdf : List.of(b, c))
+				assertEquals(0, PreviewJobs.get().find(pdf.getId(), "1.0").orElseThrow().attempts());
+			List<String> warnings = capture.lines().stream().filter(l -> l.startsWith("WARN ")).toList();
+			assertEquals(warnings.toString(), 1, warnings.size());
+			assertTrue(warnings.get(0), warnings.get(0).contains("/nonexistent/pdftoppm"));
+
+			// The probe is due after the others, so they have their turn first
+			echoThumbnailsOf("pdf");
+			assertEquals(1, worker.runOnce(T.plus(java.time.Duration.ofMinutes(11))));
+			assertEquals(1, worker.runOnce(T.plus(java.time.Duration.ofMinutes(21))));
+			assertEquals("pdf b", thumbnail(b, "1.0"));
+			assertEquals("pdf c", thumbnail(c, "1.0"));
+		} finally {
+			Context.get().getConfig().setProperty(pdftoppm, before);
+		}
+	}
+
+	@Test
+	public void testServersFaultsAreToldFromTheFiles() {
+		for (String message : List.of("No space left on device",
+				"Command pdftoppm -png is not allowed. Add it to allowed-commands.txt.",
+				"Cannot run program \"convert\": error=2, No such file or directory"))
+			assertTrue(message, FileThumbnails.isServersFault(new IOException("Thumbnail", new IOException(message))));
+		assertFalse(FileThumbnails.isServersFault(new IOException("Empty thumbnail image")));
+		assertFalse(FileThumbnails.isServersFault(new IOException((String) null)));
+	}
+
+	/** As a revoked key does: the file isn't at fault, and files elsewhere are read */
+	@Test
+	public void testThumbnailWaitsWhileItsStorageRefuses() throws Exception {
+		echoThumbnailsOf("png");
+		thumbnailsBy("pdf", (src, dest) -> {
+			throw new com.logicaldoc.healdan.util.StorageFailingException("access denied");
+		});
+		Document png = fx.upload(folder, "a.png", "a", fx.admin());
+		Document pdf = fx.upload(folder, "b.pdf", "b", fx.admin());
+
+		assertEquals(2, worker.runOnce(T));
+
+		assertEquals(0, PreviewJobs.get().find(pdf.getId(), "1.0").orElseThrow().attempts());
+		assertFalse(nextTry(pdf).isBefore(T.plus(java.time.Duration.ofMinutes(10))));
+		assertFalse(queued(png, "1.0"));
+	}
+
 	/** A PDF with a password, say: its preview works, so no administrator is told of a preview given up on */
 	@Test
 	public void testThumbnailThatCannotBeMadeIsDroppedAfterItsTries() throws Exception {

@@ -16,8 +16,10 @@ PDF with LibreOffice, which is in the Docker image, for their previews and thumb
   the release that adds them converts the drawings already in Healdan the same way.
 - **Thumbnails of PDFs and pictures** are made by the same background job, from the file itself, when it's filed,
   replaced or saved as a new version. After the upgrade that adds this, it makes them for the PDFs and pictures
-  already in Healdan too. A file none can be made of, such as a PDF with a password, keeps the icon of its kind: after
-  four tries the server log has one warning, and it isn't counted as a preview given up on.
+  already in Healdan that have none. A file none can be made of, such as a PDF with a password, keeps the icon of its kind: after
+  four tries the server log has one warning, and it isn't counted as a preview given up on. When the server is at fault, not the file, as with
+  a full disk or a program it can't run, the log warns that thumbnails are paused, and Healdan tries again every 10
+  minutes until it's fixed. While LibreOffice can't start, these thumbnails are still made.
 - **On the spot.** If someone opens a preview before its turn, it's converted then.
 - **Safely.** Conversion never runs a document's macros and never fetches anything over the network.
 - **Permissions** are those of PDF previews: Read and Download.
