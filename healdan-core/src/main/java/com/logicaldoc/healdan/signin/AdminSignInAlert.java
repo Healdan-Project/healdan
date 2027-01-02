@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import com.logicaldoc.core.security.HealdanAddresses;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionListener;
 import com.logicaldoc.core.security.user.User;
@@ -53,7 +54,8 @@ import com.logicaldoc.healdan.token.HealdanTokenAuthenticator;
  * ({@code LoginThrottle.notifyBruteForceAttack}). Each recipient gets one
  * email from the {@code signin.adminalert} template, which the
  * {@code signin-settings} seed adds. A recipient that isn't a user, or has no
- * email, is skipped with a warning.
+ * email or still the one {@code admin} ships with ({@link HealdanAddresses}),
+ * is skipped with a warning.
  */
 @Component
 public class AdminSignInAlert implements SessionListener {
@@ -178,9 +180,9 @@ public class AdminSignInAlert implements SessionListener {
 							SignInAccounts.printable(username));
 					continue;
 				}
-				if (StringUtils.isBlank(user.getEmail())) {
-					log.warn("The admin sign-in alert's recipient {} has no email, so it was skipped",
-							SignInAccounts.printable(username));
+				if (HealdanAddresses.hasNone(user)) {
+					log.warn("The admin sign-in alert's recipient {} has no email, or still the {} it came with, so it was skipped",
+							SignInAccounts.printable(username), HealdanAddresses.SHIPPED);
 					continue;
 				}
 

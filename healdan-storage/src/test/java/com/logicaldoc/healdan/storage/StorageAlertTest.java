@@ -39,6 +39,8 @@ import com.logicaldoc.util.spring.Context;
  */
 public class StorageAlertTest extends AbstractStorageTestCase {
 
+	private static final String ADMIN_EMAIL = "admin@healdan.example";
+
 	private final List<EMail> emails = new CopyOnWriteArrayList<>();
 
 	private final Map<String, String> savedConfig = new HashMap<>();
@@ -61,6 +63,7 @@ public class StorageAlertTest extends AbstractStorageTestCase {
 		config().setProperty("default.smtp.host", "smtp.healdan.example");
 		config().setProperty("default.smtp.sender", "office@healdan.example");
 		SignInTestHooks.captureEmails(emails);
+		adminEmail(ADMIN_EMAIL);
 		try {
 			sf = new StorageFixtures();
 			cloud = sf.s3Side("Cloud", false);
@@ -87,6 +90,11 @@ public class StorageAlertTest extends AbstractStorageTestCase {
 
 	private static ContextProperties config() {
 		return Context.get().getConfig();
+	}
+
+	private static void adminEmail(String address) {
+		jdbc().update("update ld_user set ld_email = ? where ld_id = ?", address, User.USERID_ADMIN);
+		UserDAO.get().evict(User.USERID_ADMIN);
 	}
 
 	/** Moves the alert's clock to this long after the test began */
@@ -116,7 +124,7 @@ public class StorageAlertTest extends AbstractStorageTestCase {
 		after(Duration.ofHours(25));
 		assertTrue(alert.run());
 		assertEquals(1, emails.size());
-		assertEquals("admin@admin.net", emails.get(0).getRecipients().iterator().next().getAddress());
+		assertEquals(ADMIN_EMAIL, emails.get(0).getRecipients().iterator().next().getAddress());
 		assertTrue(emails.get(0).getSubject(), emails.get(0).getSubject().contains("storage needs attention"));
 		assertEquals(LocalDate.now(alert.clock).toString(), sentDay());
 
@@ -152,7 +160,30 @@ public class StorageAlertTest extends AbstractStorageTestCase {
 
 		List<String> told = emails.stream().map(e -> e.getRecipients().iterator().next().getAddress()).sorted()
 				.toList();
-		assertEquals(List.of("admin@admin.net", "current@example.com"), told);
+		assertEquals(List.of(ADMIN_EMAIL, "current@example.com"), told);
+	}
+
+	/** admin@admin.net is the address LogicalDOC ships admin with: nobody at the firm reads it */
+	@Test
+	public void testTheShippedAddressGetsNothing() throws Exception {
+		adminEmail("admin@admin.net");
+		waitingFile();
+		after(Duration.ofHours(25));
+
+		try (LogCapture log = LogCapture.of(StorageAlert.class)) {
+			assertFalse(alert.run());
+
+			assertTrue(emails.isEmpty());
+			assertNull("the day isn't spent", sentDay());
+			assertEquals(log.lines().toString(), 1,
+					log.lines().stream().filter(line -> line.startsWith("WARN ")).count());
+		}
+
+		// An admin with an address of their own is told, the same day
+		sf.fx.user("current", "admin");
+		assertTrue(alert.run());
+		assertEquals(1, emails.size());
+		assertEquals("current@example.com", emails.get(0).getRecipients().iterator().next().getAddress());
 	}
 
 	@Test
@@ -230,7 +261,7 @@ public class StorageAlertTest extends AbstractStorageTestCase {
 			assertTrue(alert.run());
 
 			assertEquals(1, emails.size());
-			assertEquals("admin@admin.net", emails.get(0).getRecipients().iterator().next().getAddress());
+			assertEquals(ADMIN_EMAIL, emails.get(0).getRecipients().iterator().next().getAddress());
 			assertEquals("the day is spent", LocalDate.now(alert.clock).toString(), sentDay());
 			List<String> warnings = log.lines().stream().filter(line -> line.startsWith("WARN ")).toList();
 			assertEquals(log.lines().toString(), 1, warnings.size());

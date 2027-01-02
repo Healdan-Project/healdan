@@ -11,13 +11,13 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 
-import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.logicaldoc.core.PersistenceException;
+import com.logicaldoc.core.security.HealdanAddresses;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.GroupDAO;
@@ -31,12 +31,13 @@ import com.logicaldoc.util.spring.Context;
  * The alert (spec section 7), run hourly by {@code StorageStartup}: when a file has waited more than 24 hours to
  * reach its Store's backend (its row's {@code hd_waiting}, set when the backend stopped matching the Store's, so a
  * Store switched an hour ago raises nothing however old its files are), or a backend has been failing that long, the
- * members of the {@code admin} group who are enabled, not expired and have an email get the {@code storage.alert}
- * template, through M4's sender, which throws where CE's would drop an email without a word. At most one a day:
- * {@code storage.alert.sent} holds the day it last went, and is written once at least one email was taken, so a mail
- * server that was down is tried again at the next hourly run, and one that refuses an admin's address doesn't make the
- * other admins get an email every hour. The first alert comes within 25 hours of the condition. Nothing goes while
- * outgoing email isn't set up ({@link OutgoingEmail#isSetUp}).
+ * members of the {@code admin} group who are enabled, not expired and have an email (the one {@code admin} ships with
+ * doesn't count, {@link HealdanAddresses}) get the {@code storage.alert} template, through M4's sender, which throws
+ * where CE's would drop an email without a word. At most one a day: {@code storage.alert.sent} holds the day it last
+ * went, and is written once at least one email was taken, so a mail server that was down is tried again at the next
+ * hourly run, and one that refuses an admin's address doesn't make the other admins get an email every hour. The first
+ * alert comes within 25 hours of the condition. Nothing goes while outgoing email isn't set up
+ * ({@link OutgoingEmail#isSetUp}).
  * <p>
  * It names no file, backend or address: the email sends the admin to Backends, and nothing logged says who was
  * emailed. A refused email is logged by its exception's class alone, as a mail server's refusal can quote the address.
@@ -127,7 +128,7 @@ public class StorageAlert {
 		return false;
 	}
 
-	/** @return the members of the admin group who have an email */
+	/** @return the members of the admin group who have an email, the one admin ships with not counting */
 	private static List<User> admins() {
 		List<User> admins = new ArrayList<>();
 		try {
@@ -136,7 +137,7 @@ public class StorageAlert {
 				return admins;
 			for (User user : UserDAO.get().findByGroup(group.getId()))
 				// A disabled or expired account belongs to someone barred or gone
-				if (user.isEnabled() && !user.isExpired() && StringUtils.isNotBlank(user.getEmail()))
+				if (user.isEnabled() && !user.isExpired() && !HealdanAddresses.hasNone(user))
 					admins.add(user);
 		} catch (PersistenceException e) {
 			log.warn("The members of the {} group can't be read, so the storage alert isn't sent: {}", ADMINS,

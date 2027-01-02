@@ -353,6 +353,10 @@ public class Session extends PersistentObject implements Comparable<Session> {
 
     private void sendNewDeviceAlert(User user, Client client, Device device, UserHistory history) {
 
+        // Healdan: an account with no address gets no email, where sending one failed with an error in the log
+        if (HealdanAddresses.hasNone(user))
+            return;
+
         Map<String, Object> dictionaryMap = new HashMap<>();
         dictionaryMap.put("user", user);
         dictionaryMap.put("device", device);
