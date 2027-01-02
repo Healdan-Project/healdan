@@ -22,12 +22,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import javax.sql.DataSource;
+
 import org.junit.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.logicaldoc.core.communication.EMail;
 import com.logicaldoc.core.security.Client;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
+import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.HealdanStartup;
 import com.logicaldoc.healdan.support.FakeProvider;
@@ -124,6 +129,10 @@ public class BreakGlassTest extends AbstractHealdanTestCase {
 				other.emailClaim(), other.groupsClaim(), other.linkByEmail()), "secret-gone");
 		assertEquals(2, SignInProviders.get().enabled().size());
 		SignInProviders.get().saveOptions(SignInProviders.DEFAULT_PASSWORD_LABEL, true, List.of("admin"));
+		// The address LogicalDOC ships admin with gets no alert
+		new JdbcTemplate(Context.get(DataSource.class)).update("update ld_user set ld_email = ? where ld_id = ?",
+				"admin@healdan.example", User.USERID_ADMIN);
+		UserDAO.get().evict(User.USERID_ADMIN);
 		asked.clear();
 
 		// What a start runs once the context is up: the migrations, the seeds and the alert's registration
