@@ -469,8 +469,10 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   no parser of its own, which is read through its PDF conversion, are logged as info, with nothing at warn or above,
   that a sign-in as another account is logged as info when it's allowed and as a warning, with nothing at error, when
   it's refused, as it is for an account that doesn't exist or is disabled, that the form sign-in answers a refused one
-  as bad credentials, that the server's `log.xml` lets all three through to `dms.log`, and that applying a folder's
-  rights to its subfolders logs how many rights it removed.
+  as bad credentials, that a sign-in with a password that has to change is refused until it's changed and logged once,
+  as info, with nothing at warn or above, while a wrong password and a disabled account are logged as LogicalDOC logs
+  them, that the server's `log.xml` lets all of these through to `dms.log`, and that applying a folder's rights to its
+  subfolders logs how many rights it removed.
 - **`ApplicationListenerTest`**, in `logicaldoc-webapp` and in `UPSTREAM_TESTS`, checks that an HTTP session ends
   with nothing logged about uploads, whether it never signed in (no session id, or a blank one) or did. LogicalDOC
   asked for its upload folder to be cleared at the end of every session, warned many times a day that a session with

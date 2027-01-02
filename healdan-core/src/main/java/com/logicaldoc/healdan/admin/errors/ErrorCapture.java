@@ -57,8 +57,8 @@ import com.logicaldoc.core.security.authentication.AuthenticationException;
  * <p>
  * A sign-in refused is no fault: an error of the sign-in chain's logger
  * ({@link AuthenticationChain}) whose exception is an
- * {@link AuthenticationException}, such as a password that has to change or
- * a disabled account, is left out, as the person's history and the sign-in
+ * {@link AuthenticationException}, such as a disabled account (a password
+ * that has to change is logged at info), is left out, as the person's history and the sign-in
  * throttle record it. Anything else that logger logs as an error, such as a
  * {@code PersistenceException}, is caught.
  */
