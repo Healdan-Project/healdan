@@ -695,7 +695,8 @@ public class HibernateUserDAO extends HibernatePersistentObjectDAO<User> impleme
             return false;
 
         if (user.isPasswordExpired()) {
-            log.warn("User {}'s password already marked as expired", user);
+            // Healdan edit: a normal event, asked several times a sign-in; AuthenticationChain logs it once
+            log.debug("User {}'s password already marked as expired", user);
             return true;
         }
 
@@ -728,7 +729,7 @@ public class HibernateUserDAO extends HibernatePersistentObjectDAO<User> impleme
 
             boolean expired = lastChange.before(date);
             if (expired)
-                log.warn("User {}'s password expired because last changed on {}", user.getUsername(), lastChange);
+                log.debug("User {}'s password expired because last changed on {}", user.getUsername(), lastChange);
             return expired;
         } else
             return false;

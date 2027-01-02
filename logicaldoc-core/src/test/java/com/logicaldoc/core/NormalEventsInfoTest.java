@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,11 +37,21 @@ import com.logicaldoc.core.folder.HibernateFolderDAO;
 import com.logicaldoc.core.parser.CatchAllParser;
 import com.logicaldoc.core.parser.ParserFactory;
 import com.logicaldoc.core.parser.TXTParser;
+import com.logicaldoc.core.security.Client;
+import com.logicaldoc.core.security.LoginThrottle;
+import com.logicaldoc.core.security.SessionManager;
+import com.logicaldoc.core.security.authentication.AccountDisabledException;
 import com.logicaldoc.core.security.authentication.AuthenticationChain;
+import com.logicaldoc.core.security.authentication.DefaultAuthenticator;
+import com.logicaldoc.core.security.authentication.PasswordExpiredException;
+import com.logicaldoc.core.security.authentication.WrongPasswordException;
 import com.logicaldoc.core.security.spring.LDAuthenticationDetails;
 import com.logicaldoc.core.security.spring.LDAuthenticationProvider;
+import com.logicaldoc.core.security.user.HibernateUserDAO;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
+import com.logicaldoc.core.security.user.UserEvent;
+import com.logicaldoc.core.security.user.UserHistory;
 import com.logicaldoc.util.spring.Context;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -50,9 +61,10 @@ import jakarta.servlet.http.HttpSession;
  * A normal event is logged as information: a warning means something unusual
  * happened. CE logged a folder's delete, and a file read through its PDF
  * conversion for want of a parser of its own, as warnings, and signing in as
- * another account as an error, whether allowed or refused. A refused one is
- * also refused cleanly: an account that doesn't exist or couldn't sign in
- * itself, and the form sign-in's answer.
+ * another account as an error, whether allowed or refused, and a sign-in with a
+ * password that has to change as warnings and an error. A refused one is also
+ * refused cleanly: an account that doesn't exist or couldn't sign in itself,
+ * and the form sign-in's answer.
  */
 public class NormalEventsInfoTest extends AbstractCoreTestCase {
 
@@ -178,6 +190,86 @@ public class NormalEventsInfoTest extends AbstractCoreTestCase {
             assertTrue(log.getLines().toString(),
                     log.getLines().stream().noneMatch(line -> level(line).isMoreSpecificThan(Level.ERROR)));
         }
+    }
+
+    /**
+     * A temporary password's first sign-in is refused, so that the sign-in
+     * page asks for a new one, with one line at info, until it's changed
+     */
+    @Test
+    public void testAPasswordMarkedToChange() throws Exception {
+        giveBossAdminsPassword("ld_passwordexpired = 1");
+        assertHasToChange();
+
+        User boss = UserDAO.get().findById(2L, true);
+        boss.setDecodedPassword("Ch0sen-By-Them!");
+        boss.setPasswordChanged(new Date());
+        boss.setPasswordExpired(false);
+        UserHistory history = new UserHistory();
+        history.setUser(boss);
+        history.setEvent(UserEvent.PASSWORDCHANGED);
+        UserDAO.get().store(boss, history);
+
+        assertEquals("boss", signIn("Ch0sen-By-Them!").getUsername());
+    }
+
+    /** A password older than the install keeps one has to change too, and is logged the same */
+    @Test
+    public void testAPasswordTooOld() throws Exception {
+        giveBossAdminsPassword(
+                "ld_passwordexpired = 0, ld_passwordexpires = 1, ld_passwordchanged = '2020-01-01 00:00:00'");
+        assertHasToChange();
+    }
+
+    /** A wrong password, and an account refused for another reason, are logged as LogicalDOC logs them */
+    @Test
+    public void testOtherRefusedSignIns() throws Exception {
+        giveBossAdminsPassword("ld_passwordexpired = 0");
+        try (LogCapture chain = new LogCapture(AuthenticationChain.class);
+                LogCapture users = new LogCapture(HibernateUserDAO.class)) {
+            assertThrows(WrongPasswordException.class, () -> signIn("wrong"));
+
+            assertTrue(chain.getLines().toString(), chain.getLines().stream().anyMatch(
+                    line -> line.startsWith("DEBUG Collected authentication errors: [") && line.contains("wrongpassword")));
+            assertNoWarning(chain);
+            assertNoWarning(users);
+        }
+
+        UserDAO.get().jdbcUpdate("update ld_user set ld_enabled = 0 where ld_id = 2");
+        UserDAO.get().evict(User.class, 2L);
+        try (LogCapture chain = new LogCapture(AuthenticationChain.class)) {
+            AccountDisabledException refused = assertThrows(AccountDisabledException.class, () -> signIn("admin"));
+
+            assertTrue(chain.getLines().toString(), chain.getLines().contains("ERROR " + refused.getMessage()));
+        }
+    }
+
+    /** The right password is refused as one that has to change, with one line at info and none above it */
+    private static void assertHasToChange() {
+        try (LogCapture chain = new LogCapture(AuthenticationChain.class);
+                LogCapture users = new LogCapture(HibernateUserDAO.class);
+                LogCapture authenticator = new LogCapture(DefaultAuthenticator.class);
+                LogCapture sessions = new LogCapture(SessionManager.class);
+                LogCapture throttle = new LogCapture(LoginThrottle.class)) {
+            assertThrows(PasswordExpiredException.class, () -> signIn("admin"));
+
+            assertEquals(chain.getLines().toString(), 1,
+                    count(chain, "INFO User boss has to change their password before signing in"));
+            for (LogCapture log : List.of(chain, users, authenticator, sessions, throttle))
+                assertNoWarning(log);
+        }
+    }
+
+    private static User signIn(String password) {
+        return SessionManager.get().newSession("boss", password, new Client("c1", "10.0.0.9", "host")).getUser();
+    }
+
+    /** Gives boss admin's password, and sets the columns given */
+    private static void giveBossAdminsPassword(String columns) throws Exception {
+        UserDAO.get().jdbcUpdate("update ld_user set ld_password = (select ld_password from ld_user where ld_id = 1), "
+                + columns + " where ld_id = 2");
+        // The edit went round Hibernate, so a copy of boss it already holds would say otherwise
+        UserDAO.get().evict(User.class, 2L);
     }
 
     /**

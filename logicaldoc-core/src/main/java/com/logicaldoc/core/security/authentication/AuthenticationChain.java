@@ -173,6 +173,9 @@ public class AuthenticationChain extends AbstractAuthenticator {
         User user = null;
         try {
             user = checkAnonymousLogin(username, key, client);
+        } catch (PasswordExpiredException e) {
+            // Healdan edit: a normal event is info, as every temporary password's first sign-in comes here
+            log.info("User {} has to change their password before signing in", username);
         } catch (AuthenticationException | PersistenceException e) {
             log.error(e.getMessage(), e);
         }
