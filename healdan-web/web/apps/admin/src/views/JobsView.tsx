@@ -244,8 +244,8 @@ export function JobsView() {
               </th>
             </tr>
           </thead>
-          <Group title={t('admin.jobs.healdan')} jobs={jobs.data.filter((job) => !job.logicalDocTask)} {...rows} />
-          <Group title={t('admin.jobs.logicalDoc')} jobs={jobs.data.filter((job) => job.logicalDocTask)} {...rows} />
+          <Group title={t('admin.jobs.builtIn')} jobs={jobs.data.filter((job) => !job.logicalDocTask)} {...rows} />
+          <Group title={t('admin.jobs.scheduled')} jobs={jobs.data.filter((job) => job.logicalDocTask)} {...rows} />
         </PlainTable>
       </TableBox>
     )

@@ -24,9 +24,9 @@ line under it says what Healdan uses it for, or what's missing.
 | **Password** | that account's password, for **SMTP** |
 | **Client ID**, **Client Secret**, **Tenant** | for **Microsoft 365**, in place of the password: the app registered for your firm in Microsoft Entra ID that may send mail by SMTP, which whoever runs your Microsoft 365 sets up. Each is needed, the client secret unless one is stored already. The tenant is its ID or its domain, such as `contoso.onmicrosoft.com`, with only letters, digits, dots and hyphens |
 
-These settings are kept in LogicalDOC's settings file, which keeps only the letters and symbols of Western European
+These settings are kept in the server's settings file, which keeps only the letters and symbols of Western European
 languages, so a password, a secret or any other field holding another, such as `€`, is refused when you save, and so
-is one that starts with a space, contains `${` or starts with `_b64_`, which LogicalDOC would read as something else.
+is one that starts with a space, contains `${` or starts with `_b64_`, which would be read as something else.
 
 ## What People See
 
@@ -83,7 +83,7 @@ first." and sends nothing. A test isn't recorded in the Audit Trail.
 
 ## What Isn't Here
 
-LogicalDOC has two more mail settings that Healdan doesn't offer: sending as the person who sends rather than the From
-address (`default.smtp.userasfrom`), which none of the emails Healdan sends uses, and secure authentication
-(`default.smtp.authEncrypted`). They keep the values they have. The wording of each email is on
-[Email Messages](../email-messages/).
+Two more mail settings aren't on this page: sending as the person who sends rather than the From address
+(`default.smtp.userasfrom`), which none of the emails Healdan sends uses, and secure authentication
+(`default.smtp.authEncrypted`). They keep the values they have. The wording of each email is on [Email
+Messages](../email-messages/).

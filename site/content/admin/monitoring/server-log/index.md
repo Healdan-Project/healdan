@@ -4,8 +4,8 @@ weight: 2
 ---
 
 **Server Log**, under **Monitoring** in [the Admin app](../../the-admin-app/)'s left pane, at `/admin/server-log`,
-shows the server's log files: the main log, `dms.log`, and the logs some of LogicalDOC's tasks write, in
-`repository/logs/` in the repository volume. It reads the files as LogicalDOC writes them, so it holds what they hold.
+shows the server's log files: the main log, `dms.log`, and the logs some of the scheduled tasks write, in
+`repository/logs/` in the repository volume. It reads the files as the server writes them, so it holds what they hold.
 It doesn't show the container's own output, such as the start-up tool's messages before the server starts, which
 `docker compose logs app` has: see the Install manual's [Troubleshooting](../../../install/troubleshooting/).
 
@@ -18,7 +18,7 @@ and a log you were following is followed again.
 ## Choosing a Log
 
 The **Log** menu has **Main Log** first, then each other log that holds anything, A to Z by the name the menu gives
-it: a LogicalDOC task's log under the task's name, such as **Indexer**, and any other under its name in the server's
+it: a scheduled task's log under the task's name, such as **Indexer**, and any other under its name in the server's
 logging configuration. A task such as the Indexer writes to its own log, not to the main log.
 
 A log is its current file and the older files it rolled over to, read as one. As Healdan ships, the main log starts a
@@ -148,17 +148,17 @@ Debug and Trace write far more to the log, and can slow the server: the log roll
 sooner (see [Choosing a Log](#choosing-a-log)). Reset each part when you're done.
 
 {{< callout type="warning" >}}
-A more detailed level can put your firm's own words in the log. At Debug, LogicalDOC's search
-(`com.logicaldoc.core.searchengine`) writes the words of every search, its fillers (`com.logicaldoc.core.filler`)
-part of a document's text, and its data layer the text of every query; at Info, the search index (`org.apache.solr`)
-writes each query. The log stays in the server's logs volume, in its backups and in any log you send for help, until
-it rolls over. The parts held back below are held for credentials alone, not for such content.
+A more detailed level can put your firm's own words in the log. At Debug, search (`com.logicaldoc.core.searchengine`)
+writes the words of every search, the fillers (`com.logicaldoc.core.filler`) part of a document's text, and the data
+layer the text of every query; at Info, the search index (`org.apache.solr`) writes each query. The log stays in the
+server's logs volume, in its backups and in any log you send for help, until it rolls over. The parts held back below
+are held for credentials alone, not for such content.
 {{< /callout >}}
 
 ### Parts That Would Write a Secret
 
 Some parts can't be set to Debug or Trace, and a few not to Trace, as they would then write passwords, session IDs or
-tickets to the log or the server's output: LogicalDOC's sending of email, which writes the mail server's password,
+tickets to the log or the server's output: the sending of email, which writes the mail server's password,
 the parts that write the session ID a sign-in opens or a download link's or password reset's ticket, Spring Security's
 and CXF's request lines and headers, the libraries that write each request's headers or cookies or every value an SQL
 statement sends or reads, Hibernate's core (`org.hibernate.orm.core`), whose list of the records it saves shows every

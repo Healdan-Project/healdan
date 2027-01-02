@@ -22,15 +22,15 @@ administrators see it, and reading or exporting it isn't recorded.
 The Time column gives the date and the time to the minute.
 
 - **Who** is the person's name as it is now, so someone who has been renamed shows under their new name. Where no
-  account has the row's user any more, it's the person as the row kept them: their name at the time in LogicalDOC's
-  history, and their username in Healdan's records.
+  account has the row's user any more, it's the person as the row kept them: their name at the time in
+  the history of accounts, documents and folders, and their username in Healdan's own records.
 - **A User row,** a change to an account, names under Who the person who made the change, where the row says who
   (by username: if a deleted person's username was given to someone later, the row names whichever had it then): a
   change made in the Admin app does, as in Who "Sam Okafor" and Detail "Jamie Clarke (jclarke): By sokafor in the
   Admin app". Where a row doesn't name who made the change, its Who is "Not recorded". Its Detail names the account
   the change was made to, and, for an account created, changed, disabled, enabled or deleted, a password changed, an
   API key made, a sign-in as another account, a change of who can sign in as the account, or a legal notice confirmed,
-  the note LogicalDOC kept with it, cut to 300 characters. Its What is true whoever made the change, such as "Account
+  the note kept with it, cut to 300 characters. Its What is true whoever made the change, such as "Account
   disabled" or "Password changed".
 - **A failed sign-in for a username no account has** names nobody under Who, and its Detail says "Unknown
   username": what was typed isn't shown, exported or searched, as it may be a password typed into the wrong box.
@@ -74,17 +74,17 @@ Healdan**, for a row that names a document or a folder, which opens it in the Us
 
 ## The Kinds
 
-- **Sign-In:** an account's sign-ins, sign-outs, sessions that timed out and failed sign-ins, from LogicalDOC's history
+- **Sign-In:** an account's sign-ins, sign-outs, sessions that timed out and failed sign-ins, from the history
   of accounts. The Detail names the client that signed in, or says "Unknown username" for a failed sign-in for a
   username no account has.
 - **Document:** what was done to a document, such as filing it, saving a new version, downloading it or reading it
-  (see [What Counts as Looking at a Document](#what-counts-as-looking-at-a-document)), from LogicalDOC's history of
+  (see [What Counts as Looking at a Document](#what-counts-as-looking-at-a-document)), from the history of
   documents. A link between two documents removed in the User app is a row on each of them, "Removed a link", whose
   Detail names the other document after the row's own, as in "# 12, Letter.eml, version 1.0; link to # 13,
   Contract.pdf". Each of the two documents has its own row, so a search for either document's doc # finds its row.
   A removed link isn't a change to either document: it doesn't put them in anyone's recent documents, matters or
   folders, nor in a search folder's changed documents.
-- **Folder:** what was done to a folder, from LogicalDOC's history of folders.
+- **Folder:** what was done to a folder, from the history of folders.
 - **User:** the rest of an account's history, such as a new password, under the name of who made the change (see
   [The List](#the-list)).
 - **Administration:** Healdan's administration record: each change made through the Admin app, and each client and
@@ -99,7 +99,7 @@ See [What Isn't Recorded](#what-isnt-recorded) for what the administration recor
 **Doc #, Name or Address**, above the list, takes a number or words. A number alone, or a number after `#`, as in
 `# 10388`, keeps the rows of the document with that doc #. Anything else keeps the rows whose file name, folder path,
 name of what a change was made to or address holds what you type, in any case, or whose person, as the row kept them,
-does: their username, and, in LogicalDOC's history, their name at the time. It isn't compared with a person's name
+does: their username, and, in that history, their name at the time. It isn't compared with a person's name
 now, which a **Person** finds, nor with what was typed at a failed sign-in for a username no account has. The list
 follows once you pause typing.
 

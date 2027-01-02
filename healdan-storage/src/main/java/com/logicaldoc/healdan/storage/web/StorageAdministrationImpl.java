@@ -110,7 +110,7 @@ public class StorageAdministrationImpl implements StorageAdministration {
 			+ "storage settings, or see a recovery key.";
 
 	/** The refusal of every change while storage backends are off */
-	static final String OFF = "Storage backends are off: this server keeps its files in LogicalDOC's own store, so its "
+	static final String OFF = "Storage backends are off: this server keeps its files in its own document folder, so its "
 			+ "storage backends, its Stores' backends and its storage settings can't be changed.";
 
 	/**

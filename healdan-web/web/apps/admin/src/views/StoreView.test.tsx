@@ -185,14 +185,14 @@ describe("A Store's Rename", () => {
   })
 
   it("says the server's refusal in the rule's words, and the dialog stays", async () => {
-    await openStore('/stores/4', { 'PATCH /v1/admin/stores/4': () => problem(409, 'refused', 'LogicalDOC\'s Default workspace is called Default.') })
+    await openStore('/stores/4', { 'PATCH /v1/admin/stores/4': () => problem(409, 'refused', 'The built-in Default workspace is already called Default.') })
     await userEvent.click(within(main()).getByRole('button', { name: 'Rename' }))
     const dialog = await screen.findByRole('dialog', { name: 'Rename Client Work' })
     const name = within(dialog).getByRole('textbox', { name: 'Name' })
     await userEvent.clear(name)
     await userEvent.type(name, 'Default')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Rename' }))
-    expect((await within(dialog).findByRole('alert')).textContent).toBe("LogicalDOC's Default workspace is called Default.")
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('The built-in Default workspace is already called Default.')
   })
 })
 

@@ -588,8 +588,8 @@ test("Background Jobs lists Healdan's jobs and LogicalDOC's tasks; Schedule… o
     await entry(admin, 'Background Jobs').click()
     await expect(admin).toHaveURL(/\/admin\/jobs$/)
     const table = main(admin).getByRole('table', { name: 'Background Jobs' })
-    await expect(table.getByRole('rowheader', { name: "Healdan's Jobs" })).toBeVisible()
-    await expect(table.getByRole('rowheader', { name: "LogicalDOC's Tasks" })).toBeVisible()
+    await expect(table.getByRole('rowheader', { name: 'Built-In Jobs' })).toBeVisible()
+    await expect(table.getByRole('rowheader', { name: 'Scheduled Tasks' })).toBeVisible()
     for (const job of ['Previews', 'Email Index', 'Trash Destroyer', 'Storage Mover', 'Indexer', 'Tags Processor']) {
       await expect(table.getByRole('rowheader', { name: job, exact: true })).toBeVisible()
     }

@@ -92,7 +92,7 @@ public class StoreService {
 
 	static final String NOT_IN_TRASH = "That Store isn't in the Trash.";
 
-	static final String FIXED_DEFAULT = "LogicalDOC's Default workspace isn't a Store, so it isn't %s here.";
+	static final String FIXED_DEFAULT = "The built-in Default workspace isn't a Store, so it isn't %s here.";
 
 	static final String FIXED_TEMPLATES = "The Templates Store holds the workspace templates, so it isn't %s here.";
 
@@ -114,7 +114,7 @@ public class StoreService {
 
 	static final String TAKEN_BY_TEMPLATES = "The Templates Store is already called %s.";
 
-	static final String TAKEN_BY_DEFAULT = "LogicalDOC's Default workspace is already called %s.";
+	static final String TAKEN_BY_DEFAULT = "The built-in Default workspace is already called %s.";
 
 	static final String TAKEN_BY_FOLDER = "Another folder under the root is already called %s.";
 

@@ -61,7 +61,7 @@ describe('Background Jobs', () => {
     expect(names()).toEqual(jobRows.map((job) => job.label))
     // Healdan's under their heading, then LogicalDOC's under theirs
     const groups = within(table()).getAllByRole('rowgroup').slice(1)
-    expect(groups.map((group) => within(group).getAllByRole('rowheader')[0]?.textContent)).toEqual(["Healdan's Jobs", "LogicalDOC's Tasks"])
+    expect(groups.map((group) => within(group).getAllByRole('rowheader')[0]?.textContent)).toEqual(['Built-In Jobs', 'Scheduled Tasks'])
     expect(within(groups[0]!).getByRole('rowheader', { name: 'Storage Mover' })).toBeTruthy()
     expect(within(groups[1]!).getByRole('rowheader', { name: 'Indexer' })).toBeTruthy()
 

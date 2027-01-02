@@ -515,7 +515,7 @@ export const adminEnUS = {
   'admin.backends.add': 'Add Backend',
   'admin.backends.refresh': 'Refresh',
   'admin.backends.about': 'Each backend is a place files are kept: a folder on this server, or a bucket at an S3 service. Each Store keeps its files on one backend.',
-  'admin.backends.off': "Storage backends are off on this server: it keeps every file in LogicalDOC's own store, so nothing here applies.",
+  'admin.backends.off': "Storage backends are off on this server: it keeps every file in its own document folder, so nothing here applies.",
   'admin.backends.unavailable': "The Backends screen can't be shown on this server, as it doesn't have Healdan's storage module.",
   'admin.backends.none': 'No backends.',
   'admin.backends.column.name': 'Name',
@@ -734,7 +734,7 @@ export const adminEnUS = {
   'admin.stores.files.both': '{stuck}, {waiting}',
   'admin.stores.figuresAt': 'Documents and Size as of {when}',
   'admin.stores.figuresPending': "Documents and Size haven't been worked out since the server started. They show here within a few minutes.",
-  'admin.stores.storageOff': "Storage backends aren't in use on this server, so every Store keeps its files in LogicalDOC's own store.",
+  'admin.stores.storageOff': "Storage backends aren't in use on this server, so every Store keeps its files in the server's own document folder.",
   'admin.stores.none': 'No Store has been made yet.',
 
   // The Stores in the Trash, under the list, each with Restore
@@ -819,7 +819,7 @@ export const adminEnUS = {
   'admin.storeStorage.stuck': 'Stuck',
   'admin.storeStorage.stuckTitle': 'Stuck Files',
   'admin.storeStorage.retry': 'Retry',
-  'admin.storeStorage.off': "Storage backends are off on this server: it keeps every file in LogicalDOC's own store.",
+  'admin.storeStorage.off': "Storage backends are off on this server: it keeps every file in its own document folder.",
 
   // Change Backend: the backends a Store can be given, and what would move, said before the change
   'admin.switchBackend.title': 'Change the Backend of {name}',
@@ -1406,13 +1406,13 @@ export const adminEnUS = {
   'admin.activity.label': 'Activity of {name}',
   'admin.activity.inAuditTrail': 'Open in the Audit Trail',
 
-  // Background Jobs (spec 8.8): Healdan's jobs and LogicalDOC's tasks
+  // Background Jobs (spec 8.8): Healdan's jobs, Built-In Jobs here, and LogicalDOC's, Scheduled Tasks
   'admin.nav.jobs': 'Background Jobs',
   'admin.jobs.title': 'Background Jobs',
 
   // Monitoring: Background Jobs
   'admin.jobs.about':
-    "What each job last did since the server started, and when it runs next. Healdan's jobs keep their own times; LogicalDOC's tasks run on the schedule set here, while they're enabled.",
+    "What each job last did since the server started, and when it runs next. Built-in jobs keep their own times; scheduled tasks run on the schedule set here, while they're enabled.",
   'admin.jobs.none': 'The server lists no background jobs.',
   // The list's columns, and its two groups
   'admin.jobs.column.name': 'Job',
@@ -1422,8 +1422,8 @@ export const adminEnUS = {
   'admin.jobs.column.enabled': 'Enabled',
   'admin.jobs.column.schedule': 'Schedule',
   'admin.jobs.column.actions': 'Actions',
-  'admin.jobs.healdan': "Healdan's Jobs",
-  'admin.jobs.logicalDoc': "LogicalDOC's Tasks",
+  'admin.jobs.builtIn': 'Built-In Jobs',
+  'admin.jobs.scheduled': 'Scheduled Tasks',
   // A job's last run and next run, when it has none
   'admin.jobs.never': 'Never',
   'admin.jobs.noNextRun': 'None',
@@ -1533,7 +1533,7 @@ export const adminEnUS = {
   'admin.searchIndex.noNumber': 'No doc #',
   'admin.searchIndex.showMore': 'Show More',
   // Couldn't Be Indexed: Try Again and Skip, each named with its document for a screen reader
-  'admin.searchIndex.failed.about': "Each document that couldn't be indexed, the latest error first. LogicalDOC's Indexer tries each again on its schedule; Try Again tries one now, and Skip stops it being tried.",
+  'admin.searchIndex.failed.about': "Each document that couldn't be indexed, the latest error first. The Indexer tries each again on its schedule; Try Again tries one now, and Skip stops it being tried.",
   'admin.searchIndex.failed.none': 'Every document has been indexed or is waiting to be.',
   'admin.searchIndex.noReason': 'No reason was kept',
   'admin.searchIndex.retry': 'Try Again',
@@ -1548,7 +1548,7 @@ export const adminEnUS = {
   'admin.searchIndex.skippedToast': 'Set {name} not to be indexed',
   'admin.searchIndex.skipTitle': 'Skip {name}?',
   'admin.searchIndex.skipLine':
-    "It won't be tried again, by LogicalDOC's Indexer or by a reindex, and search won't find its text. If it has an entry in the index, the entry stays.",
+    "It won't be tried again, by the Indexer or by a reindex, and search won't find its text. If it has an entry in the index, the entry stays.",
   // Text Couldn't Be Read (issue #336)
   'admin.searchIndex.unreadable.about':
     "Each document whose file couldn't be read, the latest first. Its text is partly or wholly missing from the index: search still finds it by its name, doc # and properties, and by any words that were read, but not by the rest. Try Again reads it now; a new version, or a read that succeeds in a reindex, takes it off this list, and so does deleting it.",
@@ -1561,7 +1561,7 @@ export const adminEnUS = {
   'admin.searchIndex.stillUnreadableToast': "{name}'s text still couldn't be read",
   'admin.searchIndex.notIndexedToast': "{name} couldn't be indexed",
   // Waiting
-  'admin.searchIndex.waiting.about': "Each document waiting for LogicalDOC's Indexer, in the order they were filed, not the order the Indexer takes them in. Last Changed is when the document last changed, which is when most began to wait.",
+  'admin.searchIndex.waiting.about': "Each document waiting for the Indexer, in the order they were filed, not the order the Indexer takes them in. Last Changed is when the document last changed, which is when most began to wait.",
   'admin.searchIndex.waiting.none': 'No document is waiting to be indexed.',
   // History: the reindexes, then what the index was given
   'admin.searchIndex.history.reindexes': 'Reindexes',
@@ -1897,7 +1897,7 @@ export const adminEnUS = {
   'admin.settings.access.passwordsSection': 'Passwords',
   'admin.settings.access.minLength': 'Minimum Length',
   'admin.settings.access.mustInclude': 'Must Include',
-  'admin.settings.access.mustIncludeHint': "On keeps LogicalDOC's count, two capital and two small letters as shipped, or one where it was off.",
+  'admin.settings.access.mustIncludeHint': "On keeps the count already set, two capital and two small letters as shipped, or one where it was off.",
   'admin.settings.access.upper': 'Upper Case',
   'admin.settings.access.lower': 'Lower Case',
   'admin.settings.access.digit': 'A Digit',
@@ -1963,7 +1963,7 @@ export const adminEnUS = {
   // Settings > Email > Messages (issue #373)
   'admin.settings.messages.title': 'Messages',
   'admin.settings.messages.about':
-    "A message's text is HTML. It can use the values listed under it, $I18N.get('key') for one of LogicalDOC's translated phrases, and #if(...) ... #end. Anything else is refused when you save. LogicalDOC's phrases and dates are written in each person's language; your own words go as you type them, so give a message text in another language under Language.",
+    "A message's text is HTML. It can use the values listed under it, $I18N.get('key') for one of Healdan's translated phrases, and #if(...) ... #end. Anything else is refused when you save. Those phrases and dates are written in each person's language; your own words go as you type them, so give a message text in another language under Language.",
   // Whose text is edited (issue #404): English, or another language, saying which have none of their own
   'admin.settings.messages.language': 'Language',
   'admin.settings.messages.languageEnglish': 'English (everyone else)',
@@ -2212,7 +2212,7 @@ export const adminEnUS = {
   'admin.settings.indexing.includesHint': 'Patterns, separated by commas, such as *.pdf, *.docx: * stands for any characters and ? for one, in any case. Empty means every file.',
   'admin.settings.indexing.excludes': 'But Never the Text of Files Named',
   'admin.settings.indexing.excludesHint':
-    "Patterns, as above, which win over those above. LogicalDOC's Indexer sets such a file to Skip, so search doesn't find it at all. A reindex or Try Again that reaches it first indexes it by its name, Class and other properties, never its text.",
+    "Patterns, as above, which win over those above. The Indexer sets such a file to Skip, so search doesn't find it at all. A reindex or Try Again that reaches it first indexes it by its name, Class and other properties, never its text.",
   'admin.settings.indexing.unreadable': "When a File's Text Can't Be Read",
   'admin.settings.indexing.unreadable.retry': 'Try It Again at Each Indexer Run',
   'admin.settings.indexing.unreadable.skip': 'Set It to Skip',
@@ -2221,18 +2221,18 @@ export const adminEnUS = {
   'admin.settings.indexing.unreadableHint.skip': "It's set to Skip: the Indexer stops trying it, and it isn't indexed.",
   'admin.settings.indexing.unreadableHint.properties': "It's indexed by its name, Class and other properties, without its text.",
   'admin.settings.indexing.unreadableHealdan':
-    "This is for the files LogicalDOC's readers read. A PDF, Word, Excel, PowerPoint or email file that Healdan's own readers can't read is indexed with what they could read, and listed under Text Couldn't Be Read.",
+    "This is for older Office formats, OpenDocument, text, HTML and other files. A PDF, an email or a newer Office file, such as a .docx, .xlsx or .pptx, that can't be read is indexed with what could be read, and listed under Text Couldn't Be Read.",
   'admin.settings.indexing.workSection': 'How Hard the Indexer Works',
   'admin.settings.indexing.timeoutSeconds': 'Give Up on One File After',
   'admin.settings.indexing.timeoutHint': 'The text read by then is kept.',
-  'admin.settings.indexing.timeoutNoLimit': "LogicalDOC is set to wait without limit, which Healdan doesn't save. Enter {min} seconds or more.",
+  'admin.settings.indexing.timeoutNoLimit': "This is set to wait without limit, which can't be saved here. Enter {min} seconds or more.",
   'admin.settings.indexing.maxTextCharacters': 'Text Kept from One File',
   'admin.settings.indexing.maxTextHint': '0 means all of it. The rest of a longer text is left out of the index.',
   'admin.settings.indexing.threads': 'Files Read at Once',
   'admin.settings.indexing.threadsHint':
-    "From 1 to 8, and also the reindex's. More is faster and takes more memory. LogicalDOC's Indexer reads 5 at once at most, whatever the number.",
+    "From 1 to 8, and also the reindex's. More is faster and takes more memory. The Indexer reads 5 at once at most, whatever the number.",
   'admin.settings.indexing.threadsRestart': 'A change takes effect once the server restarts.',
-  'admin.settings.indexing.threadsOutside': "LogicalDOC is set to read {count} at once, which Healdan doesn't save. Enter {min} to {max}.",
+  'admin.settings.indexing.threadsOutside': "This is set to read {count} at once, which can't be saved here. Enter {min} to {max}.",
   'admin.settings.indexing.fromNowOn': "A change applies to what's indexed from now on, not to the documents indexed already.",
   'admin.settings.indexing.reindex': 'Reindex on Search Index',
   // Settings > About (spec 7.9): read-only, two cards and three tabs, and the report
@@ -2243,6 +2243,9 @@ export const adminEnUS = {
   'admin.about.build': 'Build',
   'admin.about.license': 'License',
   'admin.about.basedOn': 'Based On',
+  // The credit's other half: who owns LogicalDOC's name, and that Healdan isn't theirs (README.md says the same)
+  'admin.about.trademark': 'Trademark',
+  'admin.about.trademarkLine': "LogicalDOC is a trademark of LOGICALDOC Srl, which doesn't endorse Healdan.",
   'admin.about.docs': 'Docs',
   'admin.about.server': 'This Server',
   'admin.about.publicAddress': 'Public Address',

@@ -127,7 +127,7 @@ describe('The Backends list', () => {
 })
 
 describe('The Backends page when storage backends are off', () => {
-  it("says the server keeps its files in LogicalDOC's own store, with no controls", async () => {
+  it("says the server keeps its files in its own document folder, with no controls", async () => {
     const { view, api } = await renderApp('/backends', { 'GET /v1/admin/backends': storageOff, 'GET /v1/admin/storage/settings': storageSettings({ on: false }) })
     expect(await within(main()).findByText(/Storage backends are off on this server/)).toBeTruthy()
     expect(within(main()).queryByRole('grid')).toBeNull()

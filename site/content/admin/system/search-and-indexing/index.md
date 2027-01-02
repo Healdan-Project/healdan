@@ -12,7 +12,7 @@ what happens when it can't be, and how hard the Indexer works (see [Indexing Set
 
 ## How a Document Gets Indexed
 
-The [Indexer](../../monitoring/background-jobs/#logicaldocs-tasks) reads the text of new and changed documents into
+The [Indexer](../../monitoring/background-jobs/#scheduled-tasks) reads the text of new and changed documents into
 the index every 30 minutes to begin with, so a document's words can be searched for after its first run since the
 document was filed. [Finding New Documents Sooner](../../monitoring/background-jobs/#finding-new-documents-sooner)
 says how to run it more often.
@@ -21,8 +21,8 @@ says how to run it more often.
 |---|---|
 | Word, Excel and PowerPoint (`.docx`, `.docm`, `.dotx`, `.xlsx`, `.xlsm`, `.pptx`, `.ppsx`) | by Healdan's own readers: a document's text, a workbook's cells, a presentation's slides |
 | Emails (`.eml`, `.msg`) | by Healdan's own reader: From, To, CC, Subject, the date, the message's text and the attachments' names. What's in an attachment isn't indexed |
-| PDFs | by Healdan's own reader, which reads the same text as LogicalDOC's: each page's, then a form's fields. It also reads a PDF that has only an owner's password, which restricts what may be done with it, where LogicalDOC's read nothing |
-| OpenDocument files, older Office formats, text, HTML and others | by LogicalDOC's readers |
+| PDFs | by Healdan's own reader: each page's text, then a form's fields. It also reads a PDF that has only an owner's password, which restricts what may be done with it |
+| OpenDocument files, older Office formats, text, HTML and others | by general readers |
 | Other Office files: `.dotm`, `.xltx`, `.xltm`, `.pptm`, `.potx` and `.odg` drawings | converted to PDF with LibreOffice, then read |
 
 ### When a File's Text Can't Be Read
@@ -44,7 +44,7 @@ failure of the file: it's treated as the storage being away, as when its file ca
 listed.
 
 A file that reads cleanly with nothing in it to read, as a scanned PDF with no text layer, isn't a failure: it's
-indexed by its properties, as its text is empty, and nothing is logged or listed. LogicalDOC's readers, for the other
+indexed by its properties, as its text is empty, and nothing is logged or listed. The general readers, for the other
 formats, don't say when they fail, so such a file is indexed by its properties with nothing listed.
 
 The documents the Search Index counts are the live ones: not shortcuts, and not in the Trash. Each is in one of three
@@ -118,7 +118,7 @@ matter, the **Reason** and **When** it was last tried.
   [storage backend](../../storage-backends/) that keeps its file can't be reached just then, Healdan says so, naming the
   Store, and changes nothing, even with **Index It by Its Properties Alone** chosen, and so it does while the index itself can't be
   written: "The search index can't be written just now. Try again later." Either way the document stays as it was,
-  with no row on the **History** tab, and nothing is recorded. For the storage, LogicalDOC's reader still logs two errors, which
+  with no row on the **History** tab, and nothing is recorded. For the storage, two errors are still logged, which
   [Errors](../../monitoring/errors/) counts under two faults, made the first time and seen again after (see
   [While It Runs](#while-it-runs)). Try again once the backend, or the index, is back.
 - **Skip** asks first, then sets the document not to be indexed, so the Indexer stops trying it, and it leaves the
@@ -152,7 +152,7 @@ them, so there's no **Skip**.
   reader read it (so renaming a `.docx` that's really an older `.doc` and reading it again takes it off), or by its
   properties alone as the patterns say, when a new version is filed or it's marked to be indexed again (it's read
   afresh then, and comes back if it still can't be), and when it's deleted. A read that isn't an index, as when
-  LogicalDOC fills properties from a file, changes nothing here.
+  properties are filled from a file, changes nothing here.
 
 If the document's text has been read since the list was read, Healdan says "This document's text has been read since,
 or it's no longer indexed." in its row, and the row goes at the list's next read. A document with no doc # has **Try
@@ -218,19 +218,19 @@ picks the row the arrow keys are on, and never starts the reindex.
 - **It always reaches its end.** The documents it tries are fixed as it's started, and each is tried in the order
   they were filed in. A document deleted, in the Trash or destroyed by its turn, or set to Skip, archived or being
   changed at that moment, is skipped. A document moved or given a new version since is indexed as it is then.
-- **It follows the patterns** (see [Indexing Settings](#indexing-settings)) as they are at each document's turn, as LogicalDOC
-  does when a document is saved: a file they have indexed by its properties only, such as an `.iso` to begin with, is
+- **It follows the patterns** (see [Indexing Settings](#indexing-settings)) as they are at each document's turn, as
+  when a document is saved: a file they have indexed by its properties only, such as an `.iso` to begin with, is
   indexed so, its text never read, and one they leave out altogether is skipped and set to Skip, keeping any entry it
-  had. LogicalDOC's Indexer sets a file the exclude patterns name to Skip at its next run, so a reindex finds such a
+  had. The Indexer sets a file the exclude patterns name to Skip at its next run, so a reindex finds such a
   file only before then, or one indexed before its name was added to them.
 - **A document whose file's storage can't be reached** at its turn is skipped too, keeping its entry and staying as it
   was, with no row on the **History** tab, even with **Index It by Its Properties Alone** chosen: a reindex once the
-  [storage backend](../../storage-backends/) is back covers it. LogicalDOC's reader still logs two errors for each such document: one naming its file, as "Cannot parse
-  document Witness Statement.pdf (…)", and one with the outage's sentence, which names the Store.
-  [Errors](../../monitoring/errors/) groups faults by their message with its numbers and quoted names left aside, so
-  the second is one fault, seen once for each document, and the first is a fault of its own for each file name, each
-  naming its file. The left pane's Errors count and the Dashboard's unresolved errors rise by about as many as there
-  were such documents, and each fault is marked resolved on its own.
+  [storage backend](../../storage-backends/) is back covers it. Two errors are still logged for each such document:
+  one naming its file, as "Cannot parse document Witness Statement.pdf (…)", and one with the outage's sentence, which
+  names the Store. [Errors](../../monitoring/errors/) groups faults by their message with its numbers and quoted names
+  left aside, so the second is one fault, seen once for each document, and the first is a fault of its own for each
+  file name, each naming its file. The left pane's Errors count and the Dashboard's unresolved errors rise by about as
+  many as there were such documents, and each fault is marked resolved on its own.
 - **A document it couldn't index** joins **Couldn't Be Indexed**, keeping the entry it had, and the Indexer goes on
   trying it at each run, by its file or by its properties as it was tried, unless **When a File's Text Can't Be Read** is
   **Set It to Skip**, which sets it to Skip, as **Try Again** does. A document whose save met another's at that moment, as when the
@@ -323,7 +323,7 @@ choose less there if the change concerns only some documents.
 | Setting | What it does |
 |---|---|
 | **Index the Text of Files Named** | the files whose text is read, by patterns of their names separated by commas, such as `*.pdf, *.docx`: `*` stands for any characters and `?` for one, and case doesn't matter. Empty means every file, as to begin with |
-| **But Never the Text of Files Named** | patterns as above, which win over the first: the text of a file they name is never read. LogicalDOC's Indexer sets such a file to Skip at its next run, so a search doesn't find it at all, not even by its name. A reindex or **Try Again** that reaches it before the Indexer does, and a reindex of one indexed before its name was added here, index it by its properties alone, its name, its Class and the rest, as the properties-only patterns have it (see [What Isn't on the Indexing Page](#what-isnt-on-the-indexing-page)). `*.exe, *.bin, *.iso` to begin with |
+| **But Never the Text of Files Named** | patterns as above, which win over the first: the text of a file they name is never read. The Indexer sets such a file to Skip at its next run, so a search doesn't find it at all, not even by its name. A reindex or **Try Again** that reaches it before the Indexer does, and a reindex of one indexed before its name was added here, index it by its properties alone, its name, its Class and the rest, as the properties-only patterns have it (see [What Isn't on the Indexing Page](#what-isnt-on-the-indexing-page)). `*.exe, *.bin, *.iso` to begin with |
 | **When a File's Text Can't Be Read** | what happens to a document whose file's text can't be read, one of the three choices below |
 
 The choices for a file whose text can't be read:
@@ -335,30 +335,31 @@ The choices for a file whose text can't be read:
   Indexed. It stays so: nothing in Healdan marks it to be indexed again (see [Indexing Again](#indexing-again)). A
   document the index itself couldn't take is set to Skip too.
 - **Index It by Its Properties Alone:** the document is indexed by its properties, without its text, so a search finds
-  it by its name, Class and the rest. LogicalDOC's Indexer indexes a file whose storage it can't reach the same way
+  it by its name, Class and the rest. The Indexer indexes a file whose storage it can't reach the same way
   under this choice; a reindex and **Try Again** don't, and leave such a document as it was.
 
-The choice is for the files LogicalDOC's readers read. A PDF, Word, Excel, PowerPoint or email file that Healdan's own
-readers can't read is indexed with what they could read, whatever it says, and listed on Text Couldn't Be Read (see
-[When a File's Text Can't Be Read](#when-a-files-text-cant-be-read)).
+The choice is for the files the general readers read (see [How a Document Gets
+Indexed](#how-a-document-gets-indexed)). A PDF, Word, Excel, PowerPoint or email file that Healdan's own readers can't
+read is indexed with what they could read, whatever it says, and listed on Text Couldn't Be Read (see [When a File's
+Text Can't Be Read](#when-a-files-text-cant-be-read)).
 
 ### How Hard the Indexer Works
 
 | Setting | What it does |
 |---|---|
-| **Give Up on One File After** | how many seconds the text of one file is read for before the reader gives up, from 10 to 86,400. The text read by then is kept. 120 to begin with. Where LogicalDOC was set to wait without limit, the page shows 0 and says so, and **Save** waits for 10 or more |
+| **Give Up on One File After** | how many seconds the text of one file is read for before the reader gives up, from 10 to 86,400. The text read by then is kept. 120 to begin with. Where it was already set to wait without limit, the page shows 0 and says so, and **Save** waits for 10 or more |
 | **Text Kept from One File** | the most of one file's text the index keeps, in characters, not bytes or megabytes. The rest is left out, so a search doesn't find the words past it. 0 means all of it, as to begin with |
-| **Files Read at Once** | how many files are read at once, from 1 to 8. 2 to begin with. A reindex reads that many at once. LogicalDOC's Indexer splits each run into that many parts, but reads 5 at once at most, whatever the number, so 6 to 8 speed up only a reindex. More is faster, and takes more memory |
+| **Files Read at Once** | how many files are read at once, from 1 to 8. 2 to begin with. A reindex reads that many at once. The Indexer splits each run into that many parts, but reads 5 at once at most, whatever the number, so 6 to 8 speed up only a reindex. More is faster, and takes more memory |
 
 ## What Isn't on the Indexing Page
 
-LogicalDOC's other index settings have no screen in Healdan, and keep the values they have. They're keys in the
-configuration volume's `context.properties`, changed with the app stopped: see the Install manual's
-[Settings Without a Screen](../../../install/configuration/#settings-without-a-screen).
+The other index settings have no screen in Healdan, and keep the values they have. They're keys in the configuration
+volume's `context.properties`, changed with the app stopped: see the Install manual's [Settings Without a
+Screen](../../../install/configuration/#settings-without-a-screen).
 
 | Keys | What they do |
 |---|---|
-| `default.index.includes.metadata`, `default.index.excludes.metadata` | which of the files the patterns above leave out are marked, as they're saved, to be indexed by their properties: empty, as to begin with, means all of them. Only a reindex and **Try Again** follow them. LogicalDOC's Indexer doesn't: at its next run it sets every file the patterns above leave out to Skip, these notwithstanding. A file these leave out too is set to Skip as it's saved |
+| `default.index.includes.metadata`, `default.index.excludes.metadata` | which of the files the patterns above leave out are marked, as they're saved, to be indexed by their properties: empty, as to begin with, means all of them. Only a reindex and **Try Again** follow them. The Indexer doesn't: at its next run it sets every file the patterns above leave out to Skip, these notwithstanding. A file these leave out too is set to Skip as it's saved |
 | `index.sorting` | which documents the Indexer takes first: `oldestfirst`, `mostrecentfirst`, `smallestfirst`, or the largest first for any other value. Empty, as to begin with, takes them in no set order |
 | `index.batch` | how many documents one run of the Indexer takes. 500 to begin with |
 | `index.tokenfilter.*`, `default.lang.*`, `parser.alias.*` | the steps each word goes through before it's indexed, the languages whose word rules the index uses (so that "leases" finds "lease"), and which reader a kind of file with none of its own goes to |

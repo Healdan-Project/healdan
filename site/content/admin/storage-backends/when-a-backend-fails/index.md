@@ -72,7 +72,7 @@ attention, and to open **Backends**, under **Storage** in the Admin app's left p
 failing; a Store's page shows its files waiting to move. The email names no file or backend. If an administrator
 edited its text in an earlier release's Classic Interface, it says what they wrote instead.
 
-- **`admin`'s placeholder doesn't count.** LogicalDOC gives the `admin` account the address `admin@admin.net`, and
+- **`admin`'s placeholder doesn't count.** The `admin` account comes with the address `admin@admin.net`, and
   Healdan sends nothing there. Give `admin` a real address, or have another administrator with one; until then nobody
   gets the email, and only a warning in the log says so.
 - **It goes at most once a day,** and every day until the cause clears. Healdan looks every hour, so the first email

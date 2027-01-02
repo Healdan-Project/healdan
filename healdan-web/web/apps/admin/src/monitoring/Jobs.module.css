@@ -16,7 +16,7 @@
   margin-bottom: var(--hd-space-5);
 }
 
-/* Healdan's Jobs and LogicalDOC's Tasks, each over its rows */
+/* Built-In Jobs and Scheduled Tasks, each over its rows */
 .table .group {
   padding-top: var(--hd-space-5);
   color: var(--hd-text-secondary);

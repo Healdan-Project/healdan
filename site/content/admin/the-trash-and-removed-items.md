@@ -77,10 +77,9 @@ Set the days as **Removed Items Kept** on [Documents](../settings/documents/), u
 1 to 365, 30 to begin with. A change applies to everything already removed, not only to what is removed after it,
 because the days are the job's cut-off, not a date written when an item is removed.
 
-Each member of an item has its own removal time, and the job takes it on that time. Documents go first, through
-LogicalDOC's own destroy, as the system user: their rows, versions, history, notes, links, bookmarks, tickets, search
-index entry and files. Then it destroys the folders, the deepest first, with their rows in LogicalDOC's folder tables
-and Healdan's own.
+Each member of an item has its own removal time, and the job takes it on that time. Documents go first, destroyed as
+the system user: their rows, versions, history, notes, links, bookmarks, tickets, search index entry and files. Then
+it destroys the folders, the deepest first, with all their rows.
 
 - **Each document is destroyed in a transaction of its own.** A document that fails waits for the next night, with the
   rest of its item, and the other items go on. The item's record shows which of its members were destroyed.

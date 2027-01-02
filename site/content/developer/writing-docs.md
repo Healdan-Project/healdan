@@ -48,6 +48,10 @@ force-reload the page or restart the server.
 - **Healdan's words.** A *Store* is a top-level container. A *workspace* is a matter's workspace, made from a
   workspace template. The *doc #* is a document's number. When a page has to mention what LogicalDOC means by a
   word, it says so.
+- **Name LogicalDOC only where a page is about it:** its credit, what someone coming from it looks for, or what came
+  from it and is gone. Anywhere else, say what the thing is, such as "the Indexer", not whose it was. The Developer
+  Guide and the API's descriptions also name it where which code is upstream's matters. The apps' strings name it only
+  in their credits, which `scripts/credits.test.mjs` checks.
 - **Labels are quoted as the app shows them.** The User app's labels are in US English ("Color", "Favorites"), so
   a page that names one quotes it exactly, in bold, as it shows, whatever the prose around it spells. The prose
   stays British.

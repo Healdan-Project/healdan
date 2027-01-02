@@ -19,10 +19,10 @@ to say what your firm wants said, such as who to call about a password.
 | **Background job report** | to a background job's report recipients each time it ends, for a job that has any |
 
 **Edited** beside a message means its text differs from what Healdan shipped with, or that it has text in another
-language. A message's English text goes to everyone whose language has no text of its own. LogicalDOC's phrases
-(`$I18N.get(…)`) and dates are written in each person's own language either way, so a message as shipped already
-reads in it; words you type in their place don't change, unless you give the message text in
-[another language](#another-language).
+language. A message's English text goes to everyone whose language has no text of its own. The translated phrases
+(`$I18N.get(…)`) and dates are written in each person's own language either way, so a message as shipped already reads
+in it; words you type in their place don't change, unless you give the message text in [another
+language](#another-language).
 
 ## Changing a Message
 
@@ -34,15 +34,14 @@ subject and the body before and after.
 - **Values.** Under the body, **Values This Message Can Use** lists what Healdan fills in for that message, such as
   `$user.fullName` or `$url`. Click one to put it where the cursor is. Each message has its own: the temporary password
   is a value of **Temporary password** alone.
-- **Translated phrases.** `$I18N.get('clickhere')` writes one of LogicalDOC's phrases, as the shipped messages do. It
+- **Translated phrases.** `$I18N.get('clickhere')` writes one of Healdan's phrases, as the shipped messages do. It
   comes out in each person's language. You can write your own words in its place, which go as typed.
 - **A part that's sometimes there.** `#if($error) … #end` writes what's between only when the value has something in
   it; `#else` and `#elseif(…)` work too.
 - **Dates.** A date value goes in as `$DateTool.formatDate($date)`, which writes it out.
-- **Nothing else.** A message's text is a template LogicalDOC runs on the server, and LogicalDOC gives its templates
-  tools that read documents, call other servers and more. Healdan keeps only text made of the things above, and
-  refuses anything else when you save, naming what it found. A subject is one line of 1,000 characters at most, and a
-  body 4,000.
+- **Nothing else.** A message's text is a template that runs on the server, where templates have tools that read
+  documents, call other servers and more. Healdan keeps only text made of the things above, and refuses anything else
+  when you save, naming what it found. A subject is one line of 1,000 characters at most, and a body 4,000.
 
 ## Another Language
 
@@ -52,7 +51,7 @@ gets whose language has none of its own. The others are the languages a person c
 before Healdan had this page. One marked **(sent the English text)** has none yet.
 
 - **To give a language its own text,** choose it, change the English text shown to start from, and **Save**. People
-  with that language are sent it from the next email on. The preview and **Send Me a Test** write LogicalDOC's phrases
+  with that language are sent it from the next email on. The preview and **Send Me a Test** write the translated phrases
   and dates in that language.
 - **To take it away,** click **Remove Italian**, say, at the bottom, which asks first. Those people are sent the English
   text again. The Audit Trail records it as "Removed an email message's text in a language".
@@ -62,11 +61,11 @@ discard it first.
 
 ## The Preview
 
-**Preview** shows the message as it would arrive, with sample values in place: a person called Alex Morgan, an
-address at `dms.example.com`, with LogicalDOC's phrases and dates in the language you're changing. It follows what you type, before you save. A value that's often missing, such as a
-job's error, has no sample, so the preview shows the message without it. Nothing in the preview runs or loads: a
-picture the body links to, and colours or fonts the body sets with a `style`, show only in the real email, so use
-**Send Me a Test** to see those.
+**Preview** shows the message as it would arrive, with sample values in place: a person called Alex Morgan, an address
+at `dms.example.com`, with the translated phrases and dates in the language you're changing. It follows what you type,
+before you save. A value that's often missing, such as a job's error, has no sample, so the preview shows the message
+without it. Nothing in the preview runs or loads: a picture the body links to, and colours or fonts the body sets with
+a `style`, show only in the real email, so use **Send Me a Test** to see those.
 
 ## Send Me a Test
 
@@ -87,5 +86,5 @@ it and save, or restore the default. Text in another language is removed instead
 
 ## What Isn't Here
 
-- **LogicalDOC's other templates,** such as `newdoc`, `checkin` and `empty`, and templates of your own. Healdan sends
+- **The server's other templates,** such as `newdoc`, `checkin` and `empty`, and templates of your own. Healdan sends
   from none of them, so they aren't listed.

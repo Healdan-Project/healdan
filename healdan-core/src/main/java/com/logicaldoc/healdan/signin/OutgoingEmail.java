@@ -86,7 +86,7 @@ public final class OutgoingEmail {
 		@Override
 		public void send(EMail email) throws Exception {
 			if (!sends())
-				throw new MessagingException("LogicalDOC doesn't send email now: " + NO_SEND
+				throw new MessagingException("Healdan doesn't send email now: " + NO_SEND
 						+ " is on, or its sending messages aspect is off");
 			new EMailSender(email.getTenantId()).send(email);
 		}

@@ -196,7 +196,7 @@ public class StoreServiceTest extends AbstractHealdanTestCase {
 				() -> service.create("client work", List.of(), admin));
 		assertRefused("The Templates Store is already called Templates.",
 				() -> service.create("TEMPLATES", List.of(), admin));
-		assertRefused("LogicalDOC's Default workspace is already called Default.",
+		assertRefused("The built-in Default workspace is already called Default.",
 				() -> service.create("default", List.of(), admin));
 		// A name LogicalDOC would store as another
 		assertRefused(UNSAFE_NAME, () -> service.create("Client/Work", List.of(), admin));
@@ -577,7 +577,7 @@ public class StoreServiceTest extends AbstractHealdanTestCase {
 		assertRefused("Another Store is already called Archive.", () -> service.rename(store.getId(), "ARCHIVE", admin));
 		assertRefused("The Templates Store is already called Templates.",
 				() -> service.rename(store.getId(), "templates", admin));
-		assertRefused("LogicalDOC's Default workspace is already called Default.",
+		assertRefused("The built-in Default workspace is already called Default.",
 				() -> service.rename(store.getId(), "Default", admin));
 		assertRefused(UNSAFE_NAME, () -> service.rename(store.getId(), "Client/Work", admin));
 		assertRefused("Give the Store a name.", () -> service.rename(store.getId(), " ", admin));
@@ -591,7 +591,7 @@ public class StoreServiceTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void testTheFoldersThatArentStores() {
-		assertEquals("LogicalDOC's Default workspace isn't a Store, so it isn't renamed here.",
+		assertEquals("The built-in Default workspace isn't a Store, so it isn't renamed here.",
 				service.fixedFolder(Folder.DEFAULTWORKSPACEID, "renamed"));
 		assertEquals("The Templates Store holds the workspace templates, so it isn't deleted here.",
 				service.fixedFolder(HealdanSettings.get().templatesStoreId(), "deleted"));
