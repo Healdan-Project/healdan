@@ -480,9 +480,10 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   Download gets a `404`.
 - **`SessionNewDeviceAlertTest`**, in `logicaldoc-core` and in `UPSTREAM_TESTS`, checks that someone signing in from a
   new device gets LogicalDOC's email about it when their account has an address, and that an account without one gets
-  none, with no error or warning logged by the sending. `SessionManagerThrottleTest#testAlertSkipsARecipientWithNoAddress`
-  checks the same of the sign-in throttle's alert, which logs a warning naming the recipient. Both send to
-  `FakeMailServer`, a mail server on `127.0.0.1` that keeps only who each email was for.
+  none, with no error or warning logged by the sending. `admin@admin.net`, the address LogicalDOC ships `admin` with,
+  counts as none. `SessionManagerThrottleTest`'s `testAlertSkipsARecipientWithNoAddress` and
+  `testAlertSkipsTheShippedAddress` check the same of the sign-in throttle's alert, which logs a warning naming the
+  recipient. All of them send to `FakeMailServer`, a mail server on `127.0.0.1` that keeps only who each email was for.
 - **`HealdanPasswordHashTest`**, in `logicaldoc-core` and in `UPSTREAM_TESTS`, checks Healdan's edits to LogicalDOC's
   password hashing: a password hashed with SHA-256 signs in and gets a new hash, which for `admin` reaches the
   `adminpasswd` setting, a new one is stored with PBKDF2, only as many old passwords are refused as the setting says,

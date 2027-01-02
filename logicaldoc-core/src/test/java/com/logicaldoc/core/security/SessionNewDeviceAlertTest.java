@@ -23,7 +23,7 @@ import com.logicaldoc.core.threading.ThreadPools;
 
 /**
  * The email about a sign-in from a new device ({@link Session}) goes to an account with an address, and an account
- * without one gets none, with nothing in the log
+ * without one, or with the one LogicalDOC ships {@code admin} with, gets none, with nothing in the log
  */
 public class SessionNewDeviceAlertTest extends AbstractCoreTestCase {
 
@@ -44,6 +44,16 @@ public class SessionNewDeviceAlertTest extends AbstractCoreTestCase {
 	@Test
 	public void testAnAccountWithNoAddressGetsNone() throws Exception {
 		assertEquals(List.of(), signInFromANewDevice(null));
+	}
+
+	@Test
+	public void testAnAccountWithTheShippedAddressGetsNone() throws Exception {
+		assertEquals(List.of(), signInFromANewDevice("admin@admin.net"));
+	}
+
+	@Test
+	public void testTheShippedAddressCountsHoweverItIsWritten() throws Exception {
+		assertEquals(List.of(), signInFromANewDevice(" Admin@Admin.net "));
 	}
 
 	// Who got an email, once the sending is over, having checked that nothing went wrong in it

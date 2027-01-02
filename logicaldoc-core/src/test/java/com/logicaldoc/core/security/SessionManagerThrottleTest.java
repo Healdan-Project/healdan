@@ -575,7 +575,30 @@ public class SessionManagerThrottleTest extends AbstractCoreTestCase {
 			assertEquals(List.of("admin@acme.com"), server.getRecipients());
 			assertEquals(List.of(), sender.getLines().stream().filter(line -> line.startsWith("ERROR")).toList());
 			assertTrue(throttle.getLines().contains(
-					"WARN The brute force alert's recipient boss has no email address, so no email was sent to them"));
+					"WARN The brute force alert's recipient boss has no email address, or still the admin@admin.net it came with, so no email was sent to them"));
+		}
+	}
+
+	// admin@admin.net is the address LogicalDOC ships admin with: nobody at the firm reads it
+	@Test
+	public void testAlertSkipsTheShippedAddress() throws Exception {
+		try (Connection con = getConnection(); Statement st = con.createStatement()) {
+			st.executeUpdate("update ld_user set ld_email = 'admin@admin.net' where ld_username = 'admin'");
+			st.executeUpdate("update ld_user set ld_email = 'boss@acme.com' where ld_username = 'boss'");
+		}
+		Context.get().getConfig().setProperty("throttle.alert.recipients", "admin,boss");
+
+		try (FakeMailServer server = new FakeMailServer();
+				LogCapture sender = new LogCapture(EMailSender.class);
+				LogCapture throttle = new LogCapture(LoginThrottle.class)) {
+			for (int i = 0; i < 5; i++)
+				fail("author", outside);
+			assertEquals(2, awaitAlerts(2).size());
+
+			assertEquals(List.of("boss@acme.com"), server.getRecipients());
+			assertEquals(List.of(), sender.getLines().stream().filter(line -> line.startsWith("ERROR")).toList());
+			assertTrue(throttle.getLines().contains(
+					"WARN The brute force alert's recipient admin has no email address, or still the admin@admin.net it came with, so no email was sent to them"));
 		}
 	}
 

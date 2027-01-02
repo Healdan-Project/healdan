@@ -101,9 +101,10 @@ Healdan limits wrong passwords on every way into it: the web page and the API.
   a blocked address alike. The API answers `429 too-many-attempts`.
 - **Alerts.** When a username or an address gets blocked, the users in `throttle.alert.recipients`
   (`admin` to begin with) each get one email about it. The email is the only notice: it needs
-  [outgoing email](../../system/outgoing-email/) set up, and each recipient's account needs an email address, so give
-  `admin` one, or name people who have one. A recipient without one is skipped, and the log's warning names them.
-  Attempts during the block don't send more.
+  [outgoing email](../../system/outgoing-email/) set up, and each recipient's account needs an email address.
+  `admin` comes with LogicalDOC's placeholder, `admin@admin.net`, which Healdan counts as no address here, so give
+  `admin` a real one, or name people who have one. A recipient without one is skipped, and the log's warning names
+  them. Attempts during the block don't send more.
 - **`admin` and the server's own address.** The throttle never blocks the `admin` account signing in from
   `127.0.0.1` or `::1`. Only a request from inside the app's container comes from that address, and Healdan believes
   a forwarded `127.0.0.1` only from a proxy it trusts. Give `admin` a long password that isn't used anywhere else
