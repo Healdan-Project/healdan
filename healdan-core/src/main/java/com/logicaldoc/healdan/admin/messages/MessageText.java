@@ -85,7 +85,7 @@ final class MessageText {
 	private static final Pattern RUNTIME = Pattern.compile("java\\.lang\\.Runtime|\\.\\s*(getRuntime|runtime)");
 
 	static final String NO_RUNTIME = "A message can't hold java.lang.Runtime, or the word runtime or getRuntime "
-			+ "straight after a full stop: LogicalDOC refuses any text that does. Word that part another way.";
+			+ "straight after a full stop: any text that does is refused. Word that part another way.";
 
 	/** A word after a {@code #} that is plain text: a colour, as in a style, or a character's number ({@code &#xA0;}) */
 	private static final Pattern NOT_A_MACRO = Pattern

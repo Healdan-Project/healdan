@@ -13,7 +13,7 @@ About only reads: nothing on it changes anything. Its two cards:
 
 | Card | What it shows |
 |---|---|
-| **Healdan** | **Version**, the one the Dashboard's Server tile shows; **Build**, the commit the server's image was built from, which an image built by Healdan's CI records in its `HEALDAN_REVISION` variable; an image you build yourself records none, and the row isn't shown, unless you pass `--build-arg REVISION=<commit>`; **License**, the GNU Lesser General Public License v3.0, linked to its text; **Based On**, LogicalDOC Community Edition, which Healdan is a modified version of; and **Docs**, linked to this site |
+| **Healdan** | **Version**, the one the Dashboard's Server tile shows; **Build**, the commit the server's image was built from, which an image built by Healdan's CI records in its `HEALDAN_REVISION` variable; an image you build yourself records none, and the row isn't shown, unless you pass `--build-arg REVISION=<commit>`; **License**, the GNU Lesser General Public License v3.0, linked to its text; **Based On**, LogicalDOC Community Edition, which Healdan is a modified version of; **Trademark**, that LogicalDOC's name belongs to LOGICALDOC Srl, which doesn't endorse Healdan; and **Docs**, linked to this site |
 | **This Server** | **Public Address**, as set (see the Install manual's [Configuration](../../../install/configuration/)), or "Not set"; **Database**, its product and version, such as PostgreSQL 18.1; **Java**, its version and who made it; **Memory**, what Java has in use, what it holds and the most it will take; **System**, the operating system, its version and architecture, and the processors Java can use; and **Time Zone**, the server's |
 
 Under them, three tabs, the one that's open in the page's address, as `/admin/settings/about?tab=environment`:
@@ -52,7 +52,7 @@ About and its report show `********` in place of anything that looks secret:
 - the user name and password in an address, such as a proxy's;
 - and every secret the server holds, wherever it stands, under any name: the database's password, the mail server's
   password and client secret, the proxy's password, each sign-in provider's client secret, each storage backend's S3
-  secret, and LogicalDOC's other secrets in `context.properties` and `context-override.properties`, each also without
+  secret, and the other secrets in `context.properties` and `context-override.properties`, each also without
   any spaces around it.
 
 It can mask a harmless value that looks like a secret too, such as a path to a key store, whose name has *key* in it.

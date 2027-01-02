@@ -138,7 +138,7 @@ function Notices() {
 
 /**
  * Settings > About, at /admin/settings/about (spec 7.9), read-only: Healdan (its version, its build where the server
- * records one, its licence, the credit to LogicalDOC Community Edition and the docs) and this server (its public address,
+ * records one, its licence, the credit to LogicalDOC Community Edition and whose trademark it is, and the docs) and this server (its public address,
  * database, Java and memory, system and time zone), then three tabs, the tab in the address: Parts, Environment (as the
  * server lists and masks it) and Open-Source Notices (the apps' notices.txt). **Download as a Report** saves the page as
  * a text file, masked the same way, after asking for the page through the app, as the Server Log's Download does.
@@ -180,6 +180,7 @@ export function AboutView({ search }: { search: AboutSearch }) {
                 <OutLink href={about.licence.url}>{about.licence.name}</OutLink>
               </Fact>
               <Fact term="admin.about.basedOn">{about.basedOn}</Fact>
+              <Fact term="admin.about.trademark">{t('admin.about.trademarkLine')}</Fact>
               <Fact term="admin.about.docs">
                 <OutLink href={about.docs}>{about.docs}</OutLink>
               </Fact>

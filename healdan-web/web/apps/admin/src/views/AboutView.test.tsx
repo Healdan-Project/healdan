@@ -35,6 +35,7 @@ describe('Settings > About', () => {
       ['Version', '9.3.2'],
       ['License', 'GNU Lesser General Public License v3.0'],
       ['Based On', 'LogicalDOC Community Edition'],
+      ['Trademark', "LogicalDOC is a trademark of LOGICALDOC Srl, which doesn't endorse Healdan."],
       ['Docs', 'https://docs.healdan.com'],
     ])
     expect(within(card('Healdan')).getByRole('link', { name: 'GNU Lesser General Public License v3.0' }).getAttribute('href')).toBe(aboutInfo.licence.url)

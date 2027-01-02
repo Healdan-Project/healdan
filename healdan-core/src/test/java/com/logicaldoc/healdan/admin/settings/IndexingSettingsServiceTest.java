@@ -210,9 +210,9 @@ public class IndexingSettingsServiceTest extends AbstractHealdanTestCase {
 
 		assertEquals(List.of(
 				new FieldRefusal.Field("includes", FieldRefusal.INVALID,
-						"A file pattern cannot contain ${, which LogicalDOC reads as the start of a variable."),
+						"A file pattern cannot contain ${, which would be read as the start of a variable."),
 				new FieldRefusal.Field("excludes", FieldRefusal.INVALID,
-						"A file pattern cannot start with _b64_, which LogicalDOC reads as encoded text."),
+						"A file pattern cannot start with _b64_, which would be read as encoded text."),
 				new FieldRefusal.Field("unreadable", FieldRefusal.INVALID,
 						"Choose what happens to a file whose text can't be read."),
 				new FieldRefusal.Field("timeoutSeconds", FieldRefusal.OUT_OF_RANGE,

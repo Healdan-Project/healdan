@@ -34,11 +34,10 @@ and "Documents and Size as of" and a time under the title say when. Just after t
 line says they show within a few minutes.
 
 On a server that doesn't use storage backends, **Backend** and **Files** are left out, and a line says every Store
-keeps its files in LogicalDOC's own store.
+keeps its files in the server's own document folder.
 
-LogicalDOC's Default workspace, the Templates Store and the root above the Stores are never listed: see
-[Stores Healdan Treats Differently](#stores-healdan-treats-differently). Under the list is
-[Deleted Stores](#deleted-stores).
+The built-in Default workspace, the Templates Store and the root above the Stores are never listed: see [Stores
+Healdan Treats Differently](#stores-healdan-treats-differently). Under the list is [Deleted Stores](#deleted-stores).
 
 ## Creating a Store
 
@@ -53,12 +52,12 @@ chooses it. Both ask for:
   the others as you type two characters or more. A group added leaves that list, and the Remove button (an ×) beside it
   takes it off again, the focus moving to the next group's Remove, or to **Add a Group** after the last. With none
   added, New Store says only administrators can see the Store.
-- **Backend:** the storage backend the Store keeps its files on, **Original**, the server's own storage, to begin with.
-  The menu offers the backends a Store can be given: those that aren't encrypted, and the encrypted ones whose
+- **Backend:** the storage backend the Store keeps its files on, **Original**, the server's own storage, to begin
+  with. The menu offers the backends a Store can be given: those that aren't encrypted, and the encrypted ones whose
   recovery key is confirmed. It can be changed later, on the Store's page. On a server that doesn't use storage
-  backends, New Store doesn't ask, and the Store keeps its files in LogicalDOC's own store. If the backends can't be
-  read, New Store says "The backends couldn't be read, so the Store will be made on Original. Its backend can be
-  changed later, on the Store's page."
+  backends, New Store doesn't ask, and the Store keeps its files in the server's own document folder. If the backends
+  can't be read, New Store says "The backends couldn't be read, so the Store will be made on Original. Its backend can
+  be changed later, on the Store's page."
 
 Anything Healdan refuses when you press **Create Store** shows in the dialog, in Healdan's own words, such as a
 backend someone removed meanwhile. If the backend goes just as the Store is made, the Store is made on Original, and
@@ -212,7 +211,7 @@ The User app's Trash lists a deleted Store's item for whoever deleted it, and fo
 
 ## Stores Healdan Treats Differently
 
-- **Default** is LogicalDOC's built-in workspace. It isn't a Store, it holds nothing in Healdan, because documents only
+- **Default** is the server's built-in workspace. It isn't a Store, it holds nothing in Healdan, because documents only
   go into matters, and the Admin app never renames or deletes it.
 - **Templates** holds the workspace templates new matters are copied from. Healdan creates it on its first start,
   and only admins can see it. It isn't renamed or deleted here: see [Workspace Templates](../workspace-templates/).

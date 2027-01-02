@@ -10,7 +10,7 @@ service, or whoever runs the share a folder is on, can't read it. S3 backends ar
 - **How:** each file is encrypted with the backend's own key (AES-256-GCM, in segments of 1 MiB, with Google's Tink
   library), and bound to its document and name, so one file's object can't be passed off as another's. A part of a
   file, such as the start of a video, is decrypted alone, without the rest.
-- **What the S3 service still sees:** each object's size and name. The names follow LogicalDOC's layout under the
+- **What the S3 service still sees:** each object's size and name. The names follow a fixed layout under the
   prefix, such as `healdan/123/45/doc/1.2-thumb.png` for a thumbnail of version 1.2 of the document whose internal
   id is 12345: never a document's title or file name.
 - **What isn't encrypted:** staging and the [read cache](../the-read-cache/), which are on the server. A backend's

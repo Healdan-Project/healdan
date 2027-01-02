@@ -362,7 +362,7 @@ public class AdminStoresResourceTest extends ApiTestCase {
 		assertProblem(post(STORES).webSession(web).json(Map.of("name", "templates", "groupIds", List.of())).send(),
 				409, "refused", "The Templates Store is already called Templates.");
 		assertProblem(post(STORES).webSession(web).json(Map.of("name", "Default", "groupIds", List.of())).send(),
-				409, "refused", "LogicalDOC's Default workspace is already called Default.");
+				409, "refused", "The built-in Default workspace is already called Default.");
 		assertProblem(post(STORES).webSession(web)
 				.json(Map.of("name", "Archive", "groupIds", List.of(partners.getId(), 999999))).send(), 409,
 				"refused", "That group no longer exists.");
@@ -557,7 +557,7 @@ public class AdminStoresResourceTest extends ApiTestCase {
 
 		// The three folders that aren't Stores, each with its sentence, after the fields and before their own name
 		assertProblem(patch(one(Folder.DEFAULTWORKSPACEID)).webSession(web).json(new Body().with("name", "Default"))
-				.send(), 409, "refused", "LogicalDOC's Default workspace isn't a Store, so it isn't renamed here.");
+				.send(), 409, "refused", "The built-in Default workspace isn't a Store, so it isn't renamed here.");
 		assertProblem(patch(one(templates)).webSession(web).json(new Body().with("name", "Templates")).send(), 409,
 				"refused", "The Templates Store holds the workspace templates, so it isn't renamed here.");
 		assertProblem(patch(one(root)).webSession(web).json(new Body().with("name", "Firm")).send(), 409, "refused",
@@ -653,7 +653,7 @@ public class AdminStoresResourceTest extends ApiTestCase {
 		jdbc().update("delete from hd_admin_event");
 
 		assertProblem(delete(one(Folder.DEFAULTWORKSPACEID)).webSession(web).send(), 409, "refused",
-				"LogicalDOC's Default workspace isn't a Store, so it isn't deleted here.");
+				"The built-in Default workspace isn't a Store, so it isn't deleted here.");
 		assertProblem(delete(one(templates)).webSession(web).send(), 409, "refused",
 				"The Templates Store holds the workspace templates, so it isn't deleted here.");
 		assertProblem(delete(one(root)).webSession(web).send(), 409, "refused",

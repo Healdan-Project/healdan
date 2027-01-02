@@ -394,7 +394,7 @@ Source](../building-from-source/#running-the-war-outside-docker).
       what its routes refuse: "Only an administrator can change the storage backends, a Store's backend or the storage
       settings, or see a recovery key." While storage backends are off, every change is refused with a sentence of
       its own: "Storage backends are off: this server keeps its files in
-      LogicalDOC's own store, so its storage backends, its Stores' backends and its storage settings can't be
+      its own document folder, so its storage backends, its Stores' backends and its storage settings can't be
       changed." And a Store in the Trash, whose files stay on its backend for its restore, is named: `BackendDetail`
       lists them as `storesInTrash` (one query over the workspaces in the Trash, a Store with no backend of its own
       counted on Original, the Templates Store never), and the remove of a backend, but Original, and a save that

@@ -1158,7 +1158,8 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
   check, and that ESLint refuses an app's import of another's code. `scripts/file-kinds.test.mjs` reads
   `healdan-core`'s `FileKinds.java` and the string catalogue, and fails unless `FileKinds.BY_NAME`, the order the
   server sorts File Type by, is the File Type filter's names A to Z, which is the order the browser sorts a one-page
-  list by. CI runs them in the `Web` check.
+  list by. `scripts/credits.test.mjs` reads every string catalogue, and fails on a string that names LogicalDOC and
+  isn't one of its credits, and on a credit that's gone. CI runs them in the `Web` check.
 - **Browser tests,** Playwright's specs in `healdan-web/web/e2e/`, in Chromium and WebKit, one browser after the
   other. `WEB_BROWSERS` (the smoke test's `SMOKE_BROWSERS`) runs them in one, `chromium` or `webkit`, and
   `WEB_SKIP_A11Y=1` (`SMOKE_SKIP_A11Y=1`) leaves out the accessibility specs, the files whose names end in

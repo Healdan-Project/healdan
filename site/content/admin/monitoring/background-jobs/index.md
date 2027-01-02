@@ -4,9 +4,9 @@ weight: 4
 aliases: [/admin/system/scheduled-tasks/]
 ---
 
-**Background Jobs**, under **Monitoring** in [the Admin app](../../the-admin-app/)'s left pane, at `/admin/jobs`, lists
-every job the server runs in the background, in one table, in two groups: **Healdan's Jobs**, then **LogicalDOC's
-Tasks**, the six [tasks LogicalDOC runs on schedules](#logicaldocs-tasks). Each shows when it last ran since the server
+**Background Jobs**, under **Monitoring** in [the Admin app](../../the-admin-app/)'s left pane, at `/admin/jobs`,
+lists every job the server runs in the background, in one table, in two groups: **Built-In Jobs**, then **Scheduled
+Tasks**, the six [tasks whose schedule you can change](#scheduled-tasks). Each shows when it last ran since the server
 started and how that went, when it runs next, and the buttons for what you can do with it now.
 
 ## The List
@@ -17,18 +17,18 @@ started and how that went, when it runs next, and the buttons for what you can d
 | Last Run | when its last run began, or **Never** |
 | Result | **Succeeded**, **Failed**, **Done** or **Running**, or **Not Run Yet** when it hasn't run since the start |
 | Next Run | when it runs next, or **None** where it won't or that isn't known, with **Overdue** after it when it's late |
-| Enabled | **Yes**; **No** for a LogicalDOC task that's disabled; **Off on This Server** for a job that doesn't run here |
-| Schedule | a LogicalDOC task's, in words, such as "Every 30 minutes", or **Cron:** and its expression |
+| Enabled | **Yes**; **No** for a scheduled task that's disabled; **Off on This Server** for a job that doesn't run here |
+| Schedule | a scheduled task's, in words, such as "Every 30 minutes", or **Cron:** and its expression |
 
 The buttons are at the end of each row.
 
 - **Failed:** the error shows in a row of its own under the job's, after **Last Error**, as the server logged it, but
   for a user name and password written in a URL (see [Errors](../errors/#a-user-name-and-password-in-a-url)). A
-  LogicalDOC task's run counts as failed when it logged an error while it ran, even one it went on from.
+  scheduled task's run counts as failed when it logged an error while it ran, even one it went on from.
 - **Done** is for a job whose work is done for good, as the Email Index's is once its first pass has ended.
 - **Overdue:** a job that's switched on and not running, whose next run is late by more than twice the time between its
   runs, and by an hour at least. The Dashboard's Needs Attention counts it.
-- **Off on This Server:** one of Healdan's jobs that doesn't run on this server, such as the storage jobs on a server
+- **Off on This Server:** a built-in job that doesn't run on this server, such as the storage jobs on a server
   that doesn't use storage backends.
 
 While a job is running, the list asks again every 30 seconds, while the page is showing. It asks again shortly after
@@ -43,7 +43,9 @@ database that the first pass has ended.
 
 ## The Jobs
 
-Healdan's jobs, in the list's order:
+### Built-In Jobs
+
+In the list's order:
 
 - **Previews** makes the [Office previews](../../office-previews/), and the thumbnails of Office files, PDFs and
   pictures, one file at a time, as they're filed and saved.
@@ -64,15 +66,15 @@ Healdan's jobs, in the list's order:
   while one runs, and **Failed**, with the error under it, when Healdan itself couldn't go on with the reindexes, which
   it tries again 30 seconds later. Reindexes are started, followed and cancelled on the Search Index, not here.
 
-### LogicalDOC's Tasks
+### Scheduled Tasks
 
 | Task | What it does | Runs, to begin with |
 |---|---|---|
 | Indexer | reads the text of new and changed documents into the search index, 500 at a time. A new document's words can be searched for once it has run | every 30 minutes |
 | Index Optimizer | tidies the search index, so searches stay fast | once a day |
-| Tags Processor | updates LogicalDOC's lists of tags, which nothing in Healdan shows | every 30 minutes |
+| Tags Processor | updates the lists of tags, which nothing in Healdan shows | every 30 minutes |
 | Digest Processor | works out a checksum for each file that hasn't one | every 12 hours |
-| Statistics Collector | counts documents, pages and disk space into LogicalDOC's statistics, which nothing in Healdan shows. It sends nothing outside your server | every 12 hours |
+| Statistics Collector | counts documents, pages and disk space into statistics nothing in Healdan shows. It sends nothing outside your server | every 12 hours |
 | Paths Calculator | fills in folder paths that are missing | every 5,000 seconds, about 83 minutes |
 
 Each first runs between half an hour and an hour and a half after Healdan starts, and **Next Run** shows when. A
@@ -89,13 +91,13 @@ Each row offers only what its job allows now. Should something change meanwhile,
 the reason is under the job's row for **Run Now** and **Enable**, until the list shows the job has changed, and in the
 question for **Stop** and **Disable**.
 
-- **Healdan's jobs:** **Run Now**, for the Trash Destroyer, the Storage Mover, the Storage Retests, the Storage Purge
+- **Built-in jobs:** **Run Now**, for the Trash Destroyer, the Storage Mover, the Storage Retests, the Storage Purge
   and the Storage Nightly Check, while it's switched on and isn't running. It runs at once, in the background, as a
   scheduled run does, and the list shows its end and its result. The Trash Destroyer still destroys only what's due.
-  Previews, the Email Index, the Storage Alert and Reindex allow nothing here, and none of Healdan's jobs is stopped,
+  Previews, the Email Index, the Storage Alert and Reindex allow nothing here, and no built-in job is stopped,
   disabled or given a schedule.
 
-- **LogicalDOC's tasks:** **Run Now** while it's enabled and idle, and **Stop** in its place while it runs; **Enable**
+- **Scheduled tasks:** **Run Now** while it's enabled and idle, and **Stop** in its place while it runs; **Enable**
   or **Disable**, whichever applies; and, always, **Schedule…** (see [A Task's Schedule](#a-tasks-schedule)). Run Now
   isn't offered while the server is set not to run scheduled tasks.
 
@@ -112,7 +114,7 @@ Leave the Indexer enabled: without it, new documents can't be found by their wor
 
 ## A Task's Schedule
 
-**Schedule…**, for a LogicalDOC task, opens the task's schedule, as in "Schedule of Indexer", starting from the
+**Schedule…**, for a scheduled task, opens the task's schedule, as in "Schedule of Indexer", starting from the
 schedule it has. Under **Runs**:
 
 - **Every So Often:** **Every**, a whole number, with its **Unit**, **Seconds**, **Minutes** or **Hours**, counted

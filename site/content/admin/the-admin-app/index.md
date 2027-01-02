@@ -186,10 +186,10 @@ something does.
 |---|---|
 | "3 files are stuck moving to storage" | files Healdan gave up moving to their Store's storage backend: see [Stuck Files and Retry](../storage-backends/waiting-and-stuck-files/#stuck-files-and-retry) |
 | "1 storage backend can't be reached" | a storage backend Healdan can't reach now, or that's failing for another reason, so Healdan can't use it: see [When a Backend Fails](../storage-backends/when-a-backend-fails/) |
-| "12 documents couldn't be indexed, so search won't find their text" | documents the [Indexer](../monitoring/background-jobs/#logicaldocs-tasks) or a reindex failed on at the last try, which the Indexer goes on trying: see [Search and Indexing](../system/search-and-indexing/#couldnt-be-indexed) |
+| "12 documents couldn't be indexed, so search won't find their text" | documents the [Indexer](../monitoring/background-jobs/#scheduled-tasks) or a reindex failed on at the last try, which the Indexer goes on trying: see [Search and Indexing](../system/search-and-indexing/#couldnt-be-indexed) |
 | "4 unresolved errors in the last 24 hours" | errors the server logged in the last 24 hours that nobody has resolved, an error logged again and again counting once. A refused sign-in, such as one with a password that has to be changed first or a disabled account's, isn't counted: it's a refusal, not a fault. See [Errors](../monitoring/errors/) |
 | "2 previews were given up on" | Office previews Healdan gave up making after their last try: see [Office Previews](../office-previews/) |
-| "1 background job failed when it last ran" | a background job that's switched on, Healdan's own work or one of LogicalDOC's scheduled tasks, whose last run failed: see [Background Jobs](../monitoring/background-jobs/). A scheduled task's run counts as failed when it logged an error while it ran, even one it went on from |
+| "1 background job failed when it last ran" | a background job that's switched on, built in or a scheduled task, whose last run failed: see [Background Jobs](../monitoring/background-jobs/). A scheduled task's run counts as failed when it logged an error while it ran, even one it went on from |
 | "1 background job hasn't run when it should have" | a background job that's switched on and not running, whose next run is late by more than twice the time between its runs, and by an hour at least |
 | "1 disk is more than 85% full" | the disk of the repository, the search index or the logs, more than 85% full |
 

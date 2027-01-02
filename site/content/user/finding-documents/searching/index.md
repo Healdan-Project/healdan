@@ -229,8 +229,8 @@ Click a row to open it, and again to close it. How it filters depends on the kin
 - **These filters stay in the address** as the others do. In a folder that doesn't offer one of the properties, its filter
   is left out, and the list shows as if it weren't there.
 - **Search folders don't offer them,** nor does a search in the Folders, Matters or Clients scope, which has no filters.
-- **A few old properties have no row:** those with an old-style name, and those marked hidden in LogicalDOC's
-  old editor. They can't be columns either.
+- **A few old properties have no row:** those with an old-style name, and those marked hidden in the
+  Classic Interface. They can't be columns either.
 
 ### Properties in a Search
 

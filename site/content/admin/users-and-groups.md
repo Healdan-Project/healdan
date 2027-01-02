@@ -378,11 +378,11 @@ their rows in the [Audit Trail](../monitoring/audit-trail/), whose **Person** fi
 **Deleted**, under the username they had. Someone given the username later has an account of their own, and nothing
 of the first person's is theirs.
 
-Delete is refused for an account that isn't disabled, for the `admin` account and for your own, and for an account
-LogicalDOC's delete couldn't rename `<username>.<number>`: a username too long to take its number, or one whose new
-name another account has. Leave such an account disabled. A matter the new
-owner can't own, as they can't read its Store, is refused by its number and name, and nothing changes: choose someone
-else, or give that matter another owner on its page first.
+Delete is refused for an account that isn't disabled, for the `admin` account and for your own, and for an account a
+delete couldn't rename `<username>.<number>`: a username too long to take its number, or one whose new name another
+account has. Leave such an account disabled. A matter the new owner can't own, as they can't read its Store, is
+refused by its number and name, and nothing changes: choose someone else, or give that matter another owner on its
+page first.
 
 ## What Healdan Refuses
 
@@ -515,12 +515,12 @@ back to the Groups list. **Delete** is greyed out, with why, for:
 - **`admin`:** administrators, who skip every permission check and use the Admin app (see
   [Day-to-Day Accounts Shouldn't Be Admins](#day-to-day-accounts-shouldnt-be-admins));
 - **`guest`:** read-only accounts' group (see [Read-Only Accounts and `guest`](#read-only-accounts-and-guest));
-- **`publisher`:** one of LogicalDOC's own groups;
+- **`publisher`:** a built-in group;
 - **Everyone:** every account but read-only ones (see [The Everyone Group](#the-everyone-group)).
 
 ### The Everyone Group
 
-LogicalDOC has no group of every user, so Healdan adds one, **Everyone**, on its first start.
+Healdan adds a group of every user, **Everyone**, on its first start.
 
 - **Every user is in it,** except read-only users, and can't be taken out. Healdan puts a user back if a screen or
   the API drops them. A new account, from New User or a provider's first sign-in, is in it from the start.
@@ -532,8 +532,8 @@ LogicalDOC has no group of every user, so Healdan adds one, **Everyone**, on its
 
 A read-only account can read documents but never change one. It's always in its own group and `guest`, and in no
 other: Healdan keeps it in `guest`, refuses to take it out, and refuses to add it to any other group, Everyone
-included. Healdan makes no read-only account, and doesn't change an account's kind: an install may have some that
-LogicalDOC made. In a matter or a template, `guest` and read-only people can't be given more than Read Only: see
+included. Healdan makes no read-only account, and doesn't change an account's kind: an install may have some
+from before. In a matter or a template, `guest` and read-only people can't be given more than Read Only: see
 [Permissions](../permissions/#the-rules-it-keeps).
 
 ### Personal Groups

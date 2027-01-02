@@ -50,11 +50,11 @@ The `admin` alert and the email of a temporary password go only once outgoing em
 
 - the server isn't empty or this computer (`localhost`, `127.0.0.1` or `::1`), and the **From Address** isn't empty
   or `logicaldoc@acme.com`;
-- `aspect.sendingmessages.default`, LogicalDOC's switch for sending at its **Default** run level, isn't `false` in
+- `aspect.sendingmessages.default`, the switch for sending at its **Default** run level, isn't `false` in
   `context.properties`. It's `true` to begin with;
 - `smtp.nosend` isn't `true` in `context.properties`, in the configuration volume. It isn't set to begin with.
 
-With either switch off, LogicalDOC drops every email as if it had sent it, so Healdan doesn't count on it: the
+With either switch off, the server would drop every email as if it had sent it, so Healdan doesn't count on it: the
 Admin app's **Sign-In** says the alert's email can't be sent until it is, and unlinking, New User and Reset Password
 show you each temporary password instead.
 

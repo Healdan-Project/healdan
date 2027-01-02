@@ -468,7 +468,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await test.step("Background Jobs, with a task's Schedule… and its Disable question, cancelled", async () => {
           await entry('Background Jobs').click()
           const table = main().getByRole('table', { name: 'Background Jobs' })
-          await expect(table.getByRole('rowheader', { name: "LogicalDOC's Tasks" })).toBeVisible()
+          await expect(table.getByRole('rowheader', { name: 'Scheduled Tasks' })).toBeVisible()
           await check('Background Jobs')
           const opens = table.getByRole('button', { name: 'Schedule of Tags Processor' })
           await opens.click()

@@ -2141,7 +2141,7 @@ mover gave up on, and the storage settings. Each reads and changes storage throu
   `GET /v1/admin/backends`, `GET /v1/admin/storage/settings` and `GET /v1/admin/stores/{id}/backend` answer `on: false`,
   with no backends; a backend named in the path is `404`, as none is listed; the two lists of stuck files answer what's
   recorded; and every other route, Test before saving included, is `409 refused`, with a sentence of its own:
-  "Storage backends are off: this server keeps its files in LogicalDOC's own store, so
+  "Storage backends are off: this server keeps its files in its own document folder, so
   its storage backends, its Stores' backends and its storage settings can't be changed."
 - **The refusals** are `StorageAdmin`'s, each `409 refused` with its sentence in `detail`, and two of the Admin
   app's own: storage backends off (above), and a Store in the Trash that keeps its files on a backend being removed,

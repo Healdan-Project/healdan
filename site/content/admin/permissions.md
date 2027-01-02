@@ -3,14 +3,13 @@ title: Permissions
 weight: 7
 ---
 
-Healdan uses LogicalDOC's permissions, and adds rules so a matter's permissions stay consistent. An administrator sets
-the permissions of a matter's folders, and of a workspace template's, in the Admin app's
-[Workspace Editor](../top-level-folders/#the-workspace-editor), under
-[Who Can Use This Folder](#who-can-use-this-folder). Who can see a Store is set on its page in the Admin app, under
-**Who Can See It**, and a Store made with New Store starts with the groups it names (see
-[Stores](../stores/#who-can-see-a-store)). Anyone with the Security permission on a matter's folder or document, its
-owner among them, can change who can use it in the User app, with **Permissions…**, under the same rules (see
-[Who Can Change Permissions](#who-can-change-permissions)).
+Healdan has 25 permissions, and rules that keep a matter's permissions consistent. An administrator sets the
+permissions of a matter's folders, and of a workspace template's, in the Admin app's [Workspace
+Editor](../top-level-folders/#the-workspace-editor), under [Who Can Use This Folder](#who-can-use-this-folder). Who
+can see a Store is set on its page in the Admin app, under **Who Can See It**, and a Store made with New Store starts
+with the groups it names (see [Stores](../stores/#who-can-see-a-store)). Anyone with the Security permission on a
+matter's folder or document, its owner among them, can change who can use it in the User app, with **Permissions…**,
+under the same rules (see [Who Can Change Permissions](#who-can-change-permissions)).
 
 ## Folders Narrow, Never Widen
 
@@ -21,11 +20,11 @@ but no folder can let in someone its parent doesn't.
 - **Narrowing a parent narrows its children.** If you take a group's access away from a folder, Healdan takes it away
   from the restricted folders inside it too.
 - **Moving, copying or restoring a folder** into a more restricted folder narrows it to fit, without asking.
-- **Apply to Subfolders opens up a restricted folder.** LogicalDOC's option replaces every subfolder's permissions
-  with the parent's, which widens a restricted folder below. So in a Store, its matters included, in the Templates Store
-  and its templates, and from the root above them, Healdan allows it only to an admin, or to someone with the Security
-  permission on every folder below with permissions of its own, those in the Trash included. See
-  [Apply to Subfolders](#apply-to-subfolders).
+- **Apply to Subfolders opens up a restricted folder.** It replaces every subfolder's permissions with the parent's,
+  which widens a restricted folder below. So in a Store, its matters included, in the Templates Store and its
+  templates, and from the root above them, Healdan allows it only to an admin, or to someone with the Security
+  permission on every folder below with permissions of its own, those in the Trash included. See [Apply to
+  Subfolders](#apply-to-subfolders).
 
 ## A Matter and Its Store
 
@@ -50,12 +49,12 @@ Each row shows one of three levels, or **Custom**:
 |---|---|
 | **Read Only** | Read, Preview, Download, Print and Email |
 | **Read/Write** | Read Only's, and Write, Add, Rename, Move and Delete |
-| **Full Access** | all 25 of LogicalDOC's permissions, which a matter's owner has on its folder |
+| **Full Access** | all 25 permissions, which a matter's owner has on its folder |
 | **Custom** | any other set |
 
 The match is exact: a row with Read Only's five and one more shows as **Custom**. A row's menu offers the three levels,
-and **Custom** too on a row that already is. **Show Every Permission** shows each row's 25 permissions, in LogicalDOC's
-order, as tick boxes, so a row can be given any set, which then shows as **Custom**; on a folder that follows another,
+and **Custom** too on a row that already is. **Show Every Permission** shows each row's 25 permissions
+as tick boxes, so a row can be given any set, which then shows as **Custom**; on a folder that follows another,
 it lists them.
 
 The User app offers the same three levels, and shows any other set as **Custom**, which can be kept or removed there
@@ -150,7 +149,7 @@ documents. See [Folder and Document Permissions](../../user/working-with-matters
 In the User app every exception a save adds or changes must include Read, as an exception can't keep out anyone the
 folder lets in; a row already stored that comes back as it is may stay.
 
-**An exception for a group reaches everyone in it.** LogicalDOC adds up a document's rows for all of a person's groups,
+**An exception for a group reaches everyone in it.** Healdan adds up a document's rows for all of a person's groups,
 and once any of their groups has a row on the document, the folder's list no longer counts for that person there.
 So an exception that sets Everyone to Read Only leaves every member of Everyone at Read Only on that document, those
 who get more on the folder through another group and the matter's owner included, unless another exception gives
@@ -159,9 +158,9 @@ taking away their own. Give the groups that should keep more an exception of the
 a folder instead. Administrators keep every permission whatever the rows say.
 
 Healdan refuses to save a row with nothing ticked on a document. To keep someone out of a document, move it to a
-folder they can't read. LogicalDOC reads such a row as no access: its group can't open the document, whatever the
-folder gives them, unless another row on the document lets them in. An upgrade removed the rows of that kind already
-there (see [Upgrading](../../install/upgrading/#document-permissions-with-nothing-ticked)).
+folder they can't read. Such a row means no access: its group can't open the document, whatever the folder gives them,
+unless another row on the document lets them in. An upgrade removed the rows of that kind already there (see
+[Upgrading](../../install/upgrading/#document-permissions-with-nothing-ticked)).
 
 A read-only user's row, and the guest group's, holds none of the permissions that change a document, such as Write,
 Delete or Move. So a row for a read-only user with only those ticked would grant nothing, and is refused too. Making a

@@ -75,7 +75,7 @@ describe('The Stores list', () => {
     const table = await within(main()).findByRole('grid', { name: 'Stores' })
     await rows()
     expect(within(table).getAllByRole('columnheader').map((one) => one.textContent)).toEqual(['Store', 'Matters', 'Documents', 'Size', 'Who Can Read'])
-    expect(within(main()).getByText("Storage backends aren't in use on this server, so every Store keeps its files in LogicalDOC's own store.")).toBeTruthy()
+    expect(within(main()).getByText("Storage backends aren't in use on this server, so every Store keeps its files in the server's own document folder.")).toBeTruthy()
     await expectNoAxeViolations(view.container)
   })
 

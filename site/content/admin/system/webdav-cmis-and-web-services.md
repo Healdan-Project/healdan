@@ -36,14 +36,14 @@ Healdan has no notes on documents: neither app shows or makes them.
 
 ## Settings Healdan Sets at Every Start
 
-Healdan sets these of LogicalDOC's settings at every start, whatever `context.properties` holds:
+Healdan sets these settings at every start, whatever `context.properties` holds:
 
 | Setting | Healdan sets it to | So that |
 |---|---|---|
-| `webservice.enabled`, `webdav.enabled` and `cmis.enabled` | `false` | LogicalDOC's code that reads them finds what's true |
+| `webservice.enabled`, `webdav.enabled` and `cmis.enabled` | `false` | code that reads them finds what's true |
 | `default.anonymous.enabled`, any other tenant's `anonymous.enabled`, and a bare `anonymous.enabled` | `false` | nobody signs in anonymously. An old link that signed in anonymously goes to the sign-in page |
-| `security.geolocation.enabled` | `false` | LogicalDOC doesn't look up where a sign-in came from |
-| `default.history.events` | `all` | LogicalDOC's history records every kind of event at the **Default** run level, and the [Audit Trail](../../monitoring/audit-trail/) reads it |
+| `security.geolocation.enabled` | `false` | the server doesn't look up where a sign-in came from |
+| `default.history.events` | `all` | the history records every kind of event at the **Default** run level, and the [Audit Trail](../../monitoring/audit-trail/) reads it |
 
 A start that changes any of them logs one line, beginning `Set the settings Healdan fixes:`, that names them. A start
 with nothing to change logs nothing. A setting that `context-override.properties` sets otherwise is logged as a

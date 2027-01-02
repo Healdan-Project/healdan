@@ -63,8 +63,8 @@ describe('Settings > Email > Messages', () => {
     const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' })
     expect(within(crumbs).getAllByRole('listitem').map((one) => one.textContent)).toEqual(['Settings', 'Email', 'Messages'])
     expect(within(crumbs).getByRole('link', { name: 'Email' }).getAttribute('href')).toBe('/admin/settings/email')
-    expect(main().textContent).toContain("A message's text is HTML. It can use the values listed under it, $I18N.get('key') for one of LogicalDOC's translated phrases, and #if(...) ... #end.")
-    expect(main().textContent).toContain("Anything else is refused when you save. LogicalDOC's phrases and dates are written in each person's language; your own words go as you type them, so give a message text in another language under Language.")
+    expect(main().textContent).toContain("A message's text is HTML. It can use the values listed under it, $I18N.get('key') for one of Healdan's translated phrases, and #if(...) ... #end.")
+    expect(main().textContent).toContain("Anything else is refused when you save. Those phrases and dates are written in each person's language; your own words go as you type them, so give a message text in another language under Language.")
     // The first message's editor
     expect(within(main()).getByRole('heading', { level: 2, name: 'Temporary password' })).toBeTruthy()
     expect(main().textContent).toContain('Sent to a person when an administrator gives them a temporary password.')

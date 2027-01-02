@@ -14,9 +14,9 @@ move, and the page shows the lists as they are afterwards. Each is one row in th
 **Administration** rows, such as "Renamed a Subclass" with the old and new names and how many documents, folders,
 search folders and items in the Trash followed, or "Added a custom property". See [Audit Trail](../../monitoring/audit-trail/).
 
-Properties is the one place to change the Class and Subclass lists and the firm's properties. LogicalDOC keeps them
-as a *template* and an *attribute set*, both called **Healdan profile** (a LogicalDOC template has nothing to do with a
-matter's [workspace template](../../workspace-templates/)).
+Properties is the one place to change the Class and Subclass lists and the firm's properties. The server keeps them as
+a *template* and an *attribute set*, both called **Healdan profile** (this template has nothing to do with a matter's
+[workspace template](../../workspace-templates/)).
 
 ## Class and Subclass
 
@@ -28,7 +28,7 @@ with how many documents hold each.
 - **Add Class** and **Add Subclass** ask for a **Name**, at most 235 characters, which goes at the end of its list.
   Names are compared without regard to case or to spaces at either end, and a Class's name must be unlike every other
   Class's. **A Subclass's name must be unlike every Subclass's, whatever its Class:** two Classes can't each have a
-  Subclass called "General", as LogicalDOC keeps every Class's Subclasses in one list.
+  Subclass called "General", as the server keeps every Class's Subclasses in one list.
 - **The order** is the order people see the choices in. Drag a row onto another to put it there, or use its
   **Move Up** and **Move Down** buttons, which the keyboard reaches; the page says where it went, such as
   "Letter is now 2 of 5.".
@@ -123,8 +123,8 @@ Each person picks the columns they want in a list's **Columns** panel, which off
   can't set their columns.
 - **A document of a Class the property doesn't apply to** has a blank cell, and its [hidden value](#hidden-values), if it
   has one, neither shows nor sorts. Sorted by the column, documents with no value come last either way.
-- **Not offered anywhere:** a property that applies to [**No Class**](#applies-to), and the
-  [few old properties](#list-columns) that can't be columns, such as those LogicalDOC's editor marked hidden.
+- **Not offered anywhere:** a property that applies to [**No Class**](#applies-to), and the [few old
+  properties](#list-columns) that can't be columns, such as those the Classic Interface marked hidden.
 
 ### Filters in a Folder
 
@@ -142,7 +142,7 @@ how people use them.
   still names it opens the list without it.
 - **At most ten properties** filter a list at once, however many the Class has.
 - **The [few old properties](#list-columns) that can't be columns can't be filters:** those whose own name in Healdan,
-  which **Edit…** shows, has anything but small letters and digits, and those LogicalDOC's editor marked hidden.
+  which **Edit…** shows, has anything but small letters and digits, and those the Classic Interface marked hidden.
 
 ### Filters in a Search
 
@@ -263,7 +263,7 @@ lists are the first tab's.
   Healdan starts. An email Healdan can't read stays without it. Their Message-ID reaches the search index once
   they've been indexed again: see [Search and Indexing](../../system/search-and-indexing/#indexing-again).
 - **Healdan puts the profile on every document and folder in a matter** each time one is saved, so one given another
-  LogicalDOC template there gets the Healdan profile back at its next save. Healdan refuses deleting the profile's
+  such template there gets the Healdan profile back at its next save. Healdan refuses deleting the profile's
   attribute set, or taking Class or Subclass out of it, to everyone, administrators included.
 
 ## List Columns
@@ -322,5 +322,5 @@ made at once, with no **Save**.
   person's own changes for the old name stay in their browser under it, so they start from the firm's layout again.
 - **Widths aren't set here.** Each person sizes their own columns, and the usual columns themselves stay as they are.
 - **A few old properties can't be columns:** those whose own name in Healdan, which **Edit…** shows, has a capital, an
-  underscore or anything else but small letters and digits, as LogicalDOC's old editor could make, and those that editor
+  underscore or anything else but small letters and digits, as the Classic Interface could make, and those it
   marked hidden, which no form or list shows.

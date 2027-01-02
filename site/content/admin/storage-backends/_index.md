@@ -117,9 +117,9 @@ Found", with **Go to Backends**.
 
 ## When Storage Backends Are Off
 
-On a server that keeps every file in LogicalDOC's own store, as one outside Healdan's Docker image does unless it's
+On a server that keeps every file in its own document folder, as one outside Healdan's Docker image does unless it's
 set up for Healdan's storage, **Backends** says "Storage backends are off on this server: it keeps every file in
-LogicalDOC's own store, so nothing here applies.", with no list, settings or buttons. A server without Healdan's
+its own document folder, so nothing here applies.", with no list, settings or buttons. A server without Healdan's
 storage module says "The Backends screen can't be shown on this server, as it doesn't have Healdan's storage
 module."
 

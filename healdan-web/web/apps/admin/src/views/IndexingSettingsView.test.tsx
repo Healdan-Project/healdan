@@ -43,7 +43,7 @@ describe('Settings > Indexing', () => {
     expect(described(field('Index the Text of Files Named'))).toContain('Empty means every file.')
     expect(field('But Never the Text of Files Named').value).toBe('*.exe, *.bin, *.iso')
     // What LogicalDOC's Indexer really does with an excluded file, and what a reindex does (Phase 4's final review)
-    expect(described(field('But Never the Text of Files Named'))).toContain("LogicalDOC's Indexer sets such a file to Skip, so search doesn't find it at all.")
+    expect(described(field('But Never the Text of Files Named'))).toContain("The Indexer sets such a file to Skip, so search doesn't find it at all.")
     expect(described(field('But Never the Text of Files Named'))).toContain('A reindex or Try Again that reaches it first indexes it by its name, Class and other properties, never its text.')
     const unreadable = select("When a File's Text Can't Be Read")
     expect(unreadable.value).toBe('retry')
@@ -55,7 +55,7 @@ describe('Settings > Indexing', () => {
     expect(field('Text Kept from One File').value).toBe('0')
     expect(described(field('Text Kept from One File'))).toBe('characters 0 means all of it. The rest of a longer text is left out of the index.')
     expect(field('Files Read at Once').value).toBe('2')
-    expect(described(field('Files Read at Once'))).toContain("LogicalDOC's Indexer reads 5 at once at most, whatever the number.")
+    expect(described(field('Files Read at Once'))).toContain("The Indexer reads 5 at once at most, whatever the number.")
     // No restart while the server says none is needed
     expect(within(main()).queryByText('A change takes effect once the server restarts.')).toBeNull()
     await expectNoAxeViolations(view.container)
@@ -99,13 +99,13 @@ describe('Settings > Indexing', () => {
   it("shows a stored time limit of 0, LogicalDOC's no limit, as what a save won't take", async () => {
     await openIndexing({ 'GET /v1/admin/settings/indexing': { ...indexingSettings, timeoutSeconds: 0 } })
     expect(field('Give Up on One File After').value).toBe('0')
-    expect(described(field('Give Up on One File After'))).toContain("LogicalDOC is set to wait without limit, which Healdan doesn't save. Enter 10 seconds or more.")
+    expect(described(field('Give Up on One File After'))).toContain("This is set to wait without limit, which can't be saved here. Enter 10 seconds or more.")
   })
 
   it('shows a stored number of files read at once outside 1 to 8 as what a save won\'t take', async () => {
     await openIndexing({ 'GET /v1/admin/settings/indexing': { ...indexingSettings, threads: 12 } })
     expect(field('Files Read at Once').value).toBe('12')
-    expect(described(field('Files Read at Once'))).toContain("LogicalDOC is set to read 12 at once, which Healdan doesn't save. Enter 1 to 8.")
+    expect(described(field('Files Read at Once'))).toContain("This is set to read 12 at once, which can't be saved here. Enter 1 to 8.")
     expect(isDisabled(button('Save'))).toBe(true)
     await userEvent.clear(field('Files Read at Once'))
     await userEvent.type(field('Files Read at Once'), '4')

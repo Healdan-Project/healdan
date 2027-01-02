@@ -414,22 +414,22 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 		EmailSettings page = smtp("smtp.firm.example", 25, "none", "healdan", "office@firm.example");
 		String euro = "Pw-\u20ac9f3kQz";
 		assertEquals(List.of(new FieldRefusal.Field("password", FieldRefusal.INVALID,
-				"The password cannot contain characters LogicalDOC's settings file can't keep, such as \u20ac or "
+				"The password cannot contain characters the settings file can't keep, such as \u20ac or "
 						+ "letters outside Western European languages.")),
 				refusedFields(page, euro, null));
 		assertEquals(List.of(new FieldRefusal.Field("password", FieldRefusal.INVALID,
 				"The password cannot start with a space or a tab.")), refusedFields(page, " " + PASSWORD, null));
 		assertEquals(List.of(new FieldRefusal.Field("username", FieldRefusal.INVALID,
-				"The username cannot contain ${, which LogicalDOC reads as the start of a variable.")),
+				"The username cannot contain ${, which would be read as the start of a variable.")),
 				refusedFields(smtp("smtp.firm.example", 25, "none", "${DB_PASSWORD}", "office@firm.example"), null,
 						null));
 		assertEquals(List.of(new FieldRefusal.Field("host", FieldRefusal.INVALID,
-				"The mail server's address cannot contain characters LogicalDOC's settings file can't keep, such as "
+				"The mail server's address cannot contain characters the settings file can't keep, such as "
 						+ "\u20ac or letters outside Western European languages.")),
 				refusedFields(smtp("smtp.\u0444\u0438\u0440\u043c\u0430.example", 25, "none", "", "office@firm.example"),
 						null, null));
 		assertEquals(List.of(new FieldRefusal.Field("clientSecret", FieldRefusal.INVALID,
-				"The client secret cannot start with _b64_, which LogicalDOC reads as encoded text.")),
+				"The client secret cannot start with _b64_, which would be read as encoded text.")),
 				refusedFields(new EmailSettings("microsoft365", "smtp.office365.com", 587, "starttls",
 						"office@firm.example", false, "office@firm.example", "client-1", false, "tenant-1", false),
 						null, "_b64_" + CLIENT_SECRET));

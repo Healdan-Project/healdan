@@ -32,7 +32,7 @@ Store**. Each list has:
 
 | Column | What it shows |
 |---|---|
-| Document ID | LogicalDOC's internal id for the document, not its doc # |
+| Document ID | the server's internal id for the document, not its doc # |
 | File Name | the document's file name, or "Document deleted" for one deleted for good since |
 | Resource | which of the document's files it is: a version's own file is named by its version, such as `1.2`, and the files made from it add to that, such as `1.2-thumb.png` for its thumbnail or `1.2-conversion.pdf` for its preview |
 | Tries | how many times the mover has tried it |

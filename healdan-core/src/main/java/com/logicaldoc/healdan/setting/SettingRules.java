@@ -231,13 +231,13 @@ public final class SettingRules {
 			return new Problem(FieldRefusal.INVALID, "%s cannot start with a space or a tab.".formatted(what));
 		if (text.startsWith(FILE_BASE64))
 			return new Problem(FieldRefusal.INVALID,
-					"%s cannot start with %s, which LogicalDOC reads as encoded text.".formatted(what, FILE_BASE64));
+					"%s cannot start with %s, which would be read as encoded text.".formatted(what, FILE_BASE64));
 		if (text.contains("${"))
 			return new Problem(FieldRefusal.INVALID,
-					"%s cannot contain ${, which LogicalDOC reads as the start of a variable.".formatted(what));
+					"%s cannot contain ${, which would be read as the start of a variable.".formatted(what));
 		if (text.chars().anyMatch(c -> c > MAX_FILE_CHAR))
 			return new Problem(FieldRefusal.INVALID,
-					"%s cannot contain characters LogicalDOC's settings file can't keep, such as \u20ac or letters "
+					"%s cannot contain characters the settings file can't keep, such as \u20ac or letters "
 							.formatted(what) + "outside Western European languages.");
 		return null;
 	}

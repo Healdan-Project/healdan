@@ -4,9 +4,9 @@ weight: 1
 ---
 
 **Errors**, under **Monitoring** in [the Admin app](../../the-admin-app/)'s left pane, at `/admin/errors`, lists the
-errors the server has logged: everything logged at error level or above, by Healdan or by LogicalDOC. Each kind of
-fault is one row, however often it happened, and Healdan keeps them in its database as they happen, so they're still
-there after a restart, and after the log file they were written to has rolled over.
+errors the server has logged: everything logged at error level or above. Each kind of fault is one row, however often
+it happened, and Healdan keeps them in its database as they happen, so they're still there after a restart, and after
+the log file they were written to has rolled over.
 
 Healdan catches them from the moment its own start has run: an error logged before that, as the server starts, is
 only in the [Server Log](../server-log/). In a storm of errors, with more than a thousand waiting to be written at
@@ -16,7 +16,7 @@ once, Healdan leaves the rest out rather than slow the server down, so a count h
 
 The same error, from the same place in the code, is one fault, whatever numbers and quoted names its message holds,
 such as which document or which file it was about. So an error logged for fifty documents is one row that happened
-fifty times, not fifty rows. An error that one of LogicalDOC's scheduled tasks logs is a fault of that task's own,
+fifty times, not fifty rows. An error that one of the scheduled tasks logs is a fault of that task's own,
 apart from the same error in another task.
 
 A refused sign-in isn't a fault, and isn't listed: a sign-in refused because its password has to be changed first,
@@ -114,7 +114,7 @@ Resolving a fault that's resolved already, or reopening one that isn't, changes 
 
 **Show in Server Log** opens the [Server Log](../server-log/) on the log the fault was written to, searching it for
 the first line of the fault's latest message, up to 100 characters, so you can read what happened around it. That's the
-main log, unless the code that logged it writes to a log of its own, as a LogicalDOC task such as the Indexer does. It
+main log, unless the code that logged it writes to a log of its own, as a scheduled task such as the Indexer does. It
 isn't offered for a fault whose lines are in none of the logs the Server Log lists.
 
 ## How Long Faults Are Kept
