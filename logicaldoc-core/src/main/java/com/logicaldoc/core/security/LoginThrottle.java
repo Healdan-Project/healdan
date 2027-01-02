@@ -329,6 +329,13 @@ public class LoginThrottle {
                     SystemMessageDAO messageDAO = SystemMessageDAO.get();
                     messageDAO.store(message);
 
+                    // Healdan: sending to no address failed with an error that didn't say whose was missing
+                    if (StringUtils.isBlank(user.getEmail())) {
+                        log.warn("The brute force alert's recipient {} has no email address, so no email was sent to them",
+                                user.getUsername());
+                        continue;
+                    }
+
                     /*
                      * Send an e-mail message
                      */

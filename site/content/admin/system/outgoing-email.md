@@ -13,8 +13,9 @@ each email is on the Admin app's [Email Messages](../../settings/email-messages/
   `throttle.alert.recipients` get an email, the only notice of it, so each needs an email address on their account. See
   [the sign-in throttle](../../settings/passwords-and-sessions/#the-sign-in-throttle).
 - **A new device.** When someone signs in from a browser or device Healdan hasn't seen them use, they get an email
-  saying so. It has no switch on a screen: `default.alertnewdevice=false` in `context.properties` turns it off (see the
-  Install manual's [Configuration](../../../install/configuration/#settings-without-a-screen)).
+  saying so, if their account has an email address. It has no switch on a screen: `default.alertnewdevice=false` in
+  `context.properties` turns it off (see the Install manual's
+  [Configuration](../../../install/configuration/#settings-without-a-screen)).
 - **A sign-in with `admin`'s password.** If you tick **Email When admin Signs In with Its Password** under the Admin
   app's **Sign-In**, the people you name get an email each time `admin` signs in with its password while a sign-in
   provider is on. It's off to begin with, and Healdan sends it only once outgoing email [counts as set

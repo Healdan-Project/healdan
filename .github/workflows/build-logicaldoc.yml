@@ -133,6 +133,7 @@ jobs:
             DocumentManagerTest#testRenameWhoseWriteFailsKeepsNoVersion
             DocumentManagerTest#testRenameRecordsTheNameStored
             SessionManagerTest
+            SessionNewDeviceAlertTest
             StandardSearchEngineTest
             ThreadPoolsTest
             ConnectionPoolTest

@@ -38,8 +38,10 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import com.logicaldoc.core.AbstractCoreTestCase;
+import com.logicaldoc.core.FakeMailServer;
 import com.logicaldoc.core.LogCapture;
 import com.logicaldoc.core.PersistenceException;
+import com.logicaldoc.core.communication.EMailSender;
 import com.logicaldoc.core.communication.MessageTemplate;
 import com.logicaldoc.core.communication.MessageTemplateDAO;
 import com.logicaldoc.core.security.apikey.ApiKey;
@@ -552,6 +554,29 @@ public class SessionManagerThrottleTest extends AbstractCoreTestCase {
 			fail("author", outside);
 
 		assertEquals(List.of("alert:author::", "alert:author::"), awaitAlerts(2));
+	}
+
+	// boss has no address, and comes first: admin is still emailed
+	@Test
+	public void testAlertSkipsARecipientWithNoAddress() throws Exception {
+		try (Connection con = getConnection(); Statement st = con.createStatement()) {
+			st.executeUpdate("update ld_user set ld_email = '' where ld_username = 'boss'");
+			st.executeUpdate("update ld_user set ld_email = 'admin@acme.com' where ld_username = 'admin'");
+		}
+		Context.get().getConfig().setProperty("throttle.alert.recipients", "boss,admin");
+
+		try (FakeMailServer server = new FakeMailServer();
+				LogCapture sender = new LogCapture(EMailSender.class);
+				LogCapture throttle = new LogCapture(LoginThrottle.class)) {
+			for (int i = 0; i < 5; i++)
+				fail("author", outside);
+			assertEquals(2, awaitAlerts(2).size());
+
+			assertEquals(List.of("admin@acme.com"), server.getRecipients());
+			assertEquals(List.of(), sender.getLines().stream().filter(line -> line.startsWith("ERROR")).toList());
+			assertTrue(throttle.getLines().contains(
+					"WARN The brute force alert's recipient boss has no email address, so no email was sent to them"));
+		}
 	}
 
 	// The username is whatever the client typed, and the alert is HTML. (No '>': the chain would read the name
