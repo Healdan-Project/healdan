@@ -296,8 +296,9 @@ who can try it.
 With **Email When admin Signs In with Its Password** ticked, below the list, Healdan emails the people under **Who Gets
 It** each time `admin` signs in with its password while a provider is on. **Add a Recipient** finds a person by name or
 username, and the **×** beside one takes them off. Each needs an email address in Healdan. `admin` gets it to begin
-with, and its address is LogicalDOC's placeholder, `admin@admin.net`, until you change it, so give it a real one or
-name your own account instead. The alert is off to begin with, and **Save** refuses it on with nobody to get it.
+with, and its address is LogicalDOC's placeholder, `admin@admin.net`, until you change it. Healdan counts that as no
+address here, so give `admin` a real one or name your own account instead. A recipient without an address is skipped,
+and the log's warning names them. The alert is off to begin with, and **Save** refuses it on with nobody to get it.
 
 - **It needs [outgoing email](../system/outgoing-email/#when-email-counts-as-set-up).** Until that's set up, the form
   says "Outgoing email isn't set up, so this email can't be sent until it is.", nothing is sent, and no message in

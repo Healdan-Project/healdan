@@ -56,7 +56,7 @@ public class AdminSignInAlertTest extends AbstractHealdanTestCase {
 
 	private static final String SUBJECT = "Healdan - admin signed in with its password";
 
-	private static final String ADMIN_EMAIL = "admin@admin.net";
+	private static final String ADMIN_EMAIL = "admin@healdan.example";
 
 	private final HealdanFixtures fx = new HealdanFixtures();
 
@@ -76,6 +76,7 @@ public class AdminSignInAlertTest extends AbstractHealdanTestCase {
 		// CE's own emails, such as a new device's, must not look for the mail server
 		config().setProperty("smtp.nosend", "true");
 		OutgoingEmail.sender = emails::add;
+		adminEmail(ADMIN_EMAIL);
 		try {
 			Fakeless.provider("entra", true);
 			SignInProviders.get().saveOptions(SignInProviders.DEFAULT_PASSWORD_LABEL, true, List.of("admin"));
@@ -108,6 +109,11 @@ public class AdminSignInAlertTest extends AbstractHealdanTestCase {
 
 	private static JdbcTemplate jdbc() {
 		return new JdbcTemplate(Context.get(DataSource.class));
+	}
+
+	private static void adminEmail(String address) {
+		jdbc().update("update ld_user set ld_email = ? where ld_id = ?", address, User.USERID_ADMIN);
+		UserDAO.get().evict(User.USERID_ADMIN);
 	}
 
 	/**
@@ -176,6 +182,24 @@ public class AdminSignInAlertTest extends AbstractHealdanTestCase {
 		}
 		// By email only (owner)
 		assertEquals(0, systemMessages());
+	}
+
+	/** admin@admin.net is the address LogicalDOC ships admin with: nobody at the firm reads it */
+	@Test
+	public void testNoEmailToTheShippedAddress() throws Exception {
+		adminEmail("admin@admin.net");
+		User carol = fx.user("carol");
+		HealdanSettings.get().set("signin.adminAlert.recipients", "admin,carol");
+
+		try (LogCapture log = LogCapture.of(AdminSignInAlert.class)) {
+			adminSignsIn();
+
+			assertEquals(1, emails.size());
+			assertEquals(Set.of(carol.getEmail()), addresses(emails));
+			List<String> lines = log.lines();
+			assertTrue(lines.toString(), lines.stream().anyMatch(l -> l.startsWith("WARN")
+					&& l.contains("recipient admin has no email, or still the admin@admin.net it came with")));
+		}
 	}
 
 	@Test
